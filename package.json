@@ -1,0 +1,21 @@
+{
+  "name": "ojol-bsd",
+  "version": "1.0.0",
+  "description": "Simulator ojek online di BSD City, skala 1:1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "build": "node build.mjs",
+    "preview": "npm run build && node serve.mjs dist",
+    "deploy": "npm run build && wrangler deploy",
+    "vendor": "esbuild three-entry.js --bundle --minify --format=esm --target=es2020 --outfile=site/vendor/three.min.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.177.0"
+  }
+}

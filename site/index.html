@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Ojol BSD</title>
+<meta name="claude:search" content="Ojol BSD: simulator ojek online sudut pandang pengendara di BSD City skala 1:1, three.js. Ambil order penumpang, makanan, dan paket, ikuti peta di HP yang nempel di motor bebek butut, jemput, antar, dapat ongkos, tip, dan bintang. Jalan, gedung, dan bukaan putar balik mengikuti peta asli: Grand Boulevard, Foresta, AEON, ICE, The Icon, underpass tol. Lampu merah, orang nyebrang, galian jalan, landmark untuk dikoleksi. Indonesian online motorbike taxi simulator game, first person, playable on phone and desktop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a6b43">
+<link rel="stylesheet" href="./style.css">
+<link rel="modulepreload" href="./vendor/three.min.js">
+</head>
+<body>
+<canvas id="view" aria-label="Jalan di BSD City dilihat dari atas motor bebek"></canvas>
+<div id="pad"></div>
+
+<header id="gantry">
+  <h1>Ojol BSD</h1>
+  <p>Narik keliling BSD City, skala 1:1</p>
+</header>
+
+<section id="load" aria-live="polite">
+  <div class="gauge" role="progressbar" aria-label="Memuat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b>E</b><b>F</b></div>
+  <p id="loadText">Isi bensin dulu</p>
+</section>
+
+<main id="menu" class="post" hidden>
+  <div class="cap"><div id="who"><strong></strong><span></span></div></div>
+  <div class="body">
+    <div class="pick" id="hours" role="radiogroup" aria-label="Berangkat jam"><button type="button" role="radio" data-v="pagi">Pagi</button><button type="button" role="radio" data-v="siang">Siang</button><button type="button" role="radio" data-v="sore">Sore</button><button type="button" role="radio" data-v="malam">Malam</button></div>
+    <div class="pair"><div class="pick" id="sky" role="radiogroup" aria-label="Cuaca"><button type="button" role="radio" data-v="0">Cerah</button><button type="button" role="radio" data-v="1">Hujan</button></div><button class="flip" id="auto" type="button" role="switch" aria-checked="false"><i></i>Jalan sendiri</button></div>
+    <button class="go" id="start" type="button">Mulai narik</button>
+    <button class="plain" id="baru" type="button" hidden>Mulai dari awal</button>
+    <p class="hint" id="hint"></p>
+    <p class="hint">Peta &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+  </div>
+</main>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="nav" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path id="navA" d=""/></svg><b></b><span></span></div>
+    <div id="lamp" hidden><i></i><b></b></div>
+    <button id="pause" type="button" aria-label="Berhenti sebentar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="ways" hidden role="radiogroup" aria-label="Pilih arah"></div>
+  <button id="hp" type="button" aria-label="Ambil HP"></button>
+  <p id="coach" hidden></p>
+
+  <button id="horn" type="button" aria-label="Klakson"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19v10h6l14 9V10L14 19Z"/><path class="w" d="M34 17c3 4 3 10 0 14M39 12c6 7 6 17 0 24"/></svg></button>
+  <div id="deck" role="group" aria-label="Stik gas dan rem">
+    <svg viewBox="-120 -92 240 240" aria-hidden="true">
+      <defs>
+        <radialGradient id="gBase" cx="50%" cy="38%" r="68%"><stop offset="0" stop-color="#2c3236" stop-opacity=".62"/><stop offset=".72" stop-color="#101315" stop-opacity=".72"/><stop offset="1" stop-color="#07090a" stop-opacity=".84"/></radialGradient>
+        <radialGradient id="gKnob" cx="38%" cy="28%" r="78%"><stop offset="0" stop-color="#6d747a"/><stop offset=".34" stop-color="#33383c"/><stop offset=".78" stop-color="#15181a"/><stop offset="1" stop-color="#0a0c0d"/></radialGradient>
+        <linearGradient id="gGas" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#19b25a"/><stop offset=".45" stop-color="#7cc53a"/><stop offset=".72" stop-color="#f5c02a"/><stop offset=".9" stop-color="#ff7a1e"/><stop offset="1" stop-color="#f0301c"/></linearGradient>
+        <radialGradient id="gPed" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="146"><stop offset=".62" stop-color="#4a4f53"/><stop offset=".72" stop-color="#25292c"/><stop offset="1" stop-color="#0c0e0f"/></radialGradient>
+        <radialGradient id="gRem" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="146"><stop offset=".62" stop-color="#ff7a5c"/><stop offset="1" stop-color="#c3160c"/></radialGradient>
+        <filter id="glowG" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
+      </defs>
+      <g id="pedal"><path id="pedA"/><path id="pedP"/><g id="ribs"></g><path id="pedE"/><text y="126">REM</text></g>
+      <circle r="78" fill="url(#gBase)"/>
+      <path id="trk"/><path id="gasG" pathLength="100"/><path id="gas" pathLength="100"/><g id="ticks"></g>
+      <path class="ch" d="M-9-55 0-64 9-55"/><path class="ch" d="M-55-8-63 0-55 8"/><path class="ch" d="M55-8 63 0 55 8"/><path class="ch r" d="M-9 55 0 64 9 55"/><text class="mun" y="62">MUNDUR</text>
+      <g id="knob"><ellipse cy="7" rx="37" ry="36" fill="#000" opacity=".38"/><circle r="36" fill="url(#gKnob)"/><circle class="kn" r="31.5"/><circle r="20" fill="#0d0f10"/><circle r="20" class="in"/><path class="up" d="M-7 4 0-4 7 4"/></g>
+    </svg>
+  </div>
+</div>
+<button id="hpX" type="button">Taruh HP<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+<section id="phone" hidden aria-label="HP kamu">
+  <div id="hpB">
+    <div id="lcd">
+      <div id="stt"><b id="jam"></b><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 11V9M5 11V7M9 11V4M13 11V1"/><path class="dim" d="M9 4v0M13 1v0"/><rect x="21" y="2.500" width="10" height="7" rx="1"/><path class="low" d="M23 6h.1"/></svg><span>9%</span></div>
+      <header><strong>narik</strong><button id="onoff" type="button" role="switch" aria-checked="true"><span>Cari penumpang</span><i></i></button></header>
+      <div id="petaB"><canvas id="mapC" aria-label="Peta jalan dan landmark"></canvas><button id="mapT" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="kcl" d="M10 4v6H4M14 20v-6h6"/><path class="bsr" d="M14 4h6v6M10 20H4v-6"/></svg><span></span></button><button id="mapM" type="button" hidden aria-label="Balik ke posisi kamu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button><small>&copy; OpenStreetMap</small><div id="mapS" hidden><p><b></b><span></span></p><button type="button">Arahkan</button></div><button id="ring" type="button" hidden><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+      <div id="isi" aria-live="polite"></div>
+      <nav><button id="nB" type="button" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12Z"/></svg></button><button id="nH" type="button" aria-label="Taruh HP"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/></svg></button><button id="nR" type="button" aria-label="Ganti peta atau aplikasi"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button></nav>
+    </div>
+    <svg id="crack" viewBox="0 0 226 420" preserveAspectRatio="none" aria-hidden="true"><path class="d" d="M169.9 349.9L159.6 339.3L145.1 324.7L134.6 313.4L126.9 305.1L116.5 291.7L109.8 284.1L103.9 275.8L91.6 263.0L79.3 245.6L69.8 231.2L62.4 223.0L50.4 213.0L41.1 206.4L33.3 201.2L22.3 191.7L11.0 181.0L0.4 170.0L-10.5 160.1M171.6 349.0L171.8 327.5L173.2 307.9L173.1 295.0L171.2 282.5L167.9 264.1L163.7 244.9L161.5 223.9L159.7 215.1L155.5 195.1L150.4 174.3L148.4 164.6L143.4 146.5L140.1 136.9M173.2 349.3L183.4 330.7L187.7 321.2L190.6 311.3L194.0 292.6L196.5 276.7L199.2 265.6L202.2 255.4L204.8 245.3M174.7 350.7L184.8 344.9L204.1 336.1L216.4 332.2L227.4 328.4L246.3 322.7M174.8 353.0L183.8 358.0L194.4 362.9L211.9 369.7L224.2 372.7L234.0 375.4M172.9 354.8L176.4 366.4L180.5 379.5L186.9 399.6L190.0 415.5L193.3 426.3M170.5 354.6L158.4 371.1L152.3 381.6L140.9 395.9L132.5 403.8L117.4 417.0M169.1 352.9L156.1 358.7L146.9 361.2L135.2 363.7L123.0 364.9L106.7 367.6L95.5 368.7L85.8 370.5L69.8 371.7L53.3 374.0L33.3 378.8L24.5 381.6M169.3 350.6L155.5 345.8L144.8 342.5L128.9 339.6L115.9 335.6L95.9 328.2L79.4 321.6M79.3 245.6L73.6 235.7L69.6 226.3L65.0 210.0L62.6 200.0L60.0 185.4L59.6 172.3L59.4 161.5M167.5 359.8L164.5 357.9L163.4 354.6M159.9 340.0L163.6 335.5L169.5 335.2M178.9 336.5L184.4 339.3L187.3 344.6M187.3 344.6L189.5 351.1L188.0 357.8M188.0 357.8L182.6 363.0L177.4 368.1M151.4 331.6L157.9 324.3L167.7 323.3M167.7 323.3L175.9 323.4L183.8 325.5M198.1 339.4L203.2 350.4L199.2 361.9M199.2 361.9L192.9 373.6L181.1 379.5M181.1 379.5L169.2 379.1L157.4 377.0M144.2 360.3L142.0 349.2L146.3 338.6"/><path d="M169.9 349.9L159.6 339.3L145.1 324.7L134.6 313.4L126.9 305.1L116.5 291.7L109.8 284.1L103.9 275.8L91.6 263.0L79.3 245.6L69.8 231.2L62.4 223.0L50.4 213.0L41.1 206.4L33.3 201.2L22.3 191.7L11.0 181.0L0.4 170.0L-10.5 160.1M171.6 349.0L171.8 327.5L173.2 307.9L173.1 295.0L171.2 282.5L167.9 264.1L163.7 244.9L161.5 223.9L159.7 215.1L155.5 195.1L150.4 174.3L148.4 164.6L143.4 146.5L140.1 136.9M173.2 349.3L183.4 330.7L187.7 321.2L190.6 311.3L194.0 292.6L196.5 276.7L199.2 265.6L202.2 255.4L204.8 245.3M174.7 350.7L184.8 344.9L204.1 336.1L216.4 332.2L227.4 328.4L246.3 322.7M174.8 353.0L183.8 358.0L194.4 362.9L211.9 369.7L224.2 372.7L234.0 375.4M172.9 354.8L176.4 366.4L180.5 379.5L186.9 399.6L190.0 415.5L193.3 426.3M170.5 354.6L158.4 371.1L152.3 381.6L140.9 395.9L132.5 403.8L117.4 417.0M169.1 352.9L156.1 358.7L146.9 361.2L135.2 363.7L123.0 364.9L106.7 367.6L95.5 368.7L85.8 370.5L69.8 371.7L53.3 374.0L33.3 378.8L24.5 381.6M169.3 350.6L155.5 345.8L144.8 342.5L128.9 339.6L115.9 335.6L95.9 328.2L79.4 321.6M79.3 245.6L73.6 235.7L69.6 226.3L65.0 210.0L62.6 200.0L60.0 185.4L59.6 172.3L59.4 161.5M167.5 359.8L164.5 357.9L163.4 354.6M159.9 340.0L163.6 335.5L169.5 335.2M178.9 336.5L184.4 339.3L187.3 344.6M187.3 344.6L189.5 351.1L188.0 357.8M188.0 357.8L182.6 363.0L177.4 368.1M151.4 331.6L157.9 324.3L167.7 323.3M167.7 323.3L175.9 323.4L183.8 325.5M198.1 339.4L203.2 350.4L199.2 361.9M199.2 361.9L192.9 373.6L181.1 379.5M181.1 379.5L169.2 379.1L157.4 377.0M144.2 360.3L142.0 349.2L146.3 338.6"/></svg>
+    <i id="hand"></i>
+  </div>
+</section>
+<div id="toast" aria-live="polite"></div>
+
+<section id="wreck" hidden role="alertdialog" aria-modal="true" aria-labelledby="wreckT">
+  <div><h2 id="wreckT"></h2><p></p><dl></dl><button type="button"></button></div>
+</section>
+
+<div id="halt" class="post" hidden role="dialog" aria-modal="true" aria-label="Berhenti sebentar">
+  <div class="cap"><div><strong>Ngopi dulu</strong><span id="tally"></span></div></div>
+  <div class="body">
+    <button class="go" id="resume" type="button">Lanjut</button>
+    <div class="pair"><button class="flip" id="snd" type="button" role="switch" aria-checked="true"><i></i>Suara</button><button class="flip" id="auto2" type="button" role="switch" aria-checked="false"><i></i>Jalan sendiri</button></div>
+    <div class="set"><b id="gfxL">Grafis</b><div class="pick" id="gfx" role="radiogroup" aria-labelledby="gfxL"><button type="button" role="radio" data-v="auto">Auto</button><button type="button" role="radio" data-v="ringan">Ringan</button><button type="button" role="radio" data-v="sedang">Sedang</button><button type="button" role="radio" data-v="tinggi">Tinggi</button></div></div>
+    <div class="pair"><button class="plain" id="shopB" type="button">Bengkel</button><button class="plain" id="drop" type="button">Batalkan order</button></div>
+    <button class="plain" id="quit" type="button">Selesai narik</button>
+    <p class="tech" id="rig"></p>
+    <button class="mini" id="salin" type="button">Salin catatan</button><textarea class="note" rows="5" readonly hidden aria-label="Catatan perjalanan"></textarea>
+  </div>
+</div>
+
+<div id="shop" class="post" hidden role="dialog" aria-modal="true" aria-label="Bengkel">
+  <div class="cap"><div><strong>Bengkel Mang Udin</strong><span id="cash"></span></div><button class="step" id="shopX" type="button" aria-label="Tutup bengkel"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="body"><ul id="goods"></ul></div>
+</div>
+
+<div id="sorry" class="post" hidden><div class="cap"><div><strong>Motornya mogok</strong></div></div><div class="body"><p id="why"></p><p id="tahan" hidden></p><button class="go" id="again" type="button">Muat ulang</button><p class="tech" id="tech"></p><button class="mini" id="salin2" type="button">Salin catatan</button><textarea class="note" rows="5" readonly hidden aria-label="Catatan perjalanan"></textarea></div></div>
+<script>addEventListener('error',function(e){if(window.pantura||document.getElementById('load').hidden)return;var m=String(e.message||(e.target&&e.target.src)||'');if(!/SyntaxError|import|Unexpected|\.js/i.test(m))return;document.getElementById('load').hidden=true;document.getElementById('why').textContent='Browser di HP ini terlalu lama buat gamenya. Perbarui Chrome dan Android System WebView di Play Store, lalu buka lagi.';document.getElementById('tech').textContent=m.slice(0,160);document.getElementById('sorry').hidden=false;document.getElementById('again').onclick=function(){location.reload()}},true)</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

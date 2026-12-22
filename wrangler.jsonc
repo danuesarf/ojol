@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Harus sama dengan nama Worker di dashboard Cloudflare. Domain ojol.danusarf.com dipasang di Worker ini lewat dashboard.
+  "name": "fragrant-band-7729",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist" }
+}

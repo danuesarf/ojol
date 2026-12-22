@@ -1,0 +1,129 @@
+// Ties the shift together: clock, weather, controls in, picture and sound out.
+import { DEV } from './device.js';
+import { T, Gfx, U, V3, L_COCKPIT, clamp, lerp, damp, smooth } from './gfx.js';
+import { Sky } from './sky.js';
+import { Kit } from './kit.js';
+import { City } from './city.js';
+import { Signals } from './signals.js';
+import { Traffic, SIDE } from './traffic.js';
+import { Rider } from './rider.js';
+import { Cockpit } from './cockpit.js';
+import { Rain, Wind } from './fx.js';
+
+// from kindest to richest
+const TIERS = [
+  { plain: 1, dpr: 1, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .55 },
+  { dpr: .80, sharp: .9, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: false, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .62 },
+  { dpr: 1.0, sharp: .9, msaa: 2, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .75 },
+  { dpr: 1.25, sharp: .8, msaa: 4, sh0: 1024, sh1: 1536, blur: 8, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .7, cars: .9 },
+  { dpr: 1.6, sharp: .5, msaa: 4, sh0: 2048, sh1: 2048, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
+  { dpr: 2.0, sharp: 0, msaa: 4, sh0: 2048, sh1: 2048, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
+];
+// on Android: no multisampling, which is where its drivers give up first and what takes the most memory. Edges are smoothed in the last pass instead.
+// The first two are the plain picture: one pass, no shadow maps, nothing unusual asked of the driver
+const PHONE = [
+  { plain: 1, dpr: .85, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
+  { plain: 1, dpr: 1.15, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .6 },
+  { dpr: 1.0, sharp: .6, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: false, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .7 },
+  { dpr: 1.3, sharp: .4, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .8 },
+  { dpr: 1.7, sharp: .2, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1536, blur: 6, bloom: true, mirW: 384, mirEvery: 2, farEvery: 2, reach: .8, cars: 1 },
+];
+// safe drawing (DEV.safe): straight to the screen, nothing rewritten, fewer and simpler things. Edges stay jagged, so a few more dots
+const SAFE = [
+  { plain: 1, dpr: 1.1, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
+  { plain: 1, dpr: 1.5, sharp: 0, msaa: 0, blur: 6, reach: -.5, cars: .6 },
+];
+export const HOURS = { pagi: 7.3, siang: 10.6, sore: 15.8, malam: 19.6 };
+
+export class Game {
+  // built piece by piece, so that a slower phone is never stuck in one long breath
+  static async make(canvas, A, hooks, step) { const s = new Game(); await s.build(canvas, A, hooks, step); return s; }
+  async build(canvas, A, hooks, step = async () => {}) {
+    this.hooks = hooks; this.canvas = canvas; const g = this.g = new Gfx(canvas); await step(); this.sky = new Sky(g, A.clouds); await step(); this.kit = new Kit(g, A); await step(); const c = this.city = new City(g, A, this.kit); await step(); this.sig = c.sig = new Signals(g, c); await step(); this.traffic = this.sig.tr = new Traffic(g, c, A); await step(); this.rider = new Rider(c, this.traffic); await step();
+    this.ck = new Cockpit(g, A.cockpit, { dial: A.dial, atlas: A.decals, rects: A.decalRects, sets: A.decalSets }); this.rain = new Rain(g); this.air = new Wind(g); this.whip = 12; this.parts = []; // anything with step(dt, rider, game) and draw(rider, dt)
+    this.mode = 'menu'; this.autopilot = false; this.hour = HOURS.sore; this.rainT = 0; this.wet = 0; this.cloud = .04; this.inp = { steer: 0, gas: 0, brake: 0 }; this.t = 0; this.fade = 1; this.fadeT = 0; this.skyT = 9; this.mapT = 9; this.stats = { pass: 0, near: 0 }; this.calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches; this.view = { pitch: -.227, look: { x: 0, y: 0 }, calm: 1 }; this.tier = -1; this.T = DEV.safe ? SAFE : DEV.android ? PHONE : TIERS; this.top = this.T.length - 1; this.mode_ = 'auto'; this.fps = { a: 16.7, slow: 0, fast: 0, hold: 4 }; this.v1 = V3(); this.v2 = V3(); this.ev = []; if (this.calm) this.view.calm = .25;
+  }
+  add(p) { this.parts.push(p); return p; }
+
+  // how rich the picture may get: 'auto' goes by the frame rate, the others stay put
+  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv || DEV.frail ? 1 : 2 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = n; this.setTier(DEV.lv > 1 ? 0 : 1); return; } this.setTier(mode === 'ringan' ? 1 : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
+  // the picture went while this was on. On Android straight to the plain one: a second time costs the player two minutes
+  lighter() { const t = DEV.android ? this.tier > 1 ? 1 : 0 : Math.max(0, this.tier - 1); this.mode_ = 'auto'; this.top = Math.min(this.top, t); this.tier = -1; this.setTier(t); this.fps.hold = 6; }
+  setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = q.msaa > 0 ? { A2C: 1 } : {}; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
+  size() { const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight), q = this.T[this.tier], d = Math.min(q.dpr, Math.max(1, window.devicePixelRatio || 1) * (q.dpr < 1 ? .8 : 1)), a = w / h, k = smooth(.55, 1.55, a), big = Math.min(1, Math.sqrt(2.6e6 / (w * h * d * d))); this.g.resize(w, h, d * big); const c = this.g.cam; c.aspect = a; c.fov = lerp(98, 63, k); c.updateProjectionMatrix(); this.view.pitch = -lerp(13, 12.5, k) * Math.PI / 180; this.g.fov0 = c.fov; this.hpx = h * d * big; this.kit.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / (h * d * big); this.g.cut = true; }
+
+  // put the bike somewhere in town. o.at: [road, direction, metres]
+  go(o = {}) {
+    this.wreck?.reset();
+    const menu = o.mode === 'menu', W = this.city, R = this.rider; this.mode = o.mode || 'ride'; if (o.hour !== undefined) this.hour = o.hour; if (o.rain !== undefined) { this.rainT = o.rain; if (o.snap !== false) this.wet = o.rain; } if (!o.keep) this.stats = { pass: 0, near: 0 };
+    W.fillAt.y = -1e9; const s = W.enter(...(o.at || ['grandU', -1, 420])), L = W.path.look(s, {}); R.reset(s, L.uni ? -4.9 : L.dual < .5 ? -1.95 : L.hw > 5 ? -3.3 : -1.95, o.v ?? (menu ? 10 : 0)); R.where(); this.traffic.hour = this.hour; this.traffic.reset(R, menu ? 26 : 20); W.update(s); for (const p of this.parts) p.reset?.(R, this); this.skyT = 9; this.g.cut = true; this.fade = 1; this.fadeT = 0; this.ways = null;
+  }
+
+  // the decision coming up: { kind, d, exits, sel }
+  look() { const j = this.rider.crash ? null : this.city.next(this.rider.s); this.nxt = j; this.ways = j && ((j.kind === 'x' && j.d < 230) || (j.kind !== 'x' && j.kind !== 'end' && j.d < 130)) && !(j.kind === 'x' && j.exits.length < 2) ? j : null; const R = this.rider, x = j && j.kind === 'x' ? j.exits[j.sel] : null; R.nextTurn = x ? { turn: x.turn, arc: this.city.arc(j.seg.line, x.line, x.at !== undefined ? { at: x.at } : undefined) } : j?.kind === 's' && j.exits[j.sel].side ? { turn: j.u.turn, arc: this.city.arc(j.seg.line, j.u.into, j.u) } : j?.kind === 'u' && j.sel ? { u: j.u, arc: this.city.arc(j.seg.line, j.seg.line.back, j.u) } : undefined; }
+  turn(i, j = this.city.next(this.rider.s)) { if (!j || j.d < 1 || (j.kind === 'u' ? 0 : !j.exits?.[i])) return false; const ok = this.city.choose(j, i); if (ok) this.hooks.event?.({ type: 'route', by: 'hand' }); return ok; }
+  // a hard push on the bars right at the corner counts as choosing it
+  corner(inp) { const w = this.ways; if (!w || this.mode !== 'ride' || this.autopilot) return; const k = Math.abs(inp.steer) > .55 && w.d < (w.kind === 'u' ? 9 : 14) && w.d > 1.5 ? Math.sign(inp.steer) : 0; if (k && this.kick !== k) { this.kick = k; if (w.kind === 'u') { if (k > 0 && !w.sel && this.rider.v < 9) this.turn(1); } else { const i = k > 0 ? w.exits.length - 1 : 0; if (w.exits[i].turn * k > .55) this.turn(i); } } if (!k) this.kick = 0; }
+
+  frame(dt) {
+    dt = clamp(dt, 1 / 240, 1 / 18); if (this.mode === 'pause') return; const K = this.wreck, rdt = dt; if (K?.on) dt = K.time(dt); this.t += dt; const R = this.rider, Tf = this.traffic, menu = this.mode === 'menu', H = this.hooks, ev = this.ev; ev.length = 0;
+    const manual = !menu && !this.autopilot, inp = manual ? this.inp : R.auto(dt), n = Math.max(1, Math.ceil(dt / .009)); if (!manual && !menu && Math.abs(this.inp.steer) + this.inp.brake + this.inp.gas > .4) H.takeover?.(); R.help = manual ? 3 : 6;
+    if (K?.on) { R.v = 0; R.crash ??= { t: 0, v0: 0, side: 1 }; } else for (let i = 0; i < n; i++) R.step(dt / n, inp, this.wet, ev); R.where(); this.look(); if (!menu) this.corner(inp);
+    // --- the others
+    this.sig.step(dt, R); Tf.hour = this.hour; Tf.step(dt, R); for (const p of this.parts) p.step?.(dt, R, this); R.tow = 0;
+    for (const v of Tf.list) { if (v.rdir !== 1) continue; if (v.side === undefined || Math.abs(v.rs) > 200) v.side = Math.sign(v.rs); if (v.side > 0 && v.rs < -v.len / 2 - 1 && !R.crash) { v.side = -1; if (!menu) { this.stats.pass++; ev.push({ type: 'pass', v }); } } else if (v.side < 0 && v.rs > v.len / 2 + 1) v.side = 1; }
+    if (!R.crash && !menu) this.touch(ev); this.lights(ev, menu); if (!menu) this.alarm(dt);
+    if (!menu && !R.crash) this.slip(dt, ev);
+    for (const e of Tf.events) { if (e.type === 'honk') { H.sound?.toot(e.v, e.k, e.me); continue; } if (e.type !== 'near') continue; const big = e.v.c === 'truck' || e.v.c === 'bus', pan = clamp(e.v.g / 3, -1, 1); if (big && e.rel > 14) { R.push += Math.sign(R.d - e.v.d) * .4 * (e.rel / 40); R.shake = Math.max(R.shake, .4); } if (e.rel > 6) H.sound?.near(pan, big); if (!menu && !R.crash && e.gap < .5 && e.rel > 4 && e.v.v > .5) { this.stats.near++; ev.push({ type: 'near', gap: Math.max(.05, e.gap), v: e.v }); } }
+    if (K) { const hit = !K.on && ev.find(e => e.type === 'crash'); if (hit && !menu) ev.push({ type: 'wreck', w: K.start(this, hit) }); K.step(dt, this); if (K.on && !K.told_ && K.real > [0, 2.7, 7.3, 9.2][K.sev]) { K.told_ = 1; this.hooks.event?.({ type: 'bill' }); } if (K.on && !manual && K.real > 9.5) this.hooks.event?.({ type: 'wake' }); } else if (R.crash) { if (R.crash.t > 1.15) this.fadeT = 1; if (R.crash.t > 2.5) this.respawn(); }
+    // --- clock and weather
+    if (!menu) this.hour = (this.hour + dt / 240 * (this.hour > 19.5 || this.hour < 4.6 ? 1.6 : 1)) % 24; this.wet = damp(this.wet, this.rainT, .35, dt); U.uWet.value = smooth(.05, .8, this.wet); U.uTime.value = this.t % 3600; if ((this.skyT += dt) > .12) { this.skyT = 0; this.sky.set(this.hour, smooth(0, 1, this.wet), this.cloud); this.g.setRain(this.wet > .03); }
+    // --- a drag across the upper half of the screen turns the head
+    { const k = this.view.look, a = this.gaze || (this.gaze = { x: 0, y: 0, on: 0 }), q = a.on ? 14 : 5; k.x = damp(k.x, a.on ? -a.x : 0, q, dt); k.y = damp(k.y, a.on ? -a.y : 0, q, dt); }
+    // --- place everything
+    const o = this.g; this.city.update(R.s); this.sky.shore(R.hd, 0); if (this.calm) R.shake *= .3; R.place(o, this.ck, this.view, dt); const out = K?.on && K.view(o, rdt, this); if (out !== this.outside) { this.outside = out; this.ck.root.visible = !out; o.cam.layers[out ? 'disable' : 'enable'](L_COCKPIT); o.cut = true; } o.post.uHurt.value = K?.on ? K.hurt : damp(o.post.uHurt.value, 0, 1.4, rdt); o.post.uPulse.value = K?.on ? K.beat : 0; { const k = K?.on ? K.held || 0 : 0, w = o.cam.aspect > 1; o.post.uHurtC.value.set(w ? -.22 * k : 0, w ? 0 : .20 * k); } o.post.uExpo.value = this.sky.expo * (K?.on ? 1 + (.42 + 1.4 * U.uNight.value) * K.hurt : 1); { const V = Math.abs(R.v), q = this.view.calm; o.shutter = q < 1 ? 1 / 140 : lerp(1 / 75, 1 / 27, smooth(3, 19, V)); o.post.uSpd.value = .17 * q * smooth(7, 23, V); U.uFlap.value = smooth(3, 21, V) * (1 + .4 * Math.abs(R.blow)); this.kit.uPx.value = 2 * Math.tan(o.cam.fov * Math.PI / 360) / this.hpx; if ((this.whip -= V * dt) < 0) { this.whip = 6 + Math.random() * 12; const w = R.L.hw || 4.25; if (V > 6 && !R.crash && !menu) H.sound?.swish(Math.random() < .75 ? -1 : 1, smooth(6, 23, V) * (1 - .1 * clamp(R.d + w, 0, 7))); } } const night = U.uNight.value, lights = night > .22 || this.wet > .4 ? 1 : 0, tn = this.nxt && this.nxt.d < 70 ? this.nxt.kind === 'u' ? this.nxt.sel ? 1 : 0 : this.nxt.kind === 'end' ? 1 : this.nxt.exits[this.nxt.sel]?.turn || 0 : R.seg?.u ? 1 : 0, sg = Math.abs(tn) > .5 ? Math.sign(tn) : inp.steer > .6 ? 1 : inp.steer < -.6 ? -1 : 0; this.sgn = sg ? 1.4 : Math.max(0, (this.sgn || 0) - dt); if (sg) this.sgS = sg;
+    this.ck.update(dt, { v: Math.abs(R.v), gear: R.v < .3 && R.thr < .05 ? 0 : R.gear, steer: R.steer, sigL: this.sgn > 0 && this.sgS < 0 ? 1 : 0, sigR: this.sgn > 0 && this.sgS > 0 ? 1 : 0, beam: this.beam ? 1 : 0, lights, fuel: .62 - (R.odo / 60000) % .5, throttle: R.thr, lean: R.lean + (R.tip || 0), call: this.orders?.state === 'tawar', buzz: R.buzz * this.view.calm, blow: R.blow, feet: R.feet, ph: R.ph, back: R.back, tip: R.tip || 0, crash: !!R.crash }, this.t);
+    { const m = this.ck.mir, k = this.folk?.pillion ? .115 : 0; m[0].uC.value.x = damp(m[0].uC.value.x, .40 - k, 3, dt); m[1].uC.value.x = damp(m[1].uC.value.x, .60 + k, 3, dt); }
+    if ((this.mapT += dt) > .2) { this.mapT = 0; this.phone?.(this.ck.phone, this); }
+    if (lights) { const q = this.v1.set(0, .82, -.60).applyMatrix4(this.ck.root.matrixWorld), f = this.v2.set(-Math.sin(R.steer) * .2, this.beam ? -.035 : -.085, -1).normalize().transformDirection(this.ck.root.matrixWorld); U.uHead.value.set(q.x, q.y, q.z, (this.beam ? 8 : 4.4) * smooth(.15, .7, night)); U.uHeadD.value.set(f.x, f.y, f.z, this.beam ? 1 : 0); } else U.uHead.value.w = 0;
+    Tf.draw(R); K?.on && K.draw(); this.sig.draw(R, dt); for (const p of this.parts) p.draw?.(R, dt, this); this.rain.update(dt, smooth(.1, .9, this.wet), { x: o.fwd.x * R.v, z: o.fwd.z * R.v }); this.air.update(dt, menu ? 0 : smooth(5, 21, R.v) * (1 - .5 * smooth(.1, .6, this.wet)), R.blow * 9, { x: o.fwd.x * R.v, z: o.fwd.z * R.v }, { x: -o.fwd.z, z: o.fwd.x });
+    const c = this.city.path.pos(R.s + 34, R.d * .5, 0, this.v1); if (!out) o.aimSun(this.ck.root.position, c); this.fade = damp(this.fade, this.fadeT, this.fadeT ? 5 : 3.2, rdt); o.post.uFade.value = clamp(this.fade * 1.04 - .02, 0, 1); o.render(dt);
+    H.sound?.update(dt, { rider: R, list: Tf.list.filter(v => !v.toll && v.c !== 'bike'), wet: this.wet, wood: .5, pave: .3, duck: menu ? .4 : R.crash ? .6 : 1, dead: K?.on && K.real > .9 }); for (const e of ev) H.event?.(e);
+  }
+
+  // how badly the brake is needed: 0 calm, 1 now
+  alarm(dt) { const R = this.rider, v = R.v; let need = R.need > .5 ? 1 : 0; const stop = g => { if (g > 0 && v * v / (2 * Math.max(.8, g)) > 2.3) need = 1; }; if (R.line && v > 2) stop(this.traffic.stopAt({ v, d: R.d, wid: .7, len: 1.9, next: R.nextTurn }, R.line, R.ls, R.line.b - R.ls) - 1); if (this.orders?.near > 0) stop(this.orders.near); for (const q of this.traffic.list) if (q.rdir === 1 && q.rs > 0 && q.rs < 30 && Math.abs(q.rd - R.d) < q.wid / 2 + .5 && v > q.v) { const g = q.rs - q.len / 2 - 1.2; if ((v - q.v) ** 2 / (2 * Math.max(.6, g)) > 2.6) need = 1; } this.warn = damp(this.warn || 0, need, 9, dt); }
+
+  // ran it while red? Noticed as the stop line goes by
+  lights(ev, menu) { const R = this.rider, l = R.line, was = this.was; this.was = l ? { l, s: R.ls } : null; if (menu || !l || !was || was.l !== l || l.stop === undefined) return; const st = l.stop + 1.2; if (was.s < st && R.ls >= st && R.v > 1) { const q = this.sig.state(l); if (!q || q.free) return; const left = (R.nextTurn?.turn || 0) < -.6; if (q.c === 'r' && !left) ev.push({ type: 'red' }); } }
+
+  // between two of them with little to spare on either side
+  slip(dt, ev) {
+    const R = this.rider; this.slipT = Math.max(0, (this.slipT || 0) - dt); if (R.v < 1.5 || this.slipT > 0) return; let l = 9, r = 9, a = null, b = null; for (const v of this.traffic.list) { if (v.rdir !== 1 || v.off_ || v.c === 'bike' || Math.abs(v.f) > v.len / 2 + .7) continue; const w = Math.abs(v.g) - v.wid / 2 - .33; if (w > 1.2 || w < 0) continue; if (v.g < 0 && w < l) { l = w; a = v; } else if (v.g > 0 && w < r) { r = w; b = v; } }
+    if (a && b && l + r < 1.35 && R.v - Math.min(a.v, b.v) > 1.4 && (a.c !== 'moto' || b.c !== 'moto')) { this.slipT = 2.2; this.stats.slip = (this.stats.slip || 0) + 1; ev.push({ type: 'slip', gap: l + r, n: this.stats.slip }); }
+  }
+
+  // contact with metal
+  touch(ev) {
+    const R = this.rider, v = this.traffic.hit(R); if (!v) { this.rub = 0; return; } const c = Math.cos(v.th - R.hd), ac = Math.abs(c), as = Math.sqrt(1 - ac * ac), half = ac * v.wid / 2 + as * v.len / 2, long = ac * v.len / 2 + as * v.wid / 2, over = half + SIDE - Math.abs(v.g), rel = R.v - v.v * c, side = -Math.sign(v.g) || 1, endOn = Math.abs(v.f) > long + .92 - Math.max(.5, Math.abs(rel) * .05);
+    if (R.ghost > 0) { R.d += side * .04; return; } if (endOn && v.f < 0) { v.v = Math.min(v.v, Math.max(0, R.v - 1)); return; }
+    if (endOn && rel <= .3 && c > -.3) { this.rub = 1; return; } // it is pulling away already
+    if (endOn && rel > 0 && rel < 4.2) { R.v = Math.max(0, v.v * c - .8); R.s -= .03; if (!this.rub && this.t > (this.rubT || 0)) { this.rubT = this.t + 1.5; ev.push({ type: 'bump', v }); R.wob = 1; R.shake = 1; } this.rub = 1; return; }
+    if (over < .30 || (!endOn && Math.abs(rel) < 9)) { R.d += side * Math.min(.06, over + .01); R.psi = side * Math.max(.05, Math.abs(R.psi) * .4); R.push = side * .9; R.v *= .985; if (!this.rub && this.t > (this.rubT || 0)) { this.rubT = this.t + 1.5; ev.push({ type: 'rub', v }); R.wob = 1.4; R.shake = 1.2; if (!this.autopilot) R.osc = Math.min(.97, R.osc + .10 + .55 * smooth(8, 17, R.v)); } this.rub = 1; return; }
+    R.tumble(v, side); ev.push({ type: 'crash', v, front: c < -.5, end: endOn, side });
+  }
+  respawn() { this.wreck?.over(); const R = this.rider, w = this.city.path.look(R.s, {}); R.reset(R.s + 3, w.uni ? -5.6 : w.dual < .5 ? -2.6 : w.hw > 5 ? -4.2 : -2.9, 0); R.ghost = 2.6; R.where(); this.traffic.list = this.traffic.list.filter(v => v.toll || Math.hypot(v.x - R.x, v.z - R.z) > 16); this.fadeT = 0; this.g.cut = true; this.hooks.event?.({ type: 'up' }); }
+
+  // where the phone sits on the glass: css pixels, turned with the bars
+  phoneRect() { const g = this.ck.phoneG, c = this.g.cam, w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = this.v1, at = (x, y) => { v.set(x, y, .018).applyMatrix4(g.matrixWorld).project(c); return [(v.x * .5 + .5) * w, (.5 - v.y * .5) * h]; }, a = at(-.074, .038), b = at(.074, .038), d = at(-.074, -.038), e = at(.074, -.038), W = Math.hypot(b[0] - a[0], b[1] - a[1]), H = Math.hypot(d[0] - a[0], d[1] - a[1]), cx = (a[0] + b[0] + d[0] + e[0]) / 4, cy = (a[1] + b[1] + d[1] + e[1]) / 4; return { x: cx - W / 2, y: cy - H / 2, w: W, h: H, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
+  horn() { const S = this.hooks.sound, R = this.rider; if (this.telolet && !(this.tel > this.t)) { this.tel = this.t + 3.2; S?.telolet(0, .8); } else S?.horn(); for (const v of this.traffic.list) if (v.rdir === 1 && v.rs > 0 && v.rs < 26 && Math.abs(v.rd - R.d) < 2.1 && v.c !== 'bike' && !(v.stay > 0)) { const sg = v.rd > R.d ? 1 : -1; if (v.c === 'moto') { v.fav = v.d + sg * 1.1; v.wT = 0; } else if (v.seed < .8) { v.slide = clamp(v.slide + sg * .9, -1.6, 1.6); v.mt = this.traffic.t + 6; } } for (const p of this.parts) p.horn?.(R, this); }
+
+  // drop or raise detail to hold the frame rate. A screen locked to 60 never shows that there is power to spare, so richer settings are simply tried out, and taken back if frames begin to drop
+  pace(ms) {
+    const f = this.fps; f.a = lerp(f.a, Math.min(ms, 90), .06); f.hold = Math.max(0, f.hold - ms / 1000); f.rest = Math.max(0, (f.rest || 0) - ms / 1000); if (f.hold > 0 || this.mode_ !== 'auto') return;
+    if (DEV.android) { f.slow = f.a > (DEV.safe ? Math.max(27, (this.beat || 20) * 1.4) : 27) ? f.slow + ms / 1000 : 0; if (f.slow > 4 && this.tier > (DEV.lv || DEV.safe ? 0 : 1)) { this.setTier(this.tier - 1); f.slow = 0; f.a = 17; f.hold = 6; } return; } // there it only ever goes down: every step up means new surfaces and more to draw in the middle of a ride
+    if (f.a > 21.5 && this.tier > 0) { f.cap = this.tier - 1; f.rest = f.wait = Math.min(900, (f.wait || 15) * 3); this.setTier(this.tier - 1); f.hold = 2.5; f.a = 17; f.fast = 0; }
+    else if (f.a < 18.4 && this.tier < Math.min(this.top, f.rest > 0 ? f.cap : 9)) { f.fast += ms / 1000; if (f.fast > 5) { f.fast = 0; f.hold = 1.2; this.setTier(this.tier + 1); } } else f.fast = 0;
+  }
+}
+void T;
