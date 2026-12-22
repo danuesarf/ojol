@@ -328,6 +328,17 @@ function adoptSafe(m) {
 }
 const fsMat = (frag, uniforms, extra) => new T.ShaderMaterial({ vertexShader: FSV, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...extra });
 
+// Paints what was drawn out of sight onto a plain canvas, one picture late, so that nobody has to wait for the chip. now: this very picture, waiting or not
+class Easel {
+  constructor(gl, canvas) { this.gl = gl; this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false, willReadFrequently: true }); this.reset(); } // stored upside down, stood upright by css
+  reset() { this.b = [null, null]; this.k = 0; this.w = this.h = 0; this.due = false; }
+  show(w, h, now) {
+    const gl = this.gl, P = gl.PIXEL_PACK_BUFFER; if (gl.isContextLost()) return; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; this.due = false; this.im = new ImageData(w, h); this.to = new Uint8Array(this.im.data.buffer); for (let i = 0; i < 2; i++) { this.b[i] ??= gl.createBuffer(); gl.bindBuffer(P, this.b[i]); gl.bufferData(P, w * h * 4, gl.STREAM_READ); } }
+    gl.bindBuffer(P, this.b[this.k]); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); this.k ^= 1; if (now || this.due) { if (!now) gl.bindBuffer(P, this.b[this.k]); gl.getBufferSubData(P, 0, this.to); } gl.bindBuffer(P, null);
+    if (now || this.due) { if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } this.g.putImageData(this.im, 0, 0); } this.due = true;
+  }
+}
+
 class Cascade {
   constructor(half, back, fwd, layer) {
     this.half = half; this.back = back; this.size = 0;
@@ -352,7 +363,7 @@ class Cascade {
 
 export class Gfx {
   constructor(canvas) {
-    const r = this.r = new T.WebGLRenderer({ canvas, context: DEV.gl || null, ...glAttrs }); if (DEV.android) this.mips = safeMips(r.getContext()); r.setClearColor(0, 1);
+    const r = this.r = new T.WebGLRenderer({ canvas: DEV.gl?.canvas || canvas, context: DEV.gl || null, ...glAttrs }); if (DEV.android) this.mips = safeMips(r.getContext()); if (DEV.copy) this.easel = new Easel(r.getContext(), canvas); r.setClearColor(0, 1);
     r.autoClear = false; r.info.autoReset = false; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = false;
     this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = true;
     this.cam = new T.PerspectiveCamera(80, 1, .1, 3600); this.cam.layers.enable(L_COCKPIT);
@@ -464,7 +475,7 @@ export class Gfx {
     const all = [...kinds.values()], two = DEV.lv ? 1 : 2; for (let i = 0; i < all.length; i += two) { await Promise.all(all.slice(i, i + two).map(o => one(o, DEV.safe ? null : this.main))); tick?.(i / all.length); } const dk = new Map(); for (const c of this.casters) { const k = c.mat.name + (c.mat.uniforms?.map ? 'm' : '') + c.mat.vertexShader.length + (c.mesh.isInstancedMesh ? 'i' : ''); if (!dk.has(k)) dk.set(k, c); } for (const c of dk.values()) { const m = c.mesh.material; c.mesh.material = c.mat; await one(c.mesh, this.near.rt); c.mesh.material = m; }
   }
   // after the picture was lost: everything drawn into has to be made again
-  again() { this.mips?.reset(); this.W = this.H = 0; this.near.size = this.far.size = 0; this.cut = true; this.r.setRenderTarget(null); }
+  again() { this.mips?.reset(); this.easel?.reset(); this.W = this.H = 0; this.near.size = this.far.size = 0; this.cut = true; this.r.setRenderTarget(null); }
 
   fs(mat, target) { fsMesh.material = mat; this.r.setRenderTarget(target); this.r.render(fsScene, fsCam); }
 
@@ -472,7 +483,7 @@ export class Gfx {
   look() { const e = this.vp.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).elements, F = this.fr ??= new Float32Array(23), put = (i, s, k) => { const x = e[3] + s * e[k], y = e[7] + s * e[4 + k], z = e[11] + s * e[8 + k], w = e[15] + s * e[12 + k], l = Math.hypot(x, y, z) || 1; F[i] = x / l; F[i + 1] = y / l; F[i + 2] = z / l; F[i + 3] = w / l; }; put(0, 1, 0); put(4, -1, 0); put(8, 1, 1); put(12, -1, 1); put(16, 1, 2); { const w = this.cam.matrixWorld.elements; F[20] = w[12]; F[21] = w[13]; F[22] = w[14]; } const S = this.sacks ??= { a: new Float32Array(131072), b: new Float32Array(65536), n: 0, v: 0, c: 0 }; S.n = S.v = S.c = 0; for (const b of this.loose) b.sift(F, S); }
   safe() {
     const r = this.r, P = this.post, t = U.uScq.value; U.uScr.value.set(1 / this.W, 1 / this.H, P.uFade.value, P.uExpo.value * 1.03); t.set(P.uHurtC.value.x, P.uHurtC.value.y, P.uHurt.value, P.uPulse.value); this.scene.updateMatrixWorld(); this.cam.updateMatrixWorld(); this.look();
-    r.setRenderTarget(null); r.clear(true, true, false); r.render(this.scene, this.cam); this.prevVP.copy(this.vp); this.prevBike.copy(this.bike); this.cut = false; this.frame++;
+    r.setRenderTarget(null); r.clear(true, true, false); r.render(this.scene, this.cam); this.easel?.show(this.W, this.H, this.cut); this.prevVP.copy(this.vp); this.prevBike.copy(this.bike); this.cut = false; this.frame++;
   }
   render(dt) {
     if (DEV.safe) { this.r.info.reset(); this.safe(); return; }
