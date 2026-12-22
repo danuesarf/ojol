@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = dirname(fileURLToPath(import.meta.url)), SITE = join(root, 'site'), WEB = join(root, 'web'), DIST = join(root, 'dist');
-const host = process.env.SITE_HOST || 'ojol.danusarf.com', commit = (process.env.WORKERS_CI_COMMIT_SHA || '').slice(0, 7);
+const host = process.env.SITE_HOST || 'ojol.danusarf.com', commit = /^[0-9a-f]{7}/.exec(process.env.WORKERS_CI_COMMIT_SHA || '')?.[0] || '';
 const walk = async d => (await Promise.all((await readdir(d, { withFileTypes: true })).map(e => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)])))).flat();
 const once = (text, from, to) => { if (text.split(from).length !== 2) throw new Error(`Seharusnya ada tepat satu: ${String(from).slice(0, 80)}`); return text.replace(from, () => to); };
 
