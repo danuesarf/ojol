@@ -10,7 +10,7 @@ export const glAttrs = { alpha: false, depth: DEV.android,  stencil: false, anti
 const nameOf = gl => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '').replace(/^ANGLE \((.*)\)$/, '$1').replace(/, OpenGL.*$/, '').slice(0, 60); };
 export function openGL(canvas) {
   let why = ''; const on = e => { why = e.statusMessage || ''; }; canvas.addEventListener('webglcontextcreationerror', on); let gl = null; try { gl = canvas.getContext('webgl2', { ...glAttrs, alpha: true }); } catch (e) { why = String(e?.message || e); } canvas.removeEventListener('webglcontextcreationerror', on); DEV.gpu = get('gpu') || '';
-  if (!gl) throw Object.assign(new Error('WebGL ' + (why || 'tidak bisa dibuka')), { gl: true, held: /block|context loss|disabled/i.test(why) || (guard.log.n > 0 && !!DEV.gpu) }); DEV.gl = gl; DEV.gpu = nameOf(gl); set('gpu', DEV.gpu);
+  if (!gl) throw Object.assign(new Error('WebGL ' + (why || 'tidak bisa dibuka')), { gl: true, held: /block|context loss/i.test(why) || (guard.log.n > 0 && !!DEV.gpu) }); DEV.gl = gl; DEV.gpu = nameOf(gl); set('gpu', DEV.gpu);
   // Huawei's own chips let go of the picture within seconds in many 3D pages, so they start on the plainest one
   DEV.frail = DEV.android && /maleoon/i.test(DEV.gpu); guard.fit();
   // The safe way of drawing is for them, for any phone whose picture has gone before, and for every Android that is not known to be strong, unless a richer one was asked for by hand
