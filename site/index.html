@@ -103,7 +103,16 @@
 </div>
 
 <div id="sorry" class="post" hidden><div class="cap"><div><strong>Motornya mogok</strong></div></div><div class="body"><p id="why"></p><p id="tahan" hidden></p><button class="go" id="again" type="button">Muat ulang</button><p class="tech" id="tech"></p><button class="mini" id="salin2" type="button">Salin catatan</button><textarea class="note" rows="5" readonly hidden aria-label="Catatan perjalanan"></textarea></div></div>
-<script>addEventListener('error',function(e){if(window.pantura||document.getElementById('load').hidden)return;var m=String(e.message||(e.target&&e.target.src)||'');if(!/SyntaxError|import|Unexpected|\.js/i.test(m))return;document.getElementById('load').hidden=true;document.getElementById('why').textContent='Browser di HP ini terlalu lama buat gamenya. Perbarui Chrome dan Android System WebView di Play Store, lalu buka lagi.';document.getElementById('tech').textContent=m.slice(0,160);document.getElementById('sorry').hidden=false;document.getElementById('again').onclick=function(){location.reload()}},true)</script>
+<script>
+// A browser asked for the desktop version of a site lays a phone page out 980 wide and shrinks it: every button a third of its size. Then the game goes
+// into a frame as wide as the phone really is, blown up to fill the page. Everything inside, fingers included, works as if nothing were the matter
+(function(){
+  var S=screen,wide=function(){var a=Math.min(S.width,S.height),b=Math.max(S.width,S.height);return innerWidth/(innerWidth>innerHeight?b:a)};
+  if(window.top!==window||!(navigator.maxTouchPoints>0)||Math.min(S.width,S.height)>=600||wide()<1.15||!/^https?:$/.test(location.protocol))return;
+  window.OUTER=1;window.stop();var f=document.createElement('iframe'),fit=function(){var k=Math.max(1,wide());f.style.cssText='position:fixed;left:0;top:0;border:0;transform-origin:0 0;width:'+Math.ceil(innerWidth/k)+'px;height:'+Math.ceil(innerHeight/k)+'px;transform:scale('+k+')'};
+  f.title='Ojol BSD';f.allow='autoplay; fullscreen';f.src=location.pathname+'?hp';fit();addEventListener('resize',fit);document.body.textContent='';document.body.appendChild(f);
+})();
+addEventListener('error',function(e){if(window.OUTER)return;if(window.pantura||document.getElementById('load').hidden)return;var m=String(e.message||(e.target&&e.target.src)||'');if(!/SyntaxError|import|Unexpected|\.js/i.test(m))return;document.getElementById('load').hidden=true;document.getElementById('why').textContent='Browser di HP ini terlalu lama buat gamenya. Perbarui Chrome dan Android System WebView di Play Store, lalu buka lagi.';document.getElementById('tech').textContent=m.slice(0,160);document.getElementById('sorry').hidden=false;document.getElementById('again').onclick=function(){location.reload()}},true)</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

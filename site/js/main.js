@@ -212,6 +212,7 @@ function fail(e) {
 }
 const pct = (p, t) => { const bar = document.querySelector('.gauge'); bar.firstElementChild.style.transform = `rotate(${-72 + 144 * p}deg)`; bar.setAttribute('aria-valuenow', Math.round(p * 100)); $('loadText').textContent = t || (p < .93 ? `Isi bensin dulu, ${Math.round(p * 100)}%` : 'Selah motornya'); };
 async function boot() {
+  if (window.OUTER) return; // only the frame around the game, see index.html
   try {
     guard.open();
     if (!window.WebGL2RenderingContext) throw new Error('WebGL2 tidak ada'); openGL($('view')); root.classList.toggle('safe', DEV.safe); $('view').addEventListener('webglcontextlost', lost); $('view').addEventListener('webglcontextrestored', back); await Promise.allSettled([document.fonts?.load('800 40px Overpass'), document.fonts?.load('600 40px Overpass')]); const raw = await loadAssets(p => pct(p * .88)); await sleep(30); const A = await prepare(raw, () => sleep(0)); pct(.92); await sleep(30);
