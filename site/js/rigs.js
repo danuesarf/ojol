@@ -36,8 +36,9 @@ function mirrors(b, R, st) {
     b.at(x, y, z, [-.10, -s * .13, 0], g => { if (round) g.lathe([[0, -.017], [w * .3, -.015], [w * .47, -.005], [w * .515, .003], [w * .495, .0052]], 32, { ax: 'z' }); else { g.box(w * 1.09, h * 1.12, .020, { b: .009 }); g.at(0, 0, -.010, q => q.box(w * .9, h * .86, .014, { b: .012 })); } });
   }
 }
-export function body(id) {
-  const f = new Geo(92), R = RIGS[id]; if (R.fix) mirrors(f, R, BLK);
+const RIMC = { matic: 0x1d4fa6, retro: 0xe0d5ba, listrik: 0xecece8, maxi: 0x3a3d41 };
+export function body(id, rim) {
+  const f = new Geo(92), R = RIGS[id]; if (R.fix) mirrors(f, R, BLK); if (rim) f.use(M(RIMC[id] ?? 0x222222, .18, .1)).tube(rim, .0112, 10);
   if (id === 'sport' || id === 'maxi') { const y0 = id === 'sport' ? 1.075 : 1.120, z0 = id === 'sport' ? -.668 : -.690; f.use(BLK).tube([[-.150, y0 - .010, z0 + .02], [-.085, y0 + .008, z0 - .012], [0, y0 + .013, z0 - .022], [.085, y0 + .008, z0 - .012], [.150, y0 - .010, z0 + .02]], .0048, 7); }
   if (id === 'sport') f.use(DARK).at(0, .9745, -.105, [.10, 0, 0], g => { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.at(Math.cos(a) * .039, .0082, Math.sin(a) * .039, q => q.cyl(.0032, .0030, .003, 6)); } });
   if (id === 'trail') { f.use(ALU).tube([[-.072, .880, -.455], [0, .886, -.462], [.072, .880, -.455]], .012, 10); f.use(CAB).tube([[.02, 1.05, -.50], [.05, .97, -.53], [.04, .86, -.47]], .0042, 7).tube([[-.03, 1.05, -.50], [-.06, .96, -.53], [-.05, .84, -.46]], .0042, 7); }

@@ -2,7 +2,7 @@
 // the maker shipped, and one hiccup there takes the picture away or closes the app. So the game asks for less on Android, stays clear of
 // the calls those drivers are known to trip over, and remembers when it went wrong.
 const ua = navigator.userAgent || '', get = k => { try { return JSON.parse(localStorage.getItem('ojol.' + k)); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem('ojol.' + k) : localStorage.setItem('ojol.' + k, JSON.stringify(v)); } catch { } };
-export const BUILD = '23 Des v';
+export const BUILD = '23 Des w';
 // Asked for the desktop version of a site, a phone calls itself a Linux computer. What gives it away then: fingers, a small screen, and a graphics chip only phones have
 const POCKET = /maleoon|mali-|immortalis|adreno|powervr|xclipse/i, linux = /Linux/i.test(ua) && !/Android|CrOS/i.test(ua) && navigator.maxTouchPoints > 0;
 export const DEV = { android: (/Android|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua) && !/Windows NT|iPhone|iPad/i.test(ua)) || (linux && (Math.min(screen.width, screen.height) < 600 || POCKET.test(get('gpu') || ''))), ram: navigator.deviceMemory || 8, chrome: +(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1] || 0), lv: 0, lite: false, gpu: '', gl: null, frail: false, meek: false, safe: false, copy: false, aa: false };
