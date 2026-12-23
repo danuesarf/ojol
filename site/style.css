@@ -199,6 +199,10 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 #toast p.gold{background:rgba(34,23,3,.90);color:#ffd97a;font-weight:800;box-shadow:0 0 0 2px #ffc53a}
 #toast p.bad{background:rgba(195,35,26,.92);font-weight:800}
 #toast p.bye{opacity:0;transition:opacity .3s}
+#awas{position:absolute;top:0;bottom:0;width:min(27vw,170px);opacity:0;pointer-events:none}
+#awas.l{left:0;background:radial-gradient(120% 62% at 0 46%,rgba(255,42,24,.92),rgba(255,42,24,.34) 42%,transparent 72%);animation:awas 1.9s linear}
+#awas.r{right:0;background:radial-gradient(120% 62% at 100% 46%,rgba(255,42,24,.92),rgba(255,42,24,.34) 42%,transparent 72%);animation:awas 1.9s linear}
+@keyframes awas{0%,24%,48%,72%{opacity:1}12%,36%,60%{opacity:.25}100%{opacity:0}}
 @keyframes pop{from{transform:scale(.86);opacity:0}}
 .flash::after{content:"";position:absolute;inset:0;background:#fff;pointer-events:none;animation:flash .5s forwards}
 @keyframes flash{to{opacity:0}}
@@ -229,7 +233,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}#hp::before{box-shadow:0 0 18px 5px rgba(255,196,40,.95)}}
 
 /* ---- after an accident: no board, no receipt, only what it cost */
-body.wreck #hud,body.wreck #toast{visibility:hidden}
+body.wreck #hud,body.wreck #toast,body.wreck #awas{visibility:hidden}
 #wreck{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(rgba(0,0,0,0) 24%,rgba(4,3,3,.90) 62%);color:#efe9e2;animation:sink 1.1s ease-out both}
 #wreck>div{width:min(100%,440px);padding:0 24px calc(26px + var(--b));display:grid;gap:14px}
 #wreck h2{font-size:clamp(40px,12.4vw,60px);line-height:.93;font-weight:800;letter-spacing:-.025em;text-wrap:balance}

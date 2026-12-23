@@ -11,6 +11,7 @@ import { Works } from './works.js';
 import { Life } from './life.js';
 import { Hp } from './hp.js';
 import { drawPhone, manoeuvre, rp, dist } from './phone.js';
+import { Shouts } from './shout.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement, body = document.body, sleep = ms => new Promise(r => setTimeout(r, ms)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const store = { get(k, d) { try { const v = localStorage.getItem('ojol.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('ojol.' + k, JSON.stringify(v)); } catch { } } };
@@ -33,7 +34,7 @@ let pend = 0; const SPOTS = [['grandU', -1, 260], ['utamaS', 1, 420], ['damai', 
 function upgrades() { const R = game.rider; R.pads = orders.has('rem') ? 1.25 : 1; R.tune = orders.has('karbu') ? 1.14 : 1; R.firm = orders.has('ban') ? 2.4 : 0; game.telolet = orders.has('telolet'); if (orders.d.rusak) { R.pads *= .68; R.tune *= .74; } R.bent = orders.d.rusak ? 1 : 0; }
 
 function ride(again) {
-  const L = again === true && kept(); sound.start(); sound.tick(); state = 'ride'; soon = 1; store.set('hour', hour); store.set('rain', rain); body.classList.add('ride'); show('menu', false); show('hud', true); game.autopilot = auto; root.classList.toggle('auto', auto); if (orders.d.hit) orders.nextDay(); game.go(L ? { hour: L.hour, rain: L.rain, at: L.at } : { hour: HOURS[hour], rain, at: ['grandU', -1, 330] }); upgrades(); orders.start(); beacon.set(null); clearHold(); $('start').blur(); hudT = 9; hud(0);
+  const L = again === true && kept(); sound.start(); sound.tick(); setTimeout(() => shouts.load(), 2600); state = 'ride'; soon = 1; store.set('hour', hour); store.set('rain', rain); body.classList.add('ride'); show('menu', false); show('hud', true); game.autopilot = auto; root.classList.toggle('auto', auto); if (orders.d.hit) orders.nextDay(); game.go(L ? { hour: L.hour, rain: L.rain, at: L.at } : { hour: HOURS[hour], rain, at: ['grandU', -1, 330] }); upgrades(); orders.start(); beacon.set(null); clearHold(); $('start').blur(); hudT = 9; hud(0);
   if (L?.o) pickUp(L.o); else if (!coach && !auto) teach(0); else say(orders.on ? 'Order pertama sebentar lagi masuk.' : 'Order lagi dimatikan. Nyalakan lewat HP.', '', 2600);
 }
 // ---- where he was, in case the picture goes and the page has to start over
@@ -54,7 +55,7 @@ let lesson = -1, lessonT = 0; function teach(i) { lesson = i; lessonT = 0; const
 const hooks = {
   sound,
   event(e) {
-    const k = e.type; orders?.events(e, game.rider); if (k === 'shift') sound.shift(); else if (k === 'near') { if (e.rel > 6 && performance.now() - mepet > 3500) { mepet = performance.now(); say(`Mepet! ${Math.round(e.gap * 100)} cm`); } } else if (k === 'slip') { mepet = performance.now(); sound.slip?.(1); say(`Nyelip! Sisa ${Math.round(e.gap * 100)} cm`); } else if (k === 'scrape') sound.scrape(e.k); else if (k === 'rub') { sound.scrape(1); say('Kesenggol!'); buzz(40); } else if (k === 'bump') { sound.scrape(.7); say('Nyundul dikit.'); buzz(30); }
+    const k = e.type; orders?.events(e, game.rider); if (k === 'shift') sound.shift(); else if (k === 'near') { if (e.rel > 6 && performance.now() - mepet > 3500) { mepet = performance.now(); say(`Mepet! ${Math.round(e.gap * 100)} cm`); } } else if (k === 'slip') { mepet = performance.now(); sound.slip?.(1); say(`Nyelip! Sisa ${Math.round(e.gap * 100)} cm`); } else if (k === 'scrape') sound.scrape(e.k); else if (k === 'rub') { sound.scrape(1); buzz(40); if (!yell(e.v, 'senggol', .75)) say('Kesenggol!'); } else if (k === 'bump') { sound.scrape(.7); buzz(30); if (!yell(e.v, 'senggol', .9)) say('Nyundul dikit.'); } else if (k === 'yell') yell(e.v, e.why, 1); else if (k === 'awas') { const a = $('awas'); a.className = ''; void a.offsetWidth; a.className = e.side < 0 ? 'l' : 'r'; buzz([60, 40, 60, 40, 60]); }
     else if (k === 'crash') clearHold(); else if (k === 'wreck') wreck(e.w); else if (k === 'bill') bill_(); else if (k === 'wake') wake();
     else if (k === 'red') void 0; // no fine: whoever has the green light is the punishment
     else if (k === 'wrong') say(['Lawan arah, Bang!', 'Woi, salah jalur!', 'Awas, lawan arah!'][Math.random() * 3 | 0], 'bad', 2200);
@@ -66,7 +67,9 @@ const hooks = {
   },
   takeover() { if (auto && state === 'ride') { auto = false; game.autopilot = false; root.classList.remove('auto'); say('Setang kamu pegang.'); } },
 };
-let hush = -1e4, mepet = -1e4; 
+let hush = -1e4, mepet = -1e4, loud = -1e4; const shouts = new Shouts(sound);
+// somebody in the traffic opens his mouth: one at a time, or nobody understands a word
+function yell(v, why, p) { const t = performance.now(); if (!v || v.c === 'bike' || t - loud < 2600 || Math.random() > p) return false; const q = shouts.give(v, why); if (!q) return false; loud = t; say(`${q.who}: "${q.t}"`, '', 2100); return true; } 
 // an order never lands on the road: it rings in the phone, and one short line in the sky says so
 function job(k, o) {
   if (k === 'chat') { hp.chat(o.who, o.t); if (!hp.up) say(`${o.who}: ${o.t}`, 'talk', 2000 + o.t.length * 50); sound.pop?.(); return; } hudT = 9; guard.did(k);

@@ -38,3 +38,4 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 - Data jalan, bangunan, dan lahan: © kontributor OpenStreetMap, lisensi ODbL
 - three.js, lisensi MIT
 - Huruf Overpass, lisensi SIL OFL 1.1
+- Teriakan orang di jalan dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx
