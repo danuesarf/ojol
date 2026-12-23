@@ -202,9 +202,9 @@ export class City {
   }
   // the few lamps worked out one by one for what is close by. th: which way the rider looks
   lamps(x, z, th) {
-    const n = U.uNight.value, C = U.uLampC.value; if (n < .02) { C.set(0, 0, 0); return; } const k = 165 * n; C.set(k, .74 * k, .46 * k); x += Math.sin(th) * 9; z -= Math.cos(th) * 9; const c = this.lit_ ??= []; c.length = 0;
+    const n = U.uNight.value, C = U.uLampC.value; if (n < .02) { C.set(0, 0, 0); this.redup = 0; return; } const k = 165 * n; C.set(k, .74 * k, .46 * k); x += Math.sin(th) * 9; z -= Math.cos(th) * 9; const c = this.lit_ ??= []; c.length = 0;
     const see = L => { for (const e of L.lit ??= L.filter(e => LAMP[e.t])) { const q = LAMP[e.t], d = Math.hypot(e.x - x, e.z - z) + (1 - q.w) * 22; if (d < 60) c.push([d, e, q.one]); } }; for (const t of this.tiles.values()) if (Math.hypot(t.p.x - x, t.p.z - z) < 130) see(t.it); for (const L of this.about(x, z, 45)) see(L);
-    c.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NLAMP; i++) { const q = c[i], L = U.uLampP.value[i]; if (q) L.set(q[1].x + Math.sin(q[1].r) * q[2][0], q[2][1], q[1].z + Math.cos(q[1].r) * q[2][0], q[2][2]); else L.set(0, -999, 0, 0); }
+    c.sort((a, b) => a[0] - b[0]); this.redup = n * (c[0] ? smooth(24, 52, c[0][0]) : 1); /* how far from any light he is */ for (let i = 0; i < NLAMP; i++) { const q = c[i], L = U.uLampP.value[i]; if (q) L.set(q[1].x + Math.sin(q[1].r) * q[2][0], q[2][1], q[1].z + Math.cos(q[1].r) * q[2][0], q[2][2]); else L.set(0, -999, 0, 0); }
   }
 }
 export { STOPS };
