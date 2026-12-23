@@ -27,7 +27,7 @@ export class Papan extends DurableObject {
 
   // everybody's best, one line each. The first letters of who he is let a phone find its own line
   best(where, ...v) { return this.sql.exec(`SELECT tok, n, b, c, o FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY tok ORDER BY c DESC, o DESC) AS k FROM jalan WHERE c > 0 ${where}) WHERE k = 1 ORDER BY c DESC, o DESC LIMIT ${LIST}`, ...v).toArray().map(q => [q.tok.slice(0, 8), q.n, q.c, q.o, q.b]); }
-  daftar() { const now = Date.now(); return { t: now, orang: this.people(), hari: this.best('AND hari = ?', hariKe(now)), semua: this.best(''), nisan: this.sql.exec('SELECT n, c, b, w, x, z, t FROM nisan ORDER BY id DESC').toArray().map(q => [q.n, q.c, q.b, q.w, Math.round(q.x), Math.round(q.z), q.t]) }; }
+  daftar() { const now = Date.now(); return { t: now, orang: this.people(), harian: this.sql.exec('SELECT hari, puncak, masuk FROM harian ORDER BY hari DESC LIMIT 7').toArray().map(q => [q.hari, q.puncak, q.masuk]), hari: this.best('AND hari = ?', hariKe(now)), semua: this.best(''), nisan: this.sql.exec('SELECT n, c, b, w, x, z, t FROM nisan ORDER BY id DESC').toArray().map(q => [q.n, q.c, q.b, q.w, Math.round(q.x), Math.round(q.z), q.t]) }; }
 
   // how many are about, town by town, and the busiest moment of the day
   people() { return this.sql.exec('SELECT SUM(n) AS n FROM kota WHERE t > ?', Date.now() - 6 * 3600000).one().n || 0; }

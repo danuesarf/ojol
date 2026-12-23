@@ -54,7 +54,7 @@ export class Kota extends DurableObject {
     this.P.set(ws, p); this.keep(ws, p); this.say({ k: 'masuk', p: [p.i, p.n, p.j, p.b, p.c, p.o] }, ws); this.soon(); this.ctx.waitUntil(this.count());
   }
   // which places are taken, for the board. Not worth waiting for
-  count(more = 1) { return this.env.PAPAN.getByName('bsd', { locationHint: 'apac' }).hitung(this.ctx.id.name || 'bsd', this.P.size, more).catch(() => { }); }
+  count(more = 1) { if (this.ctx.id.name === 'tes') return Promise.resolve(); return this.env.PAPAN.getByName('bsd', { locationHint: 'apac' }).hitung(this.ctx.id.name || 'bsd', this.P.size, more).catch(() => { }); }
 
   // ---- where everybody is
   move(p, b) {

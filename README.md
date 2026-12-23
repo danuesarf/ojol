@@ -38,7 +38,7 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 - Jam, cuaca, kejadian di kota, dan order dihitung dari jam dinding (`site/js/clock.js`), jadi sama di semua HP tanpa perlu dikirim. Server cuma memutuskan siapa yang duluan ambil order.
 - HP cuma mengirim posisi kalau gerakannya beda dari tebakan orang lain (`site/js/wire.js`), kira-kira sekali sedetik. Kota yang isinya satu orang tidur.
 - Kalau pemain kurang dari 30, sisanya diisi ojol buatan (`site/js/mates.js`).
-- Papan ojol dan plang tempat kredit berakhir ada di `server/papan.js`. Isinya bisa dilihat di https://ojol.danusarf.com/papan. Yang disimpan cuma nama panggilan, hasil kredit, dan sidik acak dari nomor yang dibuat HP sendiri. Alamat IP tidak disimpan.
+- Papan ojol dan plang tempat kredit berakhir ada di `server/papan.js`. Pemain asli dan keadaan server bisa dilihat di https://ojol.danusarf.com/kota.html. Yang disimpan cuma nama panggilan, hasil kredit, dan sidik acak dari nomor yang dibuat HP sendiri. Alamat IP tidak disimpan.
 - Server mati atau kuota habis: game tetap jalan, cuma tanpa orang lain.
 
 ## Isi
