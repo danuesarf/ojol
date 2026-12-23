@@ -29,7 +29,7 @@ export class Route {
   clone() { const r = new Route(); for (const k of ['x', 'z', 'y', 'th', 'k']) r[k] = this[k].slice(); r.seg = this.seg.map(g => ({ ...g })); r.s = this.s; return r; }
   segAt(s) { for (let i = this.seg.length - 1; i > 0; i--) if (s >= this.seg[i].s0) return this.seg[i]; return this.seg[0]; }
   // widths ease from one road to the next across a turn
-  look(s, o = {}) { const g = this.segAt(s); Object.assign(o, g.look); o.free = g.look.free || 0; o.bl = g.look.bl; o.br = g.look.br; if (g.rail) { const f = clamp((s - g.s0) / DS, 0, g.rail.length / 2 - 1.001), i = f | 0, t = f - i; o.bl = lerp(g.rail[i * 2], g.rail[i * 2 + 2], t); o.br = lerp(g.rail[i * 2 + 1], g.rail[i * 2 + 3], t); } if (g.to) { const t = smooth(g.s0, g.s1, s); o.hw = lerp(g.look.hw, g.to.hw, t); o.med = lerp(g.look.med, g.to.med, t); } return o; }
+  look(s, o = {}) { const g = this.segAt(s); Object.assign(o, g.look); o.free = g.look.free || 0; if (g.to) { const t = smooth(g.s0, g.s1, s); o.hw = lerp(g.look.hw, g.to.hw, t); o.med = lerp(g.look.med, g.to.med, t); } return o; }
   at(s, o = {}) { const f = s / DS, n = this.x.length, i = clamp(Math.floor(f), 0, n - 2), t = clamp(f - i, 0, 1), e = s < 0 ? s : s > this.s ? s - this.s : 0; o.th = lerp(this.th[i], this.th[i + 1], t); o.x = lerp(this.x[i], this.x[i + 1], t) + Math.sin(o.th) * e; o.z = lerp(this.z[i], this.z[i + 1], t) - Math.cos(o.th) * e; o.y = lerp(this.y[i], this.y[i + 1], t); o.g = (this.y[i + 1] - this.y[i]) / DS; o.k = lerp(this.k[i], this.k[i + 1], t); return o; }
 }
 Route.prototype.pos = Line.prototype.pos;

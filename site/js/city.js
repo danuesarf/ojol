@@ -14,6 +14,7 @@ import { lettering } from './letters.js';
 import { tileItems, cellItems, bucket, extras, lookOf, deepOf } from './verge.js';
 import { makeCrossings } from './crossings.js';
 import { depth, underpass } from './underpass.js';
+import { Roam } from './roam.js';
 
 export const lin = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255].map(x => x ** 2.2), WHITE = [1, 1, 1], pick = (r, a) => a[Math.floor(r() * a.length) % a.length];
 // the inner streets of the CBD run one way round, clockwise, four lanes side by side
@@ -40,7 +41,7 @@ export class City {
     this.g = gfx; this.kit = kit; this.origin = V3(); this.tiles = new Map(); this.group = new T.Group(); gfx.scene.add(this.group); this.fillAt = V3(0, -1e9, 0); this.fillTh = 9; this.data = A.bsd; this.reach = 1; this.foot = []; this.stills = []; this.seen_ = V3(1e9); this.todo = []; this.shops = A.signSets.shop;
     this.roads(); this.tidy(A.bsd.blocks); this.mask(A); this.atlas = lettering(this); const S = { atlas: { value: A.signs }, rects: { value: A.signRects }, nrect: A.signRects.length }, C = { atlas: { value: this.atlas.t }, rects: { value: this.atlas.rects }, nrect: this.atlas.rects.length }, mk = o => uberMaterial({ vehicle: true, prop: true, ...o }), mats = this.mats = { a: mk({ name: 'city', ...S }), b: mk({ name: 'cityText', ...C }), at: mk({ name: 'tower', tall: true, ...S }), bt: mk({ name: 'mark', tall: true, ...C }) }; this.word = this.atlas.word;
     this.sets_ = { ...kit.sets_ }; for (const k in BSD) { const g = BSD[k]().build(); applyAO(g, A.ao?.[k]); const m = mats[(LETTERED.has(k) ? 'b' : 'a') + (TALL.has(k) ? 't' : '')], cap = /pagar|relM|tembok/.test(k) ? 420 : /spanduk|bangku|patok|panji/.test(k) ? 110 : /rumah|mobil/.test(k) ? 260 : /ruko|lampuT/.test(k) ? 150 : 64; const ring = DYN.has(k) ? 'live' : 'still'; this.sets_[k] = { near: new Batch(gfx, g, m, L_WORLD, VA, cap, kit.dep, ring), back: new Batch(gfx, g, m, L_BACK, VA, cap >> 1, null, ring) }; const lo = LOW[k]?.().build(); if (lo) this.sets_[k].far = new Batch(gfx, lo, m, L_WORLD, VA, /rumah/.test(k) ? 1800 : 500, null, ring); this.sets_[k].near.less(lo || spare(g, /pagar|tembok/.test(k) ? .3 : 0), TALL.has(k) ? 60 : 36); }
-    this.pads(); this.toll(kit.dep); underpass(this, kit.dep); this.terrain(); this.tileList(); this.extra = extras(this); this.crossings = makeCrossings(this); this.cells = bucket(this, CELL); const b = this.blocks = makeBlocks(gfx, A.bsd, this.word, this.atlas); for (const m of b.mesh) this.still(m, kit.dep, 190, 330, 1e5); this.shade = new Shade(outlines(A.bsd));
+    this.pads(); this.toll(kit.dep); underpass(this, kit.dep); this.roam = new Roam(this); this.terrain(); this.tileList(); this.extra = extras(this); this.crossings = makeCrossings(this); this.cells = bucket(this, CELL); const b = this.blocks = makeBlocks(gfx, A.bsd, this.word, this.atlas); for (const m of b.mesh) this.still(m, kit.dep, 190, 330, 1e5); this.shade = new Shade(outlines(A.bsd));
   }
 
   // something that never moves: throws a shadow, shows in the mirrors and in the view only when nearer than so many metres
@@ -137,36 +138,28 @@ export class City {
     const mesh = new T.Mesh(buildGround(l, p.s0, o, { len: p.len, lim, gaps: e.gaps.map(g => [g.f, g.hl, g.mrg ? .03 : 0]).filter(g => g[0] + g[1] > p.s0 - 1 && g[0] - g[1] < s1 + 1), cuts: e.cuts, split: e.split, noses: e.two ? [] : [[l.a, 1], [l.b, -1], ...e.gaps.flatMap(g => g.mrg ? [[g.f + g.hl, 1]] : [[g.f - g.hl, -1], [g.f + g.hl, 1]])], mouth: (s, side) => this.mouth(l, s, side, tot), kinds: [K.side[0].path || 0, K.mid.soil ? 3 : 2, K.side[1].path || 0], banks: K.side.map(q => q.bank || 0), deeps: K.side.map(deepOf) }), this.kit.groundMat); mesh.position.copy(o); mesh.geometry.computeBoundingSphere(); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; this.group.add(mesh); return { p, it: bare ? [] : tileItems(this, p), mesh };
   }
 
-  // ---- riding: enter somewhere, look ahead, choose
+  // ---- the way ahead of him: enter somewhere, look forward. Where he really rides is up to him (roam.js)
   enter(id = 'grandT', dir = -1, s = 60) { const e = this.E[id], l = dir > 0 ? e.fwd : e.rev; this.path = new Route(); this.path.push(l, l.a, l.b, e.L, e, dir); this.grow(1200); return Math.max(2, s - l.a); }
-  // the driver of last resort: what to do at the end of a stretch. guide(line, s) may answer { u } or { x } (a line to join)
-  lay(line, from) { const g = this.guide?.(line, from), R = this.path, e = line.edge; if (g?.u) { this.path.push(line, from, g.u.at, e.L, e, line.dir); this.uturn(g.u); } else if (g?.sd) { this.path.push(line, from, g.sd.at, e.L, e, line.dir); this.swing(g.sd); } else R.push(line, from, line.b, e.L, e, line.dir); }
-  uturn(u) { const R = this.path, e = u.line.edge, back = u.line.back, c = turnLine(R.at(R.s, {}), back.at(u.to, {}), e.L, 0, .6667); R.push(c, 0, c.len, { ...e.L, free: 1, bl: -e.hw - .4, br: e.off - 2.2 }, null, 0).u = 1; this.lay(back, u.to); }
-  // how far the kerbs lie to the left and right along a turn, every two metres
-  rail(l) { const n = l.x.length, out = new Float32Array(n * 2), m = l.at(l.len / 2, {}), W = 14, K = this.kerbs.filter(k => Math.hypot(k.x - m.x, k.z - m.z) < k.r + l.len / 2 + W); for (let i = 0; i < n; i++) { const c = Math.cos(l.th[i]), s = Math.sin(l.th[i]), x = l.x[i], z = l.z[i]; let a = -W, b = W; for (const k of K) for (let j = 1; j < k.p.length; j++) { const [px, pz] = k.p[j - 1], ex = k.p[j][0] - px, ez = k.p[j][1] - pz, q = c * ez - s * ex; if (Math.abs(q) < 1e-6) continue; const t = ((px - x) * ez - (pz - z) * ex) / q, u = ((px - x) * s - (pz - z) * c) / q; if (u < -.02 || u > 1.02) continue; if (t <= 0 && t > a) a = t; if (t > 0 && t < b) b = t; } out[i * 2] = a + .32; out[i * 2 + 1] = b - .32; } return out; }
+  // the rest of a road, as far as the guide wants to stay on it. guide(line, s) may answer { u }, { sd } or { x } (a line to join). at: where the asking starts
+  lay(line, from, at = from) { const g = this.guide?.(line, at), R = this.path, e = line.edge; if (g?.u) { R.push(line, from, g.u.at, e.L, e, line.dir); this.uturn(g.u); } else if (g?.sd) { R.push(line, from, g.sd.at, e.L, e, line.dir); this.swing(g.sd); } else R.push(line, from, line.b, e.L, e, line.dir); }
+  uturn(u) { const R = this.path, e = u.line.edge, back = u.line.back, c = turnLine(R.at(R.s, {}), back.at(u.to, {}), e.L, 0, .6667); R.push(c, 0, c.len, { ...e.L, free: 1 }, null, 0).u = 1; this.lay(back, u.to); }
   // off the boulevard into a side street, or down the tunnel
-  swing(t) { const R = this.path, e = t.line.edge, q = t.into.edge, c = turnLine(R.at(R.s, {}), t.into.at(t.to, {}), e.L), J = { ...e.L, free: 1, dual: 1 }; if (e.two) J.med = .3; const G = R.push(c, 0, c.len, J, null, 0, { hw: q.hw, med: Math.max(.3, q.med) }); G.sd = 1; G.rail = this.rail(c); this.lay(t.into, t.to); }
-  extend(ex) { const R = this.path, g = R.seg[R.seg.length - 1], e = g.edge, line = ex ? ex.line : g.line.back, at = ex?.at ?? line.a, e2 = line.edge, c = turnLine(R.at(R.s, {}), line.at(at, {}), e.L), J = { ...e.L, free: 1, dual: 1 }; if (e.two) J.med = .3; R.push(c, 0, c.len, J, null, 0, { hw: e2.hw, med: Math.max(.3, e2.med) }).rail = this.rail(c); this.lay(line, at); }
-  grow(to) { const R = this.path; let n = 0; while (R.s < to && n++ < 9) { const g = R.seg[R.seg.length - 1], x = this.exits(g.line), a = x && this.guide?.(g.line, g.line.b - .5); this.extend(x ? a?.x ? x.find(q => q.line === a.x) || this.straight(x) : this.straight(x) : null); } }
-  // the next decision on the way: an opening in the median, a junction, or the end of the road
+  swing(t) { const R = this.path, e = t.line.edge, q = t.into.edge, c = turnLine(R.at(R.s, {}), t.into.at(t.to, {}), e.L), J = { ...e.L, free: 1, dual: 1 }; if (e.two) J.med = .3; R.push(c, 0, c.len, J, null, 0, { hw: q.hw, med: Math.max(.3, q.med) }).sd = 1; this.lay(t.into, t.to); }
+  extend(ex) { const R = this.path, g = R.seg[R.seg.length - 1], e = g.edge, line = ex ? ex.line : g.line.back, at = ex?.at ?? line.a, e2 = line.edge, c = turnLine(R.at(R.s, {}), line.at(at, {}), e.L), J = { ...e.L, free: 1, dual: 1 }; if (e.two) J.med = .3; R.push(c, 0, c.len, J, null, 0, { hw: e2.hw, med: Math.max(.3, e2.med) }); this.lay(line, at); }
+  grow(to) { const R = this.path; let n = 0; while (R.s < to && n++ < 9) { const g = R.seg[R.seg.length - 1], x = this.exits(g.line), a = x && this.guide?.(g.line, g.line.b - .5); if (!x?.length && !g.line.back) return; this.extend(x?.length ? a?.x ? x.find(q => q.line === a.x) || this.straight(x) : this.straight(x) : null); } }
+  // somewhere else to go: the way ahead is laid out again from where he is
+  relay() { this.roam.R && this.roam.again(this.roam.R); }
+  // the next turn on the way: an opening in the median, a side street, a junction, or the end of the road
   next(s) {
-    const R = this.path, i = R.seg.findIndex(g => s < g.s1 && g.edge), g = R.seg[i]; if (!g || s < g.s0) return null; const ls = g.e0 + s - g.s0, end = g.e0 + g.s1 - g.s0, nx = R.seg[i + 1], open = t => t.at > ls + 1 && t.at < end - 20, side = (t, on) => { const S = { turn: t.turn, to: t.name, road: t.e.n, side: 1 }, on_ = { turn: 0, to: g.line.dir > 0 ? g.edge.fw : g.edge.bk, road: g.edge.n }; return { kind: 's', d: t.at - ls, seg: g, i, u: t, exits: t.turn < 0 ? [S, on_] : [on_, S], sel: (t.turn < 0) === !!on ? 0 : 1 }; };
-    const a = g.line.turns.find(open), b = g.line.side.find(open); if (b && !(a && a.at < b.at && !nx?.u)) return side(b, 0); if (nx?.sd) { const t = g.line.side.find(t => Math.abs(t.at - end) < 4); if (t) return side(t, 1); }
-    if (nx?.u) { const u = g.line.turns.find(t => Math.abs(t.at - end) < 4); if (u) return { kind: 'u', d: g.s1 - s, seg: g, i, u, sel: 1 }; }
-    if (a) return { kind: 'u', d: a.at - ls, seg: g, i, u: a, sel: 0 }; const x = this.exits(g.line); if (!x) return { kind: 'end', d: g.s1 - s, seg: g, i }; const to = R.seg[i + 2]; return { kind: 'x', d: g.s1 - s, seg: g, i, exits: x, sel: to ? x.findIndex(q => q.line === to.line) : -1, node: g.line.node };
+    const R = this.path, i = R.seg.findIndex(g => s < g.s1 && g.edge), g = R.seg[i]; if (!g || s < g.s0) return null; const ls = g.e0 + s - g.s0, end = g.e0 + g.s1 - g.s0, nx = R.seg[i + 1];
+    if (nx?.sd) { const u = g.line.side.find(t => Math.abs(t.at - end) < 4); if (u) return { kind: 's', d: u.at - ls, seg: g, i, u, turn: u.turn }; }
+    if (nx?.u) { const u = g.line.turns.find(t => Math.abs(t.at - end) < 4); if (u) return { kind: 'u', d: g.s1 - s, seg: g, i, u, turn: 2 }; }
+    const x = this.exits(g.line), to = R.seg[i + 2]; if (!x?.length) return { kind: 'end', d: g.s1 - s, seg: g, i, turn: 0 }; const k = to && x.find(q => q.line === to.line); return { kind: 'x', d: g.s1 - s, seg: g, i, exit: k, turn: k?.turn || 0, node: g.line.node };
   }
-  // swap everything beyond a decision for the chosen way
-  choose(j, k) {
-    const R = this.path, g = j.seg, i = R.seg.indexOf(g); if (k === j.sel || i < 0) return false;
-    if (j.kind === 'u' || j.kind === 's') { if (j.kind === 's') k = j.exits[k]?.side ? 1 : 0; const at = k ? g.s0 + j.u.at - g.e0 : g.s1; R.cut(at); R.seg.length = i + 1; g.s1 = R.s; if (k) j.kind === 'u' ? this.uturn(j.u) : this.swing(j.u); else { const g0 = this.guide; this.guide = null; this.lay(g.line, j.u.at); this.guide = g0; const h = R.seg[i + 1]; g.s1 = h.s1; R.seg.splice(i + 1, 1); } }
-    else { R.cut(g.s1); R.seg.length = i + 1; this.extend(j.exits[k]); } this.grow(g.s1 + 1100); this.fillAt.x += 1e5; return true;
-  }
-  // lay the road ahead afresh after the destination changed. Keeps the bit too close to alter
-  relay(s) { const R = this.path, i = R.seg.findIndex(g => s < g.s1 && g.edge), g = R.seg[i]; if (!g) return; const ls = g.e0 + Math.max(0, s - g.s0) + 14; if (g.s1 - s < 16) return; R.cut(g.s0 + Math.min(ls, g.line.b) - g.e0); const at = g.e0 + R.s - g.s0; R.seg.length = i + 1; g.s1 = R.s; const n = R.seg.length; this.lay(g.line, at); const h = R.seg[n]; g.s1 = h.s1; R.seg.splice(n, 1); this.grow(s + 1200); this.fillAt.x += 1e5; }
 
   // ---- keep the surroundings loaded. Building and sorting is cut into slices of a few milliseconds, so that no frame has to wait for it
-  update(s) {
-    const R = this.path, o = R.at(s, this._v ??= {}), x = o.x, z = o.z, reach = FAR * (.62 + .38 * this.reach); this.L = R.look(s, this._u ??= {}); this.grow(s + 1100); const all = this.fillAt.y < -1, t0 = performance.now(), spare = () => performance.now() - t0 < 2.6;
+  update(me) {
+    const o = this._v ??= {}, x = o.x = me.x, z = o.z = me.z, reach = FAR * (.62 + .38 * this.reach); o.th = me.hd + clamp((me.yr || 0) * .5, -.5, .5); this.grow(me.s + 1100); const all = this.fillAt.y < -1, t0 = performance.now(), spare = () => performance.now() - t0 < 2.6;
     if (all || Math.hypot(this.seen_.x - x, this.seen_.z - z) > 9 || this.seen_.y !== reach) { this.seen_.set(x, reach, z); this.todo = this.plan.map(p => [Math.hypot(p.x - x, p.z - z), p]).filter(q => q[0] < reach - 40 && !this.tiles.has(q[1].id)).sort((a, b) => a[0] - b[0]).map(q => q[1]); for (const [k, t] of this.tiles) if (Math.hypot(t.p.x - x, t.p.z - z) > FAR + 60) { this.group.remove(t.mesh); t.mesh.geometry.dispose(); this.tiles.delete(k); this.stale = 1; } }
     if (all) { this.job = null; if (this.half) this.finish(); for (const p of this.todo) this.tiles.set(p.id, this.build(p)); this.todo = []; }
     else if (this.job) { while (this.job && spare()) if (this.job.next().done) this.job = null; }
