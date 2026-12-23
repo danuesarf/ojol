@@ -15,7 +15,7 @@ export class Rider {
     this.s = s; this.d = d; this.seg = g; this.zero(v);
   }
   zero(v) {
-    Object.assign(this, { v, yr: 0, psi: 0, lean: 0, steer: 0, st: 0, thr: 0, brk: 0, gear: v > 14 ? 4 : v > 8 ? 3 : 1, rpm: 1500, cut: 0, off: 0, shake: 0, wob: 0, dv: 0, crash: null, dive: 0, yawRate: 0, ghost: 1.2, aiD: undefined, aiT: 0, stopD: undefined, cap: 99, need: 0, hand: 0, cough: 0, coughT: 0, lift: 0, heat: 0, limp: 0, osc: 0, oph: 0, shim: 0, told: 0, gT: F(4, 9), gust: null, blow: 0, nb: 25, jy: 0, jv: 0, buzz: 0, ph: 0, feet: v < 1 ? 1 : 0, back: 0, sd: 1, solid: 0, scr: 0, redo: 0, wrong: false, into: null });
+    Object.assign(this, { v, yr: 0, psi: 0, lean: 0, steer: 0, st: 0, thr: 0, brk: 0, gear: v > 14 ? 4 : v > 8 ? 3 : 1, rpm: 1500, cut: 0, off: 0, shake: 0, wob: 0, dv: 0, crash: null, dive: 0, yawRate: 0, ghost: 1.2, aiD: undefined, aiT: 0, stopD: undefined, cap: 99, need: 0, hand: 0, cough: 0, coughT: 0, lift: 0, heat: 0, limp: 0, osc: 0, oph: 0, shim: 0, told: 0, gT: F(4, 9), gust: null, blow: 0, nb: 25, jy: 0, jv: 0, buzz: 0, ph: 0, feet: v < 1 ? 1 : 0, back: 0, sd: 1, solid: 0, scr: 0, redo: 0, wrong: false, into: null, kx: 0, kz: 0 });
   }
   // the road under him: which one, how far along (s on the way ahead, ls on the road itself), how far right of its middle (d), and how he is turned to it (psi). hd is where the bike points
   where() {
@@ -26,6 +26,8 @@ export class Rider {
   // let go of the rails: finds out from scratch where he is, then steers for himself
   loose() { if (this.free) return; this.free = true; const A = this.on, S = this.w.path.seg, i = S.indexOf(this.seg); if (!this.seg.edge) { const a = S[i - 1], b = S[i + 1]; A.z = null; A.l = null; for (const l of [b?.line, a?.line]) { if (!l) continue; const q = foot(l, this.x, this.z, l === a?.line ? a.e0 + a.s1 - a.s0 : b.e0, this.o2 ??= {}); if (q.s > l.a - .3 && q.s < l.b + .3 && q.d > -l.edge.hw - .4 && q.d < across(l.edge) + .4) { A.l = l; A.s = q.s; break; } } if (!A.l) { A.z = this.w.roam.edge(a ? a.line : b.line, a ? 1 : 0); A.from = a?.line || null; } } }
   // a push from outside: metres along the way he faces, and to his right
+  // a knock from metal carries him a little way and dies down
+  knock(nx, nz, u) { this.kx = nx * u; this.kz = nz * u; }
   shove(f, r) { const sn = Math.sin(this.hd), cs = Math.cos(this.hd); this.x += sn * f + cs * r; this.z += -cs * f + sn * r; }
 
   // what the tired engine can give at full throttle, in m/s2
@@ -33,7 +35,7 @@ export class Rider {
 
   // inp: { steer -1..1, gas 0..1, brake 0..1, back 0..1 }. Returns things worth telling the player about
   step(dt, inp, wet, out) {
-    this.time += dt; if (this.crash) return this.fall(dt); const W = this.w, P = W.path.at(this.s, this.o), L = W.path.look(this.s, this.L); this.ghost = Math.max(0, this.ghost - dt); if (this.v < 0 || (inp.back || 0) > .02 && this.v < .15) return this.paddle(dt, inp, P, L, out);
+    this.time += dt; if (this.crash) return this.fall(dt); if (this.kx || this.kz) { const k = Math.exp(-7 * dt); this.x += this.kx * dt; this.z += this.kz * dt; this.kx *= k; this.kz *= k; if (Math.abs(this.kx) + Math.abs(this.kz) < .06) this.kx = this.kz = 0; } const W = this.w, P = W.path.at(this.s, this.o), L = W.path.look(this.s, this.L); this.ghost = Math.max(0, this.ghost - dt); if (this.v < 0 || (inp.back || 0) > .02 && this.v < .15) return this.paddle(dt, inp, P, L, out);
     const v = this.v, t = this.time, mine = this.free, grip = 1 - wet * .18 * (1 - this.wetK), V = Math.max(v, 2.4); this.back = 0;
     // ---- throttle hand and brakes. Yanked open all at once the old engine chokes and the front goes light
     this.hand = damp(this.hand, inp.gas, inp.gas > this.hand ? 5 : 12, dt); this.coughT = Math.max(0, this.coughT - dt); this.cough = Math.max(0, this.cough - dt); this.lift = damp(this.lift, 0, 3.2, dt); const snatch = inp.gas - this.hand;
@@ -128,8 +130,8 @@ export class Rider {
     const H = hwOf(this.L), e = this.line?.edge, far = Math.abs(this.d), D = !e ? H : e.two || far <= H ? far : this.d > H + e.med ? Math.abs(this.d - 2 * e.off) : H; this.cam_ = damp(this.cam_ ?? -.03, -.03 * Math.min(1.15, D / H), 10, dt); const hgt = (this.y || 0) + this.cam_, slope = p.g * Math.cos(this.psi); r.position.set(this.x - O.x, hgt - O.y + bump * .6 + jy * .9 + J(.0040) + lift * .055 + fall * .10, this.z - O.z); const pitch = Math.atan(slope) - this.dive * (this.dive < 0 ? .0105 : .0055) + lift * .085; r.rotation.set(pitch + J(.0016), -th, -roll - bump * .4 + J(.0024), 'YXZ'); r.updateMatrixWorld(true);
     const eye = (this.ey ??= V3()).set(Math.sin(t * 2.1) * .005 * sp - roll * .06, 1.41 - fall * .55 + bump + jy * .8 - .075 * smooth(14, 24, V), .19 - clamp(this.acc || 0, -5, 3) * .013 - .05 * smooth(14, 24, V)).applyMatrix4(r.matrixWorld), C = gfx.cam; if (c) eye.y = Math.max(eye.y, hgt - O.y + .30); C.position.copy(eye); this.nod = damp(this.nod || 0, this.v < -.02 || this.back > .1 ? .30 : 0, 4, dt); // looks down at his feet when walking it back
     // he looks where the bend goes, and his eyes stay calmer than the bars when it only weaves a little
-    this.hy = damp(this.hy || 0, clamp(this.yawRate * .26, -.24, .24), 6, dt); this.soft = damp(this.soft || 0, this.psi * .22 * (1 - smooth(.08, .26, Math.abs(this.psi))), 7, dt);
-    C.rotation.set(view.pitch + pitch * .85 + bump * .9 + jy * 1.3 - this.dive * .004 - this.nod + J(.0046) + (view.look?.y || 0), -th + this.soft - this.hy + J(.0036) + Math.sin(t * 1.7) * .004 * sp + (view.look?.x || 0), -roll * (c ? .8 : .55) - this.shim * .022 + J(.0048) + Math.sin(t * 53) * .004 * sh, 'YXZ');
+    this.hy = damp(this.hy || 0, clamp(this.yawRate * .26, -.24, .24), 6, dt); this.ease = damp(this.ease || 0, this.psi * .22 * (1 - smooth(.08, .26, Math.abs(this.psi))), 7, dt);
+    C.rotation.set(view.pitch + pitch * .85 + bump * .9 + jy * 1.3 - this.dive * .004 - this.nod + J(.0046) + (view.look?.y || 0), -th + this.ease - this.hy + J(.0036) + Math.sin(t * 1.7) * .004 * sp + (view.look?.x || 0), -roll * (c ? .8 : .55) - this.shim * .022 + J(.0048) + Math.sin(t * 53) * .004 * sh, 'YXZ');
     if (gfx.fov0) { this.wide = damp(this.wide || 0, smooth(4, 23, V) * .115 + clamp(this.acc || 0, -4, 2.3) * .006, 3, dt); C.fov = gfx.fov0 * (1 + this.wide * q); C.updateProjectionMatrix(); } C.updateMatrixWorld();
     const m = gfx.mirCam; m.position.copy((this.mp ??= V3()).set(0, 1.28, -.3).applyMatrix4(r.matrixWorld)); m.rotation.set(-pitch * .6 - .015, -th + Math.PI, roll * .8, 'YXZ'); m.updateMatrixWorld(); gfx.bike.copy(r.matrixWorld); gfx.fwd.set(Math.sin(th), 0, -Math.cos(th));
   }

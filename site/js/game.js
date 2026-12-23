@@ -111,27 +111,31 @@ export class Game {
     if (a && b && l + r < 1.35 && R.v - Math.min(a.v, b.v) > 1.4 && (a.c !== 'moto' || b.c !== 'moto')) { this.slipT = 2.2; this.stats.slip = (this.stats.slip || 0) + 1; ev.push({ type: 'slip', gap: l + r, n: this.stats.slip }); }
   }
 
-  // contact with metal. Bumps and scrapes only cost speed; it takes a real blow to come off
+  // contact with metal. Under twenty an hour nobody ends up on the ground, whoever ran into whom: he is knocked aside and the other one stands on his brakes. Above that it takes a real blow
   touch(ev) {
-    const R = this.rider, v = this.traffic.hit(R); if (!v) { this.rub = 0; return; } const c = Math.cos(v.th - R.hd), ac = Math.abs(c), as = Math.sqrt(1 - ac * ac), half = ac * v.wid / 2 + as * v.len / 2, long = ac * v.len / 2 + as * v.wid / 2, over = half + SIDE - R.slim - Math.abs(v.g), rel = R.v - v.v * c, side = -Math.sign(v.g) || 1, endOn = Math.abs(v.f) > long + .92 - Math.max(.5, Math.abs(rel) * .05), soft = (v.c === 'bike' || v.c === 'moto' ? 7.5 : 8.5) * R.soft; // metres a second
-    if (R.ghost > 0) { R.shove(0, side * .04); return; } const tell = type => { if (!this.rub && this.t > (this.rubT || 0)) { this.rubT = this.t + 1.5; ev.push({ type, v }); } this.rub = 1; };
+    const R = this.rider, Tf = this.traffic, v = Tf.hit(R); if (!v) { this.rub = 0; return; }
+    // the side of the other one's box he is nearest to getting out of: which way that is (n), how squarely he points into it, how fast the two close in on each other there
+    const sv = Math.sin(v.th), cv = Math.cos(v.th), c = Math.cos(v.th - R.hd), ac = Math.abs(c), as = Math.sqrt(Math.max(0, 1 - ac * ac)), dx = R.x - v.x, dz = R.z - v.z, ax = dx * sv - dz * cv, ay = dx * cv + dz * sv, px = v.len / 2 + .18 + ac * .85 - Math.abs(ax), py = v.wid / 2 + SIDE - R.slim + as * .85 - Math.abs(ay), end = px < py, sg = Math.sign(end ? ax : ay) || 1, nx = (end ? sv : cv) * sg, nz = (end ? -cv : sv) * sg;
+    const into = nz * Math.cos(R.hd) - nx * Math.sin(R.hd), rt = nx * Math.cos(R.hd) + nz * Math.sin(R.hd), u = R.v * into + (end ? v.v * sg : 0), pen = Math.max(0, Math.min(px, py)), side = Math.abs(rt) > .3 ? Math.sign(rt) : -Math.sign(v.g) || 1, nose = end && sg > 0, two = v.c === 'bike' || v.c === 'moto';
+    if (R.ghost > 0) { R.shove(0, side * .04); return; } const tell = type => { if (!this.rub && this.t > (this.rubT || 0)) { this.rubT = this.t + 1.5; ev.push({ type, v }); } this.rub = 1; }, out = k => { const p = Math.min(k, pen * .5 + .012); R.x += nx * p; R.z += nz * p; };
     // another player: they jostle, nobody goes down for it. What he sees of the two of them is never quite what I see
-    if (v.ext) { if (endOn && v.f < 0) return; R.shove(0, side * Math.min(.07, Math.max(0, over) + .012)); if (endOn && rel > 0) R.v = Math.max(0, R.v - Math.min(rel, .5 + rel * .16)); else R.v *= .99; R.push = side * .7; if (!this.rub) { R.wob = Math.max(R.wob || 0, .7); R.shake = Math.max(R.shake || 0, .6); } tell(endOn && rel > 3 ? 'bump' : 'rub'); return; }
-    // driven into from the side by somebody who did not stop, or into the flank of somebody rushing across
-    const ax = (R.x - v.x) * Math.sin(v.th) - (R.z - v.z) * Math.cos(v.th), ram = as > .55 && v.v > (v.c === 'bike' || v.c === 'moto' ? 7 : 5.5) && ax > v.len / 2 - 1.1, flank = as > .55 && !ram && v.v > 6 && ax > -v.len / 2 + .3 && R.v > 3 && Math.hypot(R.v, v.v) > 10.5;
-    if (!ram && !flank) {
-      if (endOn && v.f < 0) { v.v = Math.min(v.v, Math.max(0, R.v - 1)); return; }
-      if (endOn && rel <= .3 && c > -.3) { this.rub = 1; return; } // it is pulling away already
-      if (endOn && rel > 0 && rel < soft) { R.v = Math.max(0, v.v * c - .5 - rel * .12); R.shove(-.03 - rel * .004, 0); if (rel > 2) { R.wob = Math.min(1.4, rel * .2); R.shake = Math.min(1.3, .3 + rel * .12); } tell('bump'); return; }
-      if (over < .34 || (!endOn && Math.abs(rel) < 15)) { R.shove(0, side * Math.min(.06, over + .01)); const q = wrap((c > 0 ? v.th : v.th + Math.PI) + side * .06 - R.hd); if (q * side > 0) R.hd += clamp(q, -.045, .045); R.push = side * .8; R.v *= .988; if (!this.rub) { R.wob = 1; R.shake = .8; } tell('rub'); return; }
+    if (v.ext) { if (nose && c > .3) return; out(.07); if (into > .5 && u > 0) R.v = Math.max(0, R.v - Math.min(u, .5 + u * .16)); else R.v *= .99; R.push = side * .7; if (!this.rub) { R.wob = Math.max(R.wob || 0, .7); R.shake = Math.max(R.shake || 0, .6); } tell(into > .5 && u > 3 ? 'bump' : 'rub'); return; }
+    // how much of it he can take, in metres a second: from behind or into something standing, head on, a nose in his side, or his own nose in the side of somebody rushing across. Those who shoot through on the green after he jumped the red do not brake, so they count at any speed of his
+    const lim = (two ? 9 : 10) * R.soft, fast = !!v.rush && nose && v.v > 7.5; if ((fast || Math.abs(R.v) > 5.5 * R.soft) && !(nose && c > .5) && u > (nose ? into > .5 ? lim * 1.25 : fast ? 7.5 : lim * .75 : !end && v.v > 6 ? lim * .65 : lim)) { Tf.co?.take(v); R.tumble(v, side); ev.push({ type: 'crash', v, front: c < -.5, end: true, side, ram: nose && into < .5, face: end }); return; }
+    const first = !this.rub; out(.10);
+    if (nose && c > .5) { v.v = Math.min(v.v, Math.max(0, R.v - 1)); if (u > 2) { if (first) { R.knock(nx, nz, Math.min(1.6, u * .16)); R.shake = Math.max(R.shake, .7); R.wob = Math.max(R.wob, .6); } tell('bump'); } return; } // from behind
+    if (u > .8 && (into > .45 || nose)) { // square on: he stands, or is pushed along a little way
+      if (nose) { Tf.co?.take(v); v.rush = null; Tf.ranT = 0; v.v = Math.min(v.v, .8); v.daze = 1.1; }
+      if (into > .45) R.v = Math.max(0, end ? sg < 0 ? Math.min(R.v, v.v * c - .5 - u * .12) : 0 : R.v * (1 - into) * .8); else if (first) R.v *= .6;
+      if (first) { R.knock(nx, nz, clamp(u * .2, .3, 3)); if (u > 2) { R.wob = Math.min(1.4, .3 + u * .15); R.shake = Math.min(1.3, .3 + u * .12); } } tell('bump'); return;
     }
-    this.traffic.co?.take(v); R.tumble(v, side); ev.push({ type: 'crash', v, front: c < -.5, end: endOn || ram || flank, side, ram, face: as > .55 ? ram : endOn });
+    if (!end) { if (into < .7) { const q = wrap((c > 0 ? v.th : v.th + Math.PI) + side * .06 - R.hd); if (q * side > 0) R.hd += clamp(q, -.045, .045); } R.push = side * .8; } R.v *= .988; if (first) { const k = Math.min(1, .25 + Math.abs(R.v - v.v * c) * .14); R.wob = Math.max(R.wob, k); R.shake = Math.max(R.shake, .8 * k); } tell('rub'); // along the side
   }
   respawn() { this.wreck?.over(); const R = this.rider, w = this.city.path.look(R.s, {}); R.free = false; R.reset(R.s + 3, w.uni ? -5.6 : w.dual < .5 ? -2.6 : w.hw > 5 ? -4.2 : -2.9, 0); R.ghost = 2.6; R.where(); this.traffic.co?.near(R.x, R.z, 16); this.traffic.list = this.traffic.list.filter(v => v.toll || v.ext || Math.hypot(v.x - R.x, v.z - R.z) > 16); this.fadeT = 0; this.g.cut = true; this.hooks.event?.({ type: 'up' }); }
 
   // where the phone sits on the glass: css pixels, turned with the bars
   phoneRect() { const g = this.ck.phoneG, c = this.g.cam, w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = this.v1, at = (x, y) => { v.set(x, y, .018).applyMatrix4(g.matrixWorld).project(c); return [(v.x * .5 + .5) * w, (.5 - v.y * .5) * h]; }, a = at(-.074, .038), b = at(.074, .038), d = at(-.074, -.038), e = at(.074, -.038), W = Math.hypot(b[0] - a[0], b[1] - a[1]), H = Math.hypot(d[0] - a[0], d[1] - a[1]), cx = (a[0] + b[0] + d[0] + e[0]) / 4, cy = (a[1] + b[1] + d[1] + e[1]) / 4; return { x: cx - W / 2, y: cy - H / 2, w: W, h: H, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }
-  horn() { const S = this.hooks.sound, R = this.rider; if (this.telolet && !(this.tel > this.t)) { this.tel = this.t + 3.2; S?.telolet(0, .8); } else S?.horn(); this.part(this.telolet ? 46 : 26, this.telolet ? 1.7 : 1); for (const p of this.parts) p.horn?.(R, this); }
+  horn() { const S = this.hooks.sound, R = this.rider; if (this.telolet) { if (this.tel > this.t) return; this.tel = this.t + (S?.telolet(0, .8) || 2.1) + .15; } else S?.horn(); /* the tune plays to its end: no plain horn on top of it */ this.part(this.telolet ? 46 : 26, this.telolet ? 1.7 : 1); for (const p of this.parts) p.horn?.(R, this); }
   // another bike under him, another jacket on him
   mount(bike, job) { this.bike = bike; this.job = job; this.ck.mount(bike, job); this.hooks.sound?.engine?.(bike); }
   // whoever is ahead in his way moves over. k: how impressed they are

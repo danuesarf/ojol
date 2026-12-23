@@ -231,6 +231,13 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 /* ---- the payment book. Twelve boxes, a stamp, and what lies on the table afterwards */
 .nama{display:flex;align-items:center;gap:12px}.nama span{font-size:15px;color:var(--dim);white-space:nowrap}.nama input{flex:1;min-width:0;height:46px;border:2px solid var(--ink);border-radius:12px;background:#fff;font:800 18px Overpass,Arial,sans-serif;color:var(--ink);padding:4px 12px 0;user-select:text;-webkit-user-select:text}
 .nama input:focus{outline:3px solid var(--yellow);outline-offset:0}
+.suara{display:flex;align-items:center;gap:12px;min-height:46px}.suara span{font-weight:800;padding-left:2px}.suara output{width:52px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.vol{--k:1;--f:calc(15px + (100% - 30px)*var(--k));flex:1;min-width:0;height:46px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:pan-y;cursor:pointer}
+.vol::-webkit-slider-runnable-track{height:14px;box-sizing:border-box;border:2px solid var(--ink);border-radius:8px;background:linear-gradient(90deg,var(--green) var(--f),#fff var(--f))}
+.vol::-moz-range-track{height:14px;box-sizing:border-box;border:2px solid var(--ink);border-radius:8px;background:linear-gradient(90deg,var(--green) var(--f),#fff var(--f))}
+.vol::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--yellow)}
+.vol::-moz-range-thumb{width:30px;height:30px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--yellow)}
+.vol:focus{outline:none}.vol:focus-visible{outline:3px solid var(--ink);outline-offset:-4px;border-radius:12px}
 #menu .pair .plain{font-size:15.5px;padding:0 4px;line-height:1.15}
 #angsur .cap,#over .cap,#garasi .cap,#papan .cap{padding:13px 16px 12px}
 #angsur .cap>div,#over .cap>div,#garasi .cap>div,#papan .cap>div{text-align:left;padding:0}
