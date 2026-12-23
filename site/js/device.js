@@ -2,7 +2,7 @@
 // the maker shipped, and one hiccup there takes the picture away or closes the app. So the game asks for less on Android, stays clear of
 // the calls those drivers are known to trip over, and remembers when it went wrong.
 const ua = navigator.userAgent || '', get = k => { try { return JSON.parse(localStorage.getItem('ojol.' + k)); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem('ojol.' + k) : localStorage.setItem('ojol.' + k, JSON.stringify(v)); } catch { } };
-export const BUILD = '23 Des p';
+export const BUILD = '23 Des q';
 // Asked for the desktop version of a site, a phone calls itself a Linux computer. What gives it away then: fingers, a small screen, and a graphics chip only phones have
 const POCKET = /maleoon|mali-|immortalis|adreno|powervr|xclipse/i, linux = /Linux/i.test(ua) && !/Android|CrOS/i.test(ua) && navigator.maxTouchPoints > 0;
 export const DEV = { android: (/Android|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua) && !/Windows NT|iPhone|iPad/i.test(ua)) || (linux && (Math.min(screen.width, screen.height) < 600 || POCKET.test(get('gpu') || ''))), ram: navigator.deviceMemory || 8, chrome: +(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1] || 0), lv: 0, lite: false, gpu: '', gl: null, frail: false, meek: false, safe: false, copy: false, aa: false };
@@ -19,11 +19,12 @@ export function openGL(canvas) {
   DEV.frail = DEV.android && /maleoon/i.test(DEV.gpu); guard.fit();
   // The safe way of drawing is for them, for any phone whose picture has gone before, and for every Android that is not known to be strong, unless a richer one was asked for by hand
   DEV.caps = { v: gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS), t: gl.getParameter(gl.MAX_TEXTURE_SIZE), x: String(gl.getParameter(gl.VERSION)).slice(0, 60) };
-  const strong = /Adreno.{0,8}\b(6[5-9]\d|7[3-9]\d|8\d\d)\b|Mali-G(7[1-9]\d|9\d\d)|Immortalis|Xclipse 9/i.test(DEV.gpu) && DEV.ram >= 6; DEV.meek = DEV.android && (DEV.lv > 0 || !strong); DEV.safe = DEV.meek && !/sedang|tinggi/.test(get('gfx') || ''); DEV.aa = DEV.safe && !!gl.getContextAttributes()?.antialias;
+  const strong = /Adreno.{0,8}\b(6[5-9]\d|7[3-9]\d|8\d\d)\b|Mali-G(7[1-9]\d|9\d\d)|Immortalis|Xclipse 9/i.test(DEV.gpu) && DEV.ram >= 6; DEV.meek = DEV.android && (DEV.lv > 0 || !strong); DEV.safe = DEV.meek && (DEV.frail || !/sedang|tinggi/.test(get('gfx') || '')); DEV.aa = DEV.safe && !!gl.getContextAttributes()?.antialias;
   // Two logs from a Maleoon phone: dead after 5214 and 5916 pictures shown, whatever was in them, fresh graphics in between or not. So it seems to be the showing itself.
   // There the picture is drawn out of sight, read back and painted onto an ordinary canvas: the browser never has to pass a 3D picture to the screen
   // It held (23 Dec). The full picture, shown the same way, still went after 7923 (some 27 passes and 60 rewritten buffers each). So that chip draws in one pass, rewriting nothing,
-  // and puts what it saves into sharpness: smooth edges, more dots, and shade painted ahead of time instead of shadow maps
+  // and puts what it saves into sharpness: smooth edges, more dots, and shade painted ahead of time instead of shadow maps.
+  // The full picture was still there for whoever asked for it by hand, until a third log (23 Dec, 18.05) showed it gone after 1430. So there it is never drawn at all: Sedang and Tinggi mean more dots
   DEV.copy = !canvas.isConnected && (DEV.frail || (DEV.safe && DEV.lv > 1)); return gl;
 }
 
@@ -39,7 +40,7 @@ export const guard = {
     this.fit(); t0 = Date.now(); this.beat('muat');
   },
   // one step down. Whoever fell while drawing the safe way already goes straight to the last rung: half the load, and the graphics started afresh on purpose now and then
-  harder(safe) { const j = this.log, soft = /maleoon/i.test(get('gpu') || ''); j.ok = 0; if (soft && !safe) { set('gfx', 'auto'); return; } j.lv = safe && !soft ? 2 : Math.min(2, (j.lv || 0) + 1); }, // on that chip the full picture is only ever there by the player's own choice: losing it means back to the light one
+  harder(safe) { const j = this.log, soft = /maleoon/i.test(get('gpu') || ''); j.ok = 0; if (soft && (!safe || /sedang|tinggi/.test(get('gfx') || ''))) { set('gfx', 'auto'); return; } j.lv = safe && !soft ? 2 : Math.min(2, (j.lv || 0) + 1); }, // on that chip more dots than usual are the player's own choice: losing the picture means back to what it was before
   fit() { DEV.lv = DEV.android ? this.log.lv || 0 : 0; DEV.lite = DEV.android && (DEV.ram <= 4 || DEV.lv > 0); },
   beat(s = note?.s, x) { if (off) return; note = { t: Date.now(), s, sec: Math.round((Date.now() - t0) / 1000), ...x }; set('hidup', note); if (!healed && note.sec > 600 && this.log.lv > 0) { healed = true; const j = this.log; if (j.lv > 1 || (j.lv === 1 && !DEV.frail && j.n < 2)) j.lv--; set('jaga', j); } }, // ten good minutes: next time a notch richer again
   note(err) { this.log.err = err; set('jaga', this.log); },

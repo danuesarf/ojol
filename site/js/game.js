@@ -36,6 +36,7 @@ const SAFE = [
   { plain: 1, dpr: 1.1, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
   { plain: 1, dpr: 1.5, sharp: 0, msaa: 0, blur: 6, reach: -.5, cars: .6 },
   { plain: 1, dpr: 2, sharp: 0, msaa: 0, blur: 6, reach: -.2, cars: .85 },
+  { plain: 1, dpr: 2.4, sharp: 0, msaa: 0, blur: 6, reach: 0, cars: .95 },
 ];
 export const HOURS = { pagi: 7.3, siang: 10.6, sore: 16.3, malam: 19.6 };
 
@@ -50,7 +51,7 @@ export class Game {
   add(p) { this.parts.push(p); return p; }
 
   // how rich the picture may get: 'auto' goes by the frame rate, the others stay put
-  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv ? 1 : DEV.frail && DEV.ram > 7 ? 4 : 3 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = DEV.lv > 1 ? 0 : DEV.lv || !DEV.copy ? 1 : 2; this.setTier(this.top); return; } this.setTier(mode === 'ringan' ? (DEV.android ? 2 : 1) : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
+  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv ? 1 : DEV.frail && DEV.ram > 7 ? 4 : 3 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = mode === 'tinggi' ? 3 : mode === 'sedang' ? 2 : mode === 'ringan' || DEV.lv > 1 ? 0 : DEV.lv || !DEV.copy ? 1 : 2; this.setTier(this.top); return; } this.setTier(mode === 'ringan' ? (DEV.android ? 2 : 1) : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
   // the picture went while this was on. On Android straight to the plain one: a second time costs the player two minutes
   lighter() { const t = DEV.android ? this.tier > 1 ? 1 : 0 : Math.max(0, this.tier - 1); this.mode_ = 'auto'; this.top = Math.min(this.top, t); this.tier = -1; this.setTier(t); this.fps.hold = 6; }
   setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = { ...(m.defines.LEAFN ? { LEAFN: 1 } : {}), ...(q.msaa > 0 ? { A2C: 1 } : {}) }; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
