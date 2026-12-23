@@ -3,16 +3,16 @@
 import { DurableObject } from 'cloudflare:workers';
 import { FULL, OPEN, orderOf, slotStart } from '../site/js/clock.js';
 import { BIKES, JOBS } from '../site/js/cards.js';
-import { VERSI, SIZE, SAPA } from '../site/js/wire.js';
+import { VERSI, SIZE, CAR, F, SAPA } from '../site/js/wire.js';
 import { bersih } from './nama.js';
 
-const NEAR = 700, SLOW = 3000, GATHER = 90, QUIET = 100000, PER_IP = 24, LONG = 400; // metres within which every move is passed on, ms between two looks at somebody further away, ms the moves of several riders are gathered, ms without a sign of life
+const NEAR = 700, SLOW = 3000, GATHER = 90, QUIET = 100000, PER_IP = 24, LONG = 400, CARS = 1 + SIZE + 200 * CAR, ASKED = 150000; // metres within which every move is passed on, ms between two looks at somebody further away, ms the moves of several riders are gathered, ms without a sign of life / bytes a rider and the cars around him may take, ms a request at a traffic light is remembered
 const whole = (x, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(x)) || 0));
 const hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 export class Kota extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.P = new Map(); this.taken = new Map(); this.timer = 0;
+    super(ctx, env); this.P = new Map(); this.taken = new Map(); this.lampu = []; this.timer = 0;
     for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment(); if (a?.tok) this.P.set(ws, this.fresh(a)); } // back from a nap
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -32,25 +32,26 @@ export class Kota extends DurableObject {
   async webSocketMessage(ws, m) {
     const p = this.P.get(ws), now = Date.now();
     if (p) { p.at = now; p.left = Math.min(24, p.left + (now - p.lt) * .014) - 1; p.lt = now; if (p.left < 0) { if (p.left < -80) this.drop(ws, 1008, 'kebanyakan'); return; } }
-    if (typeof m !== 'string') { if (p && m.byteLength === SIZE) this.move(p, new Uint8Array(m)); return; }
+    if (typeof m !== 'string') { if (p && m.byteLength === SIZE) this.move(p, new Uint8Array(m)); else if (p && m.byteLength > SIZE && m.byteLength <= CARS) this.cars(p, new Uint8Array(m)); return; }
     if (m.length > LONG) return; let q; try { q = JSON.parse(m); } catch { return; } if (!q || typeof q !== 'object') return;
     if (q.k === 'halo') { if (!p) await this.hello(ws, q); return; } if (!p) return;
     if (q.k === 'jam') this.tell(ws, { k: 'jam', c: Number(q.c) || 0, t: now });
     else if (q.k === 'ambil') this.claim(ws, p, whole(q.o, 0, 2 ** 45), now);
     else if (q.k === 'klakson') this.around(p, 170, { k: 'klakson', i: p.i, q: q.q ? 1 : 0 });
     else if (q.k === 'teriak') this.around(p, 170, { k: 'teriak', i: p.i, q: whole(q.q, 0, SAPA.length - 1) });
+    else if (q.k === 'lampu') this.light(p, whole(q.n, 0, 255), whole(q.a, 0, 7), now);
     else if (q.k === 'maju') await this.along(ws, p, q);
   }
   webSocketClose(ws, code) { this.drop(ws); try { ws.close(code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code) ? code : 1000); } catch { } }
   webSocketError(ws) { this.drop(ws); }
 
   async hello(ws, q) {
-    if (q.v !== VERSI) { ws.close(4002, 'versi'); return; } if (typeof q.tok !== 'string' || !/^[0-9a-f]{32}$/.test(q.tok)) { ws.close(4000, 'siapa'); return; }
+    if (q.v !== VERSI && this.ctx.id.name !== 'tes') { ws.close(4002, 'versi'); return; } if (typeof q.tok !== 'string' || !/^[0-9a-f]{32}$/.test(q.tok)) { ws.close(4000, 'siapa'); return; }
     const tok = (await hex(q.tok)).slice(0, 24); for (const [w, o] of [...this.P]) if (o.tok === tok) this.drop(w, 4001, 'pindah'); // the same rider again, on a new line
     if (this.P.has(ws)) return; const used = new Set([...this.P.values()].map(o => o.i)); let i = 0; while (used.has(i)) i++; if (i >= FULL) { ws.close(4003, 'penuh'); return; }
     const a = ws.deserializeAttachment() || {}, p = this.fresh({ ip: a.ip, t: Date.now(), i, tok, n: bersih(q.n, parseInt(tok.slice(0, 6), 16)), j: JOBS[q.j] ? q.j : 'baru', b: BIKES[q.b] ? q.b : 'bebek', c: whole(q.c, 0, 60), o: whole(q.o, 0, 1e10) });
     const now = Date.now(); for (const [id, e] of this.taken) if (now - e.t > OPEN * 1000 + 5000) this.taken.delete(id);
-    this.tell(ws, { k: 'halo', i, n: p.n, t: now, kota: this.ctx.id.name || '', P: [...this.P.values()].map(o => [o.i, o.n, o.j, o.b, o.c, o.o]), T: [...this.taken].map(([id, e]) => [id, e.n]) });
+    this.tell(ws, { k: 'halo', i, n: p.n, t: now, kota: this.ctx.id.name || '', P: [...this.P.values()].map(o => [o.i, o.n, o.j, o.b, o.c, o.o]), T: [...this.taken].map(([id, e]) => [id, e.n]), L: this.lampu.filter(e => now - e[2] < ASKED) });
     this.P.set(ws, p); this.keep(ws, p); this.say({ k: 'masuk', p: [p.i, p.n, p.j, p.b, p.c, p.o] }, ws); this.soon(); this.ctx.waitUntil(this.count());
   }
   // which places are taken, for the board. Not worth waiting for
@@ -61,6 +62,13 @@ export class Kota extends DurableObject {
     if (b[0] !== 1) return; const x = (b[3] | b[4] << 8 | b[5] << 16) / 100 - 80000, z = (b[6] | b[7] << 8 | b[8] << 16) / 100 - 80000; if (Math.abs(x) > 12000 || Math.abs(z) > 12000) return;
     p.s = b; p.x = x; p.z = z; p.seq = p.seq % 4e9 + 1; if (this.P.size > 1) this.soon();
   }
+  // the cars he drives, for whoever is near enough to see them. 3, where he is himself, the cars; what goes out is 4, his number, the time, the cars
+  cars(p, m) {
+    if (m[0] !== 3 || (m.length - 1 - SIZE) % CAR) return; this.move(p, m.slice(1, 1 + SIZE)); if (p.x === null || m.length === 1 + SIZE) return; const b = new Uint8Array(m.length - 1 - SIZE + 4); b[0] = 4; b[1] = p.i; b[2] = m[2]; b[3] = m[3]; b.set(m.subarray(1 + SIZE), 4);
+    for (const [ws, q] of this.P) if (q !== p && q.s && !(q.s[17] & F.pergi) && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < NEAR * NEAR) this.send(ws, b);
+  }
+  // somebody comes up to a red light and asks for the green. Everybody is told, himself too, with the time it was asked: the lights follow from that
+  light(p, n, a, now) { if (now - (p.la || 0) < 1500) return; p.la = now; const L = this.lampu; while (L.length && now - L[0][2] > ASKED) L.shift(); L.push([n, a, now]); this.say({ k: 'lampu', n, a, t: now }); }
   soon() { if (!this.timer) this.timer = setTimeout(() => { this.timer = 0; this.flush(); }, GATHER); }
   // everybody gets what is new to him: those close by at once, the others every three seconds
   flush() {

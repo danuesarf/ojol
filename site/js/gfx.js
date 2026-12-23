@@ -14,7 +14,7 @@ export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6
 // Layers: what each pass sees
 export const L_WORLD = 0, L_COCKPIT = 1, L_CAST = 2, L_BACK = 3, L_CASTB = 4, L_CASTF = 5; // what lies ahead, the bike, shadow casters, what the mirrors see
 
-export const NLAMP = 6;
+export const NLAMP = 4; // lamps worked out one by one, close by. All others are read off the painted sheet
 const v = x => ({ value: x });
 // One set of uniforms, shared by reference by every material
 export const U = {
@@ -25,7 +25,7 @@ export const U = {
   uSh2: v(null), uShM2: v(new T.Matrix4()), uShF: v(new T.Vector4(0, 1 / 1024, .5, 0)), // the wide map for trees and houses far off: on, one dot, push along the normal
   uStr: v(new T.Vector4(0, -1, 12, 1)), uStO: v(new T.Vector4(0, 0, 0, 0)), // the street round the rider: its direction, how far off the trees stand, how leafy / a point in its middle, height of the road, built up
   uHead: v(new T.Vector4(0, 1, 0, 0)), uHeadD: v(new T.Vector4(0, 0, -1, 0)),
-  uLampP: v(Array.from({ length: NLAMP }, () => V3(0, -999, 0))), uLampC: v(V3()),
+  uLampP: v(Array.from({ length: NLAMP }, () => new T.Vector4(0, -999, 0, 0))), uLampC: v(V3()),
   uNight: v(0), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
   tDet: v(null), tDetN: v(null), tMacro: v(null), uFlap: v(0), // how hard the wind pulls at sleeves and trousers
   uMor: v(new T.Vector4(16, 49, 55, 76)), // between these distances plants thin out, and grass sinks away
@@ -52,7 +52,7 @@ uniform vec3 uSunDir,uSunCol,uZen,uMid,uGnd,uAmbU,uAmbH,uAmbD,uAmbS,uFogC,uFogS;
 #ifndef SAFE
 uniform highp sampler2DShadow uSh0; uniform highp sampler2DShadow uSh1; uniform vec4 uShP; varying vec3 vS0; varying vec3 vS1;
 #endif
-uniform vec4 uHead,uHeadD; uniform vec3 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uWet,uTime; uniform vec4 uShA,uShB,uDir;
+uniform vec4 uHead,uHeadD; uniform vec4 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uWet,uTime; uniform vec4 uShA,uShB,uDir;
 varying vec3 vW;
 float sq(float x){return x*x;}
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -94,7 +94,10 @@ float sunShadow(){ if(uDir.x>.5) return 1.;
 float gloom(vec3 p){ if(uShB.w<.01) return 1.; vec2 q=p.xz-uShA.xy; vec2 r=abs(vec2(q.x*uShA.z+q.y*uShA.w,-q.x*uShA.w+q.y*uShA.z)); return 1.-uShB.w*smoothstep(uShB.x+7.,uShB.x-7.,r.x)*smoothstep(uShB.y+5.,uShB.y-9.,r.y)*step(p.y,uShB.z); }
 vec3 lampLight(vec3 N){
   vec3 o=vec3(0.);
-  if(uLampC.x>.001){ float s=0.; for(int i=0;i<${NLAMP};i++){ vec3 d=uLampP[i]-vW; float r2=dot(d,d); float il=inversesqrt(r2); s+=max(dot(N,d*il)*.85+.15,0.)*smoothstep(.12,.75,d.y*il)/(r2+34.); } o+=uLampC*s; }
+  if(uLampC.x>.001){ float s=0.,far=uShd.w>.5?smoothstep(15.,32.,distance(vW,cameraPosition)):0.;
+    if(far<.999) for(int i=0;i<${NLAMP};i++){ vec3 d=uLampP[i].xyz-vW; float r2=dot(d,d); float il=inversesqrt(r2); s+=uLampP[i].w*max(dot(N,d*il)*.85+.15,0.)*smoothstep(.12,.75,d.y*il)/(r2+34.); }
+    if(far>.001){ vec2 q=(vW.xz-uShd.xy)*uShd.z+.5,e=abs(q-.5); float m=max(e.x,e.y); if(m<.498) s=mix(s,texture2D(tShade,q).b*.0167*smoothstep(.498,.43,m)*(.42+.58*max(N.y,0.))*smoothstep(10.5,7.,vW.y)*smoothstep(-2.5,-.4,vW.y),far); else s*=1.-far; }
+    o+=uLampC*s; }
   if(uHead.w>.001){ vec3 d=vW-uHead.xyz; float r2=dot(d,d); d*=inversesqrt(r2); float c=dot(d,uHeadD.xyz);
     float cone=smoothstep(.90,.992,c)+.16*smoothstep(.55,.95,c); cone*=smoothstep(.10+uHeadD.w*.25,-.02+uHeadD.w*.05,d.y);
     o+=vec3(1.,.84,.58)*uHead.w*cone*(max(dot(N,-d),0.)*.45+.25)*mix(.45,1.,smoothstep(9.,320.,r2))/(1.+r2*.012); }
@@ -628,7 +631,18 @@ export class Gfx {
   async warmSlow(tick) {
     const r = this.r, gl = r.getContext(), rest = (ms = 0) => new Promise(f => setTimeout(f, ms)), seen = new Set(), pics = [], kinds = new Map(); this.scene.traverse(o => { const m = o.material; if (!o.isMesh || !m) return; for (const k in m.uniforms || {}) { const t = m.uniforms[k].value; if (t?.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && t.image && !seen.has(t)) { seen.add(t); pics.push(t); } } const k = m.uuid + (o.isInstancedMesh ? 'i' : ''); if (!kinds.has(k)) kinds.set(k, o); });
     for (const t of pics) { if (gl.isContextLost()) return; r.initTexture(t); gl.flush(); await rest(4); } const one = async (o, t) => { if (gl.isContextLost()) return; r.setRenderTarget(t); try { await Promise.race([r.compileAsync(o, this.cam, this.scene), rest(6000)]); } catch { } r.setRenderTarget(null); };
-    const all = [...kinds.values()], two = DEV.lv ? 1 : 2; for (let i = 0; i < all.length; i += two) { await Promise.all(all.slice(i, i + two).map(o => one(o, DEV.safe ? null : this.main))); tick?.(i / all.length); } const dk = new Map(); for (const c of this.casters) { const k = c.mat.name + (c.mat.uniforms?.map ? 'm' : '') + c.mat.vertexShader.length + (c.mesh.isInstancedMesh ? 'i' : ''); if (!dk.has(k)) dk.set(k, c); } for (const c of dk.values()) { const m = c.mesh.material; c.mesh.material = c.mat; await one(c.mesh, this.near.rt); c.mesh.material = m; }
+    const all = [...kinds.values()], two = DEV.lv ? 1 : 2; for (let i = 0; i < all.length; i += two) { await Promise.all(all.slice(i, i + two).map(o => one(o, DEV.safe ? null : this.main))); tick?.(i / all.length * (DEV.safe ? .6 : 1)); } const dk = new Map(); for (const c of this.casters) { const k = c.mat.name + (c.mat.uniforms?.map ? 'm' : '') + c.mat.vertexShader.length + (c.mesh.isInstancedMesh ? 'i' : ''); if (!dk.has(k)) dk.set(k, c); } if (DEV.safe) await this.touch(k => tick?.(.6 + .4 * k)); for (const c of dk.values()) { const m = c.mesh.material; c.mesh.material = c.mat; await one(c.mesh, this.near.rt); c.mesh.material = m; }
+  }
+  // Every model is shown to the chip once before anybody rides, a few at a time and too small to see. What it meets for the first time in the middle of a ride costs that phone a
+  // stumble, and the pictures it lost for good while drawing the safe way were all lost within two minutes of setting out
+  async touch(tick) {
+    const r = this.r, gl = r.getContext(), box = new T.Scene(), done = new Set(), L = []; this.scene.traverse(o => { if (o.isMesh && o.geometry && !Array.isArray(o.material) && !done.has(o.geometry)) { done.add(o.geometry); L.push(o); } }); r.setRenderTarget(null);
+    for (let i = 0; i < L.length; i++) { if (gl.isContextLost()) return; const g = L[i].geometry, n = g.instanceCount, m = new T.Mesh(g, L[i].material); m.frustumCulled = false; m.scale.setScalar(1e-6); m.position.set(0, -500, 0); m.layers.mask = this.cam.layers.mask; if (g.isInstancedBufferGeometry) g.instanceCount = 1; box.add(m); try { r.render(box, this.cam); } catch (e) { console.warn(e); } box.remove(m); if (g.isInstancedBufferGeometry) g.instanceCount = n; if (i % 8 === 7) { gl.flush(); tick?.(i / L.length); await new Promise(f => setTimeout(f, 5)); } }
+  }
+  // only the piece of a drawn sheet that is new goes to the chip, not the whole of it
+  patch(t, x, y, w, h) {
+    const r = this.r, p = r.properties.get(t), gl = r.getContext(); if (!p.__webglTexture || p.__version !== t.version || gl.isContextLost()) { t.needsUpdate = true; return; } const d = t.image.getContext('2d').getImageData(x, y, w, h); r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, d);
   }
   // after the picture was lost: everything drawn into has to be made again
   again() { this.mips?.reset(); this.easel?.reset(); this.W = this.H = 0; this.near.size = this.far.size = 0; this.cut = true; this.r.setRenderTarget(null); }

@@ -1,6 +1,6 @@
 // What goes over the line between the phones. A rider's whereabouts fit in eighteen bytes: where, which way, how fast, and what he is doing. Everybody carries him
 // on from there in the same way, so his own phone only has to speak up when he does something the others would not have guessed.
-export const VERSI = 1, SIZE = 18; // the server uses this file too: change either, and older pages are asked to load again
+export const VERSI = 2, SIZE = 18, CAR = 18; // bytes for a rider, bytes for a car. The server uses this file too: change any of it, and older pages are asked to load again
 const EDGE = 80000, TURN = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => a - TURN * Math.round(a / TURN);
 export const F = { orang: 1, barang: 2, rem: 4, jatuh: 8, pergi: 16, tun: 32, kiri: 64 }; // somebody on the back, a box on the back, braking, lying on the road, not at the bars, down in the tunnel, fell to the left
 
@@ -19,6 +19,17 @@ export function ahead(s, now, o = {}) {
   const t = clamp(now - s.t, 0, 4), T1 = .9, run = q => { const T = Math.min(q, 1), v1 = s.v + s.a * T; if (s.v > 0 && s.a < 0 && v1 < 0) return s.v * s.v / (-2 * s.a); return s.v * T + .5 * s.a * T * T + (q > 1 ? (s.v < 0 ? s.v : Math.max(0, v1)) * (q - T) : 0); };
   const t1 = Math.min(t, T1), d1 = run(t1), m1 = s.th + s.w * t1 / 2; o.x = s.x + Math.sin(m1) * d1; o.z = s.z - Math.cos(m1) * d1; o.th = s.th + s.w * t1; if (t > T1) { const d2 = run(t) - d1; o.x += Math.sin(o.th) * d2; o.z -= Math.cos(o.th) * d2; }
   const v = s.v + s.a * Math.min(t, 1); o.v = s.v > 0 ? Math.max(0, v) : s.v; if (now - s.t > 4) o.v = 0; return o;
+}
+// Cars and motorbikes in the traffic. Each is driven by one phone, the one of the rider next to it; the others are told where it is (bareng.js).
+// i: its number, k: what it is (63: gone), u: the throw of the dice that made it, f: what it is doing, e: how often it changed hands, ln: lane, l: which road, w: which way out of it,
+// arc: already on that way, back: against the traffic, s d: metres along and across, D: where across it is heading for, v a: speed and pull, y: how far it stands askew, c: as fast as it cares to go, or how long it still stands there
+export const G = { rem: 1, kiri: 2, kanan: 4, hazard: 8, diam: 16, lepas: 32, kosong: 64, bebas: 128 }; // brake, signals, hazard lights, standing at the kerb, run into and sliding, nobody on it, free: whoever is near may have it
+export function packCar(q, b, at) {
+  const i1 = (i, x) => { b[at + i] = clamp(Math.round(x), -127, 127) & 255; }, s = clamp(Math.round(q.s * 20), 0, 65535); b[at] = q.i & 255; b[at + 1] = q.i >> 8; b[at + 2] = q.k; b[at + 3] = q.u & 255; b[at + 4] = q.u >> 8; b[at + 5] = q.f; b[at + 6] = q.e & 15 | (q.ln & 3) << 4 | (q.arc ? 64 : 0) | (q.back ? 128 : 0); b[at + 7] = q.l & 255; b[at + 8] = q.l >> 8 | (q.toot ? 128 : 0);
+  b[at + 9] = q.w; b[at + 10] = s & 255; b[at + 11] = s >> 8; i1(12, q.d * 10); i1(13, q.D * 10); b[at + 14] = clamp(Math.round(q.v * 8), 0, 255); i1(15, q.a * 12); i1(16, q.y * 40); b[at + 17] = clamp(Math.round(q.c * 8), 0, 255); return b;
+}
+export function unpackCar(b, at) {
+  const i1 = i => b[at + i] > 127 ? b[at + i] - 256 : b[at + i], m = b[at + 6]; return { i: b[at] | b[at + 1] << 8, k: b[at + 2], u: b[at + 3] | b[at + 4] << 8, f: b[at + 5], e: m & 15, ln: m >> 4 & 3, arc: m & 64 ? 1 : 0, back: m & 128 ? 1 : 0, l: b[at + 7] | (b[at + 8] & 127) << 8, toot: b[at + 8] & 128 ? 1 : 0, w: b[at + 9], s: (b[at + 10] | b[at + 11] << 8) / 20, d: i1(12) / 10, D: i1(13) / 10, v: b[at + 14] / 8, a: i1(15) / 12, y: i1(16) / 40, c: b[at + 17] / 8 };
 }
 // what one rider can call out to another without typing. s: the voice in assets/suara, there is an a and a b of each
 export const SAPA = [

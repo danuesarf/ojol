@@ -10,6 +10,7 @@ import { wrap, cw } from './net.js';
 const TAU = Math.PI * 2;
 import { lanesOf, thread, other } from './lane.js';
 import { Drivers } from './drivers.js';
+import { clock } from './clock.js';
 
 const lin = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255].map(x => x ** 2.2);
 const CAB = [0xd9a514, 0xbf3526, 0x2c7a48, 0x2b5da8, 0xe2dfd4, 0xcf6420, 0x3f86b8].map(lin), BAK = [0x2a6f92, 0x27755a, 0xa8432e, 0x35589a, 0xb07a3c, 0x6a4a33].map(lin);
@@ -85,13 +86,15 @@ export class Traffic {
     else if (c === 'car') { v.B = v.A = paint(k, this.r()); v.D = [this.r() < .25 ? one('car') : -1, white(), -1, -1]; if (k === 'angkot') { v.B = this.pick(ANG); v.D = [one('car'), yellow(), one('route'), -1]; } if (k === 'elf') { v.B = this.pick([0xe6e6e2, 0xa5a9ac, 0x17181b].map(lin)); v.D = [one('van'), yellow(), one('van'), -1]; } if (/pick/.test(k)) { v.B = this.pick([0x17181b, 0xe6e6e2, 0xa5a9ac, 0x26395e].map(lin)); v.D = [one('pick'), white(), one('pick'), one('flap')]; } }
     else if (c === 'moto') { const M = this.M[k], l = WHO[k === 'bebekObrok' ? 'obrok' : k === 'bebekBaru' ? 'bebek' : k === 'maxi' ? 'maxi' : M.pose]; v.B = lin(some(CAT[k], this.r())); const T_ = k === 'maticRetro' ? LIS2 : LIS; do v.T = this.pick(T_); while (Math.abs(v.T[0] - v.B[0]) + Math.abs(v.T[1] - v.B[1]) + Math.abs(v.T[2] - v.B[2]) < .12); this.man(v, some(l, this.r())); v.D = [one('kardus'), white(), -1, -1]; v.rim = lin(M.rim === 12 ? 0x9a9da1 : some(RODA, this.r())); }
   }
+  // paint, plates and people by its own throw of the dice, whatever road it was first seen on
+  clothe(v) { const r = this.r; this.r = rng(v.dna * 104729 + 7); this.dress(v); this.r = r; }
   // one of the cars standing at the kerb or in a car park
   parked(e) { const h = n => { const q = Math.sin(e.seed * 127.1 * n + e.x * .37 + e.z * .73 + n) * 43758.547; return q - Math.floor(q); }, kind = PARK[Math.floor(h(91.7) * PARK.length)], M = this.M[kind], O = this.w.origin, S = this.sets.pw_B, B = paint(kind, h(57.3)); return { kind, c: 'car', toll: 1, parked: 1, x: e.x + O.x, y: e.y + O.y + .03, z: e.z + O.z, th: -e.r, k: 0, g_: 0, d: 0, dir: 1, acc: 0, yaw: 0, lean: 0, v: 0, brake: 0, sig: 0, seed: e.seed, spin: h(6.1) * 6, wid: M.wid, len: M.len, hgt: M.hgt, rim: RIM[Math.floor(h(31.1) * RIM.length)], A: B, B, D: [-1, S[Math.floor(h(23.9) * S.length)], 0, M.hull] }; }
   // who rides, and in what. '' leaves the bike standing on its own
   man(v, who) { v.who = who; const o = /^ojol/.test(who), two = /dua|keluarga|ibu/i.test(who); v.ojol = o ? 1 : 0; v.A = this.pick(o ? DRIVER : JAKET); if (who === 'ibu') v.A = this.pick(BAJU); v.H = two ? this.pick(BAJU) : lin(some(HELMS, this.r())); return v; }
   add(line, s, o = {}) {
-    const L = line._look, kind = o.kind || this.chooseKind(L), K = KINDS[kind], m = this.M[kind] || { len: 1.75, wid: .55, hgt: 1.7 }, v = { id: this.id++, hd: this.head(), slide: 0, mt: 0, stay: 0, pat: 0, kind, c: K.c, line, s, dir: o.dir || 1, len: m.len, wid: m.wid, hgt: m.hgt, v0: this.F(...K.v), lane: o.lane ?? 0, seed: this.r(), acc: 0, brake: 0, yaw: 0, lean: 0, spin: this.r() * 6, wait: 0, near: false, next: null, x: 0, z: 0, th: 0, far: 0, f: 0, g: 0, rdir: 0, rs: 999, rd: 0 };
-    v.v0 *= 1.23 - .33 * rush(this.hour); v.v = o.v ?? v.v0 * .9; v.so = K.c === 'moto' ? this.F(.4, 1.3) : -this.F(.1, 2.4); v.keep = K.c === 'moto' ? this.F(-.25, .25) : 0; if (K.c !== 'moto' && K.c !== 'bike' && !line.arc) this.mood(v, L); this.dress(v); v.d = v.dT = o.d ?? this.laneD(v, line); this.pose(v); this.list.push(v); return v;
+    const L = line._look, kind = o.kind || this.chooseKind(L), dna = o.look ?? Math.floor(this.r() * 65536), dice = this.r; this.r = rng(dna * 7919 + 13); /* everything about it follows from one number, so that another phone can make the same one (bareng.js) */ const K = KINDS[kind], m = this.M[kind] || { len: 1.75, wid: .55, hgt: 1.7 }, v = { dna,  id: this.id++, hd: this.head(), slide: 0, mt: 0, stay: 0, pat: 0, kind, c: K.c, line, s, dir: o.dir || 1, len: m.len, wid: m.wid, hgt: m.hgt, v0: this.F(...K.v), lane: o.lane ?? 0, seed: this.r(), acc: 0, brake: 0, yaw: 0, lean: 0, spin: this.r() * 6, wait: 0, near: false, next: null, x: 0, z: 0, th: 0, far: 0, f: 0, g: 0, rdir: 0, rs: 999, rd: 0 };
+    v.v0 *= 1.23 - .33 * rush(this.hour); v.v = o.v ?? v.v0 * .9; v.so = K.c === 'moto' ? this.F(.4, 1.3) : -this.F(.1, 2.4); v.keep = K.c === 'moto' ? this.F(-.25, .25) : 0; if (K.c !== 'moto' && K.c !== 'bike' && !line.arc) this.mood(v, L); this.r = dice; this.clothe(v); v.d = v.dT = o.d ?? this.laneD(v, line); this.pose(v); this.list.push(v); return v;
   }
   // nobody here keeps to the middle of a lane: some hug the left of it, some the right, a few help themselves to a bit of both
   mood(v, L) { const nl = lanesOf(L), free = Math.max(.1, (L.dual < .5 && !L.uni ? L.hw : 2 * L.hw / nl) - v.wid) / 2, u = this.r(); v.mt = this.t + this.F(4, 14); v.slide = u < .34 ? -free * this.F(.55, 1.02) : u < .69 ? free * this.F(.55, 1.02) : u < .86 || nl < 2 || v.wid > 2 ? this.F(-.2, .2) : (v.lane === 0 ? 1 : v.lane === nl - 1 || this.r() < .5 ? -1 : 1) * this.F(.9, 1.6); v.lazy = this.r() < .16 ? this.F(.55, .8) : 1; }
@@ -107,7 +110,7 @@ export class Traffic {
   room(l, w) { const n = this.lanes(l); return (n > 3 ? 6.4 : n > 2 ? 6 : n > 1 ? 8.4 : 16) / Math.max(.05, rush(this.hour) * (.35 + .65 * this.density) * w * (l.edge.tun ? .55 : 1)); }
 
   // ---- who is out there
-  reset(me, clear = 24) { this.list.length = 0; this.on.clear(); this.populate(me, clear); for (let i = 0; i < 24; i++) { const v = this.add(this.w.tol, (i + this.r()) * this.w.tol.len / 24, { dir: i % 2 ? 1 : -1, kind: this.pick(['double', 'fuso', 'bus', 'mpvBesar', 'mpvKeluarga', 'suvBesar', 'crossMpv', 'elf', 'boxTruck']), d: (i % 2 ? -1 : 1) * (i % 4 < 2 ? 6 : 9.6), v: 19 + 7 * this.r() }); v.toll = 1; v.v0 = v.v; } this.sense(me); }
+  reset(me, clear = 24) { this.co?.reset(); this.list.length = 0; this.on.clear(); this.populate(me, clear); const r = rng(7741); /* the toll road runs by the clock */ for (let i = 0; i < 24; i++) { const v = this.add(this.w.tol, (i + r()) * this.w.tol.len / 24, { dir: i % 2 ? 1 : -1, kind: ['double', 'fuso', 'bus', 'mpvBesar', 'mpvKeluarga', 'suvBesar', 'crossMpv', 'elf', 'boxTruck'][Math.floor(r() * 9)], look: Math.floor(r() * 65536), d: (i % 2 ? -1 : 1) * (i % 4 < 2 ? 6 : 9.6), v: 19 + 7 * r() }); v.toll = 1; v.v0 = v.v; v.s0 = v.s; } this.sense(me); }
   // every twelfth metre of a road, and whether one may stop at the kerb there
   marks(l) {
     if (l.mk && l.mk.h === l.haz.length) return l.mk; const n = Math.floor(l.len / 12) + 1, x = new Float32Array(n), z = new Float32Array(n), ok = new Uint8Array(n), W = this.w, near = (a, s, p, q) => a > s - q && a < s + p; let bx = 0, bz = 0; for (let i = 0; i < n; i++) { const s = i * 12, o = l.at(s, this.o); x[i] = o.x; z[i] = o.z; bx += o.x / n; bz += o.z / n; }
@@ -122,10 +125,10 @@ export class Traffic {
  if (l.node) for (const q of l.node.ends) for (const k of [q.into, q.line]) if (k && !way.has(k)) way.set(k, .42); }
     const fill = (l, w) => { const K = this.marks(l), main = w > .5; if (Math.hypot(K.bx - cx, K.bz - cz) > K.r + R0) return; let a = -1; for (let i = 0; i <= K.n; i++) { const inn = i < K.n && (main ? Math.hypot(K.x[i] - cx, K.z[i] - cz) < R0 : Math.hypot(K.x[i] - me.x, K.z[i] - me.z) < R1); if (inn && a < 0) a = i; else if (!inn && a >= 0) { this.fill(l, a * 12, i * 12, this.room(l, w), me, fx, fz, main, first, max); a = -1; } } };
     for (const [l, w] of way) if (!l.edge.toll) fill(l, w); for (const l of this.w.lines) if (!way.has(l)) fill(l, .28);
-    if (!first) for (let i = this.list.length - 1; i >= 0; i--) { const v = this.list[i]; if (v.toll || v.ext) continue; const l = v.line.arc ? v.line.to : v.line, d = Math.hypot(v.x - cx, v.z - cz); if (d > R0 + 45 || (!way.has(l) && Math.hypot(v.x - me.x, v.z - me.z) > R1 + 45)) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); } }
+    if (!first) for (let i = this.list.length - 1; i >= 0; i--) { const v = this.list[i]; if (v.toll || v.ext || v.rem) continue; const l = v.line.arc ? v.line.to : v.line, d = Math.hypot(v.x - cx, v.z - cz); if (d > R0 + 45 || (!way.has(l) && Math.hypot(v.x - me.x, v.z - me.z) > R1 + 45)) { if (!v.fix && this.co?.keep(v)) continue; this.list[i] = this.list[this.list.length - 1]; this.list.pop(); } else v.free_ = 0; }
   }
   fill(l, a, b, M, me, fx, fz, main, first, max) {
-    a = Math.max(a, l.a + 14); b = Math.min(b, l.b - 16); const K = l.mk, q = [...(this.on.get(l) || [])], hid = s => { const i = Math.min(K.n - 1, Math.round(s / 12)), dx = K.x[i] - me.x, dz = K.z[i] - me.z, d = Math.hypot(dx, dz); return first ? d > first : dx * fx + dz * fz < 4 ? d > 95 : d > (main ? 210 : 130); }; let made = 0, i = 0; while (i < q.length && q[i].s < a) i++;
+    a = Math.max(a, l.a + 14); b = Math.min(b, l.b - 16); const K = l.mk, q = [...(this.on.get(l) || [])], hid = s => { const i = Math.min(K.n - 1, Math.round(s / 12)), dx = K.x[i] - me.x, dz = K.z[i] - me.z, d = Math.hypot(dx, dz); return (first ? d > first : dx * fx + dz * fz < 4 ? d > 95 : d > (main ? 210 : 130)) && (!this.co || this.co.may(K.x[i], K.z[i])); }; let made = 0, i = 0; while (i < q.length && q[i].s < a) i++;
     let s = i && a - q[i - 1].s < 90 ? q[i - 1].s : a - M * .5, need = i ? q[i - 1].hd ?? 1 : l.hd ??= this.head();
     for (;;) {
       const end = i < q.length && q[i].s < b ? q[i].s : b; let p = Math.max(s + need * M, a);
@@ -157,8 +160,9 @@ export class Traffic {
     const inc = this.inc ??= new Map(), gone = this.gone ??= new Map(); inc.clear(); gone.clear(); for (const k of arcs) for (const u of k.q_) { if (u.s < 20) (gone.get(k.from) || gone.set(k.from, []).get(k.from)).push(u); if (k.next > k.to.a + 12) (inc.get(k.to) || inc.set(k.to, []).get(k.to)).push(u); } // swinging in from a side street or an opening: the others make room
     this.watch(dt0, me); this.dash(dt0, me); const deaf = this.ranT > 0 ? this.ranL : null, X = this.xs ??= []; X.length = 0; for (const v of l) if (v.ext && !v.ghost) X.push(v);
     for (const v of l) {
-      if (v.toll) { v.s += v.v0 * v.dir * dt0; v.spin += v.v0 * dt0; if (v.s > v.line.len) v.s = 0; if (v.s < 0) v.s = v.line.len; this.pose(v); continue; }
+      if (v.toll) { const n = v.line.len; v.s = ((v.s0 + v.v0 * v.dir * (clock.now() % 1e6)) % n + n) % n; v.spin += v.v0 * dt0; this.pose(v); continue; }
       if (v.ext) { v.ext.step(v, dt0); continue; } // somebody else's thumb is on that throttle (online.js)
+      if (v.rem) { v.rem.step(v, dt0); continue; } // or somebody else's phone drives it (bareng.js)
       if (v.loose) { // run into: it slides where it was sent, wheels locked, and stays there
         const q = v.loose, off = (x, a) => x - Math.sign(x) * Math.min(Math.abs(x), a * dt0), th = v.line.at(v.s, this.o).th; q.t = (q.t || 0) + dt0; q.s = off(q.s, 6.2); q.d = off(q.d, 5.4); q.w = off(q.w, 1.9); v.s += q.s * dt0; v.d += q.d * dt0; v.yaw += q.w * dt0; v.v = Math.abs(q.s); v.spin += q.s * .15 * dt0; v.acc = damp(v.acc, -q.s * .6, 6, dt0); v.gx = Math.sin(th) * q.s + Math.cos(th) * q.d; v.gz = -Math.cos(th) * q.s + Math.sin(th) * q.d; v.brake = q.t < 2.2 ? 1 : 0; v.sig = 0; v.hz = q.t > 1.7 ? 1 : 0; this.pose(v); continue; }
       if (v.rush) { this.rushing(v, me, dt0); continue; }
@@ -243,8 +247,8 @@ export class Traffic {
   // every now and then somebody right in front of the rider pulls over
   kerb(dt, me) {
     if ((this.kT = (this.kT ?? 6) - dt) > 0) return; this.kT = this.F(5, 11); const l = me.line; if (!l) return; const K = this.marks(l), ok = s => K.ok[clamp(Math.round(s / 12), 0, K.n - 1)] && !l.haz.some(h => h.works && s > h.s0 - 70 && s < h.s1 + 25);
-    if (this.r() < .3 && this.lanes(l) > 1 && !l.edge.tun && !this.list.some(v => v.wrong)) { const s = me.ls + this.F(150, 210); let fine = s < l.b - 30; for (let q = s - 70; q < s && fine; q += 12) if (!ok(q)) fine = false; if (l.haz.some(h => h.works && h.s1 > me.ls - 20 && h.s0 < s + 40)) fine = false; if (fine && !(this.on.get(l) || []).some(u => Math.abs(u.s - s) < 7 && u.d < -l._look.hw + 2)) { const v = this.add(l, s, { kind: this.pick(['bebekBaru', 'maticKecil', 'maticSport']), d: -l._look.hw + .46, dir: -1, v: 5 }); v.wrong = 1; v.v0 = this.F(4.5, 7); return; } }
-    const c = (this.on.get(l) || []).filter(v => !v.ext && (v.c === 'car' && v.lane === 0 || v.c === 'moto' && v.kind !== 'bebekObrok') && !v.pull && !v.stay && !v.out && !v.wrong && v.s > me.ls + 30 && v.s < me.ls + 170); if (!c.length) return; const v = this.pick(c); for (let s = v.s + Math.max(32, v.v * 3.2); s < v.s + 110; s += 12) if (ok(s)) { v.pull = s + this.F(-4, 4); return; }
+    if (this.r() < .3 && this.lanes(l) > 1 && !l.edge.tun && !this.list.some(v => v.wrong)) { const s = me.ls + this.F(150, 210); let fine = s < l.b - 30; for (let q = s - 70; q < s && fine; q += 12) if (!ok(q)) fine = false; if (l.haz.some(h => h.works && h.s1 > me.ls - 20 && h.s0 < s + 40)) fine = false; if (fine && !(this.on.get(l) || []).some(u => Math.abs(u.s - s) < 7 && u.d < -l._look.hw + 2) && (!this.co || this.co.may(l.at(s, this.o).x, this.o.z))) { const v = this.add(l, s, { kind: this.pick(['bebekBaru', 'maticKecil', 'maticSport']), d: -l._look.hw + .46, dir: -1, v: 5 }); v.wrong = 1; v.v0 = this.F(4.5, 7); return; } }
+    const c = (this.on.get(l) || []).filter(v => !v.ext && !v.rem && (v.c === 'car' && v.lane === 0 || v.c === 'moto' && v.kind !== 'bebekObrok') && !v.pull && !v.stay && !v.out && !v.wrong && v.s > me.ls + 30 && v.s < me.ls + 170); if (!c.length) return; const v = this.pick(c); for (let s = v.s + Math.max(32, v.v * 3.2); s < v.s + 110; s += 12) if (ok(s)) { v.pull = s + this.F(-4, 4); return; }
   }
   // horns: at whoever dawdles at a green light, at a slow rider, at somebody cutting in
   temper(v, a, gap, lv, lead, me, line, dt) {

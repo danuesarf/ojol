@@ -9,7 +9,7 @@ import { NODES, ROADS, RINGS, UTURN, STOPS } from './bsdmap.js';
 import { DS, wrap, dense, even, Line, Route, turnLine, ringLine, ringPad, ringIsland, spanOf, padGeometry, slab, bow, band, zebra, arrow } from './net.js';
 import { laneMids } from './lane.js';
 import { makeBlocks, outlines } from './blocks.js';
-import { Shade } from './shade.js';
+import { Shade, LAMP } from './shade.js';
 import { lettering } from './letters.js';
 import { tileItems, cellItems, bucket, extras, lookOf, deepOf } from './verge.js';
 import { makeCrossings } from './crossings.js';
@@ -148,7 +148,9 @@ export class City {
   }
 
   // ---- the way ahead of him: enter somewhere, look forward. Where he really rides is up to him (roam.js)
-  enter(id = 'grandT', dir = -1, s = 60) { const e = this.E[id], l = dir > 0 ? e.fwd : e.rev; this.path = new Route(); this.path.push(l, l.a, l.b, e.L, e, dir); this.grow(1200); return Math.max(2, s - l.a); }
+  enter(id = 'grandT', dir = -1, s = 60) { const e = this.E[id], l = dir > 0 ? e.fwd : e.rev; this.afresh(p => { p.push(l, l.a, l.b, e.L, e, dir); this.grow(1200); }); return Math.max(2, s - l.a); }
+  // a new way ahead. Should laying it go wrong, the old one stays: a rider without any road under him is the end of the game
+  afresh(lay) { const old = this.path; this.path = new Route(); try { lay(this.path); if (!this.path.seg.length) throw new Error('jalan kosong'); } catch (e) { if (!old?.seg.length) throw e; this.path = old; console.error(e); this.oops?.(e); } }
   // the rest of a road, as far as the guide wants to stay on it. guide(line, s) may answer { u }, { sd } or { x } (a line to join). at: where the asking starts
   lay(line, from, at = from) { const g = this.guide?.(line, at), R = this.path, e = line.edge; if (g?.u) { R.push(line, from, g.u.at, e.L, e, line.dir); this.uturn(g.u); } else if (g?.sd) { R.push(line, from, g.sd.at, e.L, e, line.dir); this.swing(g.sd); } else R.push(line, from, line.b, e.L, e, line.dir); }
   uturn(u) { const R = this.path, e = u.line.edge, back = u.line.back, c = turnLine(R.at(R.s, {}), back.at(u.to, {}), e.L, 0, .6667); R.push(c, 0, c.len, { ...e.L, free: 1 }, null, 0).u = 1; this.lay(back, u.to); }
@@ -190,7 +192,12 @@ export class City {
     const n = Math.ceil(reach / CELL) + 1, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const ox = (cx + i + .5) * CELL - x, oz = (cz + j + .5) * CELL - z; if (Math.hypot(ox, oz) > reach + 85 || (ox * fx + oz * fz < -130 && Math.hypot(ox, oz) > 230)) continue; const c = this.cells.get((cx + i) + ',' + (cz + j)); if (c) { run(c.it ??= cellItems(this, c)); yield; } }
     this.lot = lot; for (const [, b] of all) b.near.mark(); later.sort((a, b) => a[0] - b[0]); yield; let nk = 0; for (const [, e, b] of later) { one(e, b.far || b.near, b.plant); if (!(++nk % 400)) yield; } yield; for (const [k, b] of all) { if (TALL.has(k)) b.near.near = b.near.n; b.near.end(); b.far?.end(); b.back.end(); }
   }
-  lamps(x, z, th) { const n = U.uNight.value, C = U.uLampC.value; if (n < .02) { C.set(0, 0, 0); return; } const k = 165 * n; C.set(k, .74 * k, .46 * k); const c = []; for (const t of this.tiles.values()) { if (Math.hypot(t.p.x - x, t.p.z - z) > 170) continue; for (const e of t.it) if (e.t === 'lampuTaman' || e.t === 'lampuTamanS' || e.t === 'lampuBintang' || e.t === 'lampu1' || e.t === 'lampu2' || e.t === 'lampuCbd') { const d = Math.hypot(e.x - x - Math.sin(th) * 14, e.z - z + Math.cos(th) * 14); if (d < 90) c.push([d, e]); } } c.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NLAMP; i++) { const q = c[i]; if (!q) { U.uLampP.value[i].set(0, -999, 0); continue; } const e = q[1], r = e.t === 'lampu1' || e.t === 'lampuCbd' ? 2.3 : 0, y = /^lampuT/.test(e.t) ? 6.2 : 9; U.uLampP.value[i].set(e.x + Math.sin(e.r) * r, y, e.z + Math.cos(e.r) * r); } }
+  // the few lamps worked out one by one for what is close by. th: which way the rider looks
+  lamps(x, z, th) {
+    const n = U.uNight.value, C = U.uLampC.value; if (n < .02) { C.set(0, 0, 0); return; } const k = 165 * n; C.set(k, .74 * k, .46 * k); x += Math.sin(th) * 9; z -= Math.cos(th) * 9; const c = this.lit_ ??= []; c.length = 0;
+    for (const t of this.tiles.values()) { if (Math.hypot(t.p.x - x, t.p.z - z) > 130) continue; for (const e of t.it) { const q = LAMP[e.t]; if (!q) continue; const d = Math.hypot(e.x - x, e.z - z) + (1 - q.w) * 22; if (d < 60) c.push([d, e, q.one]); } }
+    c.sort((a, b) => a[0] - b[0]); for (let i = 0; i < NLAMP; i++) { const q = c[i], L = U.uLampP.value[i]; if (q) L.set(q[1].x + Math.sin(q[1].r) * q[2][0], q[2][1], q[1].z + Math.cos(q[1].r) * q[2][0], q[2][2]); else L.set(0, -999, 0, 0); }
+  }
 }
 export { STOPS };
 void smooth; void clamp;

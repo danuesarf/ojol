@@ -126,14 +126,14 @@ export class Roam {
     if (z.g) { const l = z.g.line, k = of(l, z.g.s1 + 4); if (l === keep) was = k; if (!best || k < best.k) best = { l, k }; } return keep && was < 9 && best.k > was - (this.c.guide ? .9 : .3) ? keep : best.l;
   }
   // a new way ahead from where he is on a road
-  lay(R) { const c = this.c, A = R.on, a = Math.max(A.l.a, A.s - 36); c.path = new Route(); c.lay(A.l, a, A.s + 5); c.grow(A.s - a + 1150); c.fillAt.x += 1e5; }
+  lay(R) { const c = this.c, A = R.on, a = Math.max(A.l.a, A.s - 36); c.afresh(() => { c.lay(A.l, a, A.s + 5); c.grow(A.s - a + 1150); }); c.fillAt.x += 1e5; }
   // the guide changed its mind. In the middle of a turn that has to wait until he is through
   again(R) { if (!R.seg?.edge) { R.redo = 1; return; } R.redo = 0; if (!R.on.l) Object.assign(R.on, { l: R.line, s: R.ls, z: null, from: null }); const P = this.c.path; this.lay(R); if (P !== this.c.path) this.follow(R); }
   // and from one road to another across the open. from: null when he rolled back into it
   via(from, to, z, R) {
-    const c = this.c, P = c.path = new Route(); from ??= (z.arms.map(a => twin(a.l)).filter(l => l !== twin(to)).sort((a, b) => Math.abs(wrap(a.at(a.b, _m).th - to.at(to.a, _o).th)) - Math.abs(wrap(b.at(b.b, _m).th - to.at(to.a, _o).th)))[0]) || z.g?.line || twin(to); const e = from.edge; let laps = 0; if (z.ring && R) { const G = z.ring, a = from.at(from.b, {}), S = spanOf(G, a, to.at(to.a, _m)), k = cw(Math.atan2(R.x - G.x, -(R.z - G.z)) - Math.atan2(a.x - G.x, -(a.z - G.z))); if (k > S + .14 && k < 6.0) laps = 1; }
-    if (z.g && from === z.g.line) { const t = from.side.find(t => t.into === to), s = t ? t.at : (z.g.s0 + z.g.s1) / 2 - 8; P.push(from, Math.max(from.a, s - 30), s, e.L, e, from.dir); t ? c.swing(t) : c.extend({ line: to, at: to.a }); }
-    else { P.push(from, Math.max(from.a, from.b - 30), from.b, e.L, e, from.dir); c.extend({ line: to, laps, at: to === z.g?.line ? from.join?.at ?? z.g.s1 + 4 : to.a }); } c.grow(1200); c.fillAt.x += 1e5;
+    const c = this.c; from ??= (z.arms.map(a => twin(a.l)).filter(l => l !== twin(to)).sort((a, b) => Math.abs(wrap(a.at(a.b, _m).th - to.at(to.a, _o).th)) - Math.abs(wrap(b.at(b.b, _m).th - to.at(to.a, _o).th)))[0]) || z.g?.line || twin(to); const e = from.edge; let laps = 0; if (z.ring && R) { const G = z.ring, a = from.at(from.b, {}), S = spanOf(G, a, to.at(to.a, _m)), k = cw(Math.atan2(R.x - G.x, -(R.z - G.z)) - Math.atan2(a.x - G.x, -(a.z - G.z))); if (k > S + .14 && k < 6.0) laps = 1; }
+    c.afresh(P => { if (z.g && from === z.g.line) { const t = from.side.find(t => t.into === to), s = t ? t.at : (z.g.s0 + z.g.s1) / 2 - 8; P.push(from, Math.max(from.a, s - 30), s, e.L, e, from.dir); t ? c.swing(t) : c.extend({ line: to, at: to.a }); }
+    else { P.push(from, Math.max(from.a, from.b - 30), from.b, e.L, e, from.dir); c.extend({ line: to, laps, at: to === z.g?.line ? from.join?.at ?? z.g.s1 + 4 : to.a }); } c.grow(1200); }); c.fillAt.x += 1e5;
   }
   // puts him on a road, facing along it
   put(R, l, s, d) { l.at(s, _o); R.x = _o.x + Math.cos(_o.th) * d; R.z = _o.z + Math.sin(_o.th) * d; R.hd = _o.th; R.yr = 0; Object.assign(R.on, { l, s, z: null, from: null }); }
