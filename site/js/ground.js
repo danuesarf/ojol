@@ -89,13 +89,13 @@ export function groundMaterial(t) {
           }
           if(edge>.001){ vec3 l; float r2; vec2 n2; float w2; land(s,so,me,mf,dist,l,r2,n2,w2); c=mix(c,l,edge); ro=mix(ro,r2,edge); nn=mix(nn,n2,edge); ao*=1.-.21*edge*(1.-edge)*4.; }
         }
-        float wet=uWet*(1.-smoothstep(3.,8.,so)*.5); if(wet>.001){ float pud=smoothstep(.46,.60,mac.r*.75+mb.r*.32+(zone<.5?.12*exp(-sq((ax2-.8)/.35)):0.))*wet; c*=1.-.52*wet; ro=mix(ro,mix(.42,.05,pud),wet); nn*=1.-.93*pud-.3*wet*(1.-pud); if(pud>.01){ vec2 rp=vW.xz*3.; float t=uTime*2.; vec2 id=floor(rp); float ph=fract(t+hash(id)); float rr=length(fract(rp)-.5); nn+=normalize(fract(rp)-.5+1e-4)*sin((rr-ph*.6)*42.)*smoothstep(.12,.0,abs(rr-ph*.6))*(1.-ph)*.10*pud*step(dist,24.); } }
+        float pudl=0.,wet=uWet*(1.-smoothstep(3.,8.,so)*.5); if(wet>.001){ float pud=smoothstep(.55,.66,mac.r*.75+mb.r*.32+(zone<.5?.12*exp(-sq((ax2-.8)/.35)):0.))*wet; pudl=pud; c*=1.-.58*wet; ro=mix(ro,mix(.34,.045,pud),wet); nn*=1.-.93*pud-.3*wet*(1.-pud); if(pud>.01){ vec2 rp=vW.xz*3.; float t=uTime*2.; vec2 id=floor(rp); float ph=fract(t+hash(id)); float rr=length(fract(rp)-.5); nn+=normalize(fract(rp)-.5+1e-4)*sin((rr-ph*.6)*42.)*smoothstep(.12,.0,abs(rr-ph*.6))*(1.-ph)*.10*pud*step(dist,24.); } }
         nn*=smoothstep(70.,16.,dist)*.55;
         if(wat>.01){ float t=uTime; vec2 q=vW.xz; nn=mix(nn,vec2(sin(q.x*1.7+t*1.1)+sin(q.y*2.3-t*.9+q.x),cos(q.y*1.9+t)+sin(q.x*2.9-t*1.3))*.012,wat); ro=mix(ro,.045,wat); }
         N=normalize(N-R*nn.x-F*nn.y);
         vec3 o=lit(c,N,Vd,ro,0.,ao,sunShadow());
         if(uNight>.001&&vG.z>.02&&dist>55.){ float x=zone>1.5?(two?(zone>2.5?d+.4:d+8.2):d+6.9):two?d-3.9:d-2.7,q=s-40.*floor(s/40.+.5),r2=q*q+x*x+79.; o+=c*uLampC*vG.z*smoothstep(55.,85.,dist)*smoothstep(.12,.75,8.9*inversesqrt(r2))*8.9*inversesqrt(r2)/(r2+34.); }
-        gl_FragColor=vec4(fog(o,-Vd,dist),1.);
+        float mir=wet>.001?wet*clamp(.40+.60*pudl,0.,1.)*(zone<.5?1.:.55)*(1.-smoothstep(.0,.6,1.-N.y)*.0):0.; mir=max(mir,wat*.9); gl_FragColor=vec4(fog(o,-Vd,dist),1.-mir*.97*smoothstep(130.,70.,dist));
       }`,
   });
 }

@@ -10,23 +10,22 @@ import { Rider } from './rider.js';
 import { Cockpit } from './cockpit.js';
 import { Rain, Wind } from './fx.js';
 
-// from kindest to richest
+// from kindest to richest. taa: edges smoothed over time, ao: contact shadows, ssr: wet streets that mirror, rays: beams of sun, sh2: shadows far off
 const TIERS = [
   { plain: 1, dpr: 1, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .55 },
-  { dpr: .80, sharp: .9, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: false, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .62 },
-  { dpr: 1.0, sharp: .9, msaa: 2, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .75 },
-  { dpr: 1.25, sharp: .8, msaa: 4, sh0: 1024, sh1: 1536, blur: 8, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .7, cars: .9 },
-  { dpr: 1.6, sharp: .5, msaa: 4, sh0: 2048, sh1: 2048, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
-  { dpr: 2.0, sharp: 0, msaa: 4, sh0: 2048, sh1: 2048, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
+  { dpr: .85, taa: 1, sharp: .55, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .62 },
+  { dpr: 1.1, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .75 },
+  { dpr: 1.35, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1024, blur: 8, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .7, cars: .9 },
+  { dpr: 1.7, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .4, msaa: 0, sh0: 2048, sh1: 2048, sh2: 1536, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
+  { dpr: 2.0, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .35, msaa: 0, sh0: 2048, sh1: 3072, sh2: 2048, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
 ];
-// on Android: no multisampling, which is where its drivers give up first and what takes the most memory. Edges are smoothed in the last pass instead.
-// The first two are the plain picture: one pass, no shadow maps, nothing unusual asked of the driver
+// on Android: nothing its drivers are known to trip over. The first two are the plain picture: one pass, no shadow maps
 const PHONE = [
   { plain: 1, dpr: .85, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
   { plain: 1, dpr: 1.15, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .6 },
-  { dpr: 1.0, sharp: .6, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: false, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .7 },
-  { dpr: 1.3, sharp: .4, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .8 },
-  { dpr: 1.7, sharp: .2, fxaa: 1, msaa: 0, sh0: 1024, sh1: 1536, blur: 6, bloom: true, mirW: 384, mirEvery: 2, farEvery: 2, reach: .8, cars: 1 },
+  { dpr: 1.15, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .2, cars: .75 },
+  { dpr: 1.45, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1024, blur: 6, bloom: true, mirW: 320, mirEvery: 2, farEvery: 2, reach: .5, cars: .9 },
+  { dpr: 1.8, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1536, blur: 6, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .8, cars: 1 },
 ];
 // safe drawing (DEV.safe): straight to the screen, nothing rewritten, fewer and simpler things. Edges stay jagged, so a few more dots
 const SAFE = [
@@ -46,7 +45,7 @@ export class Game {
   add(p) { this.parts.push(p); return p; }
 
   // how rich the picture may get: 'auto' goes by the frame rate, the others stay put
-  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv || DEV.frail ? 1 : 2 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = n; this.setTier(DEV.lv > 1 ? 0 : 1); return; } this.setTier(mode === 'ringan' ? 1 : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
+  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv ? 1 : DEV.frail && DEV.ram > 7 ? 4 : 3 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = n; this.setTier(DEV.lv > 1 ? 0 : 1); return; } this.setTier(mode === 'ringan' ? (DEV.android ? 2 : 1) : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
   // the picture went while this was on. On Android straight to the plain one: a second time costs the player two minutes
   lighter() { const t = DEV.android ? this.tier > 1 ? 1 : 0 : Math.max(0, this.tier - 1); this.mode_ = 'auto'; this.top = Math.min(this.top, t); this.tier = -1; this.setTier(t); this.fps.hold = 6; }
   setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = q.msaa > 0 ? { A2C: 1 } : {}; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
@@ -81,12 +80,13 @@ export class Game {
     // --- a drag across the upper half of the screen turns the head
     { const k = this.view.look, a = this.gaze || (this.gaze = { x: 0, y: 0, on: 0 }), q = a.on ? 14 : 5; k.x = damp(k.x, a.on ? -a.x : 0, q, dt); k.y = damp(k.y, a.on ? -a.y : 0, q, dt); }
     // --- place everything
-    const o = this.g; this.city.update(R.s); this.sky.shore(R.hd, 0); if (this.calm) R.shake *= .3; R.place(o, this.ck, this.view, dt); const out = K?.on && K.view(o, rdt, this); if (out !== this.outside) { this.outside = out; this.ck.root.visible = !out; o.cam.layers[out ? 'disable' : 'enable'](L_COCKPIT); o.cut = true; } o.post.uHurt.value = K?.on ? K.hurt : damp(o.post.uHurt.value, 0, 1.4, rdt); o.post.uPulse.value = K?.on ? K.beat : 0; { const k = K?.on ? K.held || 0 : 0, w = o.cam.aspect > 1; o.post.uHurtC.value.set(w ? -.22 * k : 0, w ? 0 : .20 * k); } o.post.uExpo.value = this.sky.expo * (K?.on ? 1 + (.42 + 1.4 * U.uNight.value) * K.hurt : 1); { const V = Math.abs(R.v), q = this.view.calm; o.shutter = q < 1 ? 1 / 140 : lerp(1 / 75, 1 / 27, smooth(3, 19, V)); o.post.uSpd.value = .17 * q * smooth(7, 23, V); U.uFlap.value = smooth(3, 21, V) * (1 + .4 * Math.abs(R.blow)); this.kit.uPx.value = 2 * Math.tan(o.cam.fov * Math.PI / 360) / this.hpx; if ((this.whip -= V * dt) < 0) { this.whip = 6 + Math.random() * 12; const w = R.L.hw || 4.25; if (V > 6 && !R.crash && !menu) H.sound?.swish(Math.random() < .75 ? -1 : 1, smooth(6, 23, V) * (1 - .1 * clamp(R.d + w, 0, 7))); } } const night = U.uNight.value, lights = night > .22 || this.wet > .4 ? 1 : 0, tn = this.nxt && this.nxt.d < 70 ? this.nxt.kind === 'u' ? this.nxt.sel ? 1 : 0 : this.nxt.kind === 'end' ? 1 : this.nxt.exits[this.nxt.sel]?.turn || 0 : R.seg?.u ? 1 : 0, sg = Math.abs(tn) > .5 ? Math.sign(tn) : inp.steer > .6 ? 1 : inp.steer < -.6 ? -1 : 0; this.sgn = sg ? 1.4 : Math.max(0, (this.sgn || 0) - dt); if (sg) this.sgS = sg;
+    const o = this.g; this.city.update(R.s); this.sky.shore(R.hd, 0); if (this.calm) R.shake *= .3; R.place(o, this.ck, this.view, dt); const out = K?.on && K.view(o, rdt, this); if (out !== this.outside) { this.outside = out; this.ck.root.visible = !out; o.cam.layers[out ? 'disable' : 'enable'](L_COCKPIT); o.cut = true; } o.post.uHurt.value = K?.on ? K.hurt : damp(o.post.uHurt.value, 0, 1.4, rdt); o.post.uPulse.value = K?.on ? K.beat : 0; { const k = K?.on ? K.held || 0 : 0, w = o.cam.aspect > 1; o.post.uHurtC.value.set(w ? -.22 * k : 0, w ? 0 : .20 * k); } o.post.uExpo.value = this.sky.expo * (K?.on ? 1 + (.42 + 1.4 * U.uNight.value) * K.hurt : 1); { const V = Math.abs(R.v), q = this.view.calm; o.shutter = q < 1 ? 1 / 160 : lerp(1 / 110, 1 / 52, smooth(3, 19, V)); o.post.uSpd.value = .15 * q * smooth(7, 23, V); U.uFlap.value = smooth(3, 21, V) * (1 + .4 * Math.abs(R.blow)); this.kit.uPx.value = 2 * Math.tan(o.cam.fov * Math.PI / 360) / this.hpx; if ((this.whip -= V * dt) < 0) { this.whip = 6 + Math.random() * 12; const w = R.L.hw || 4.25; if (V > 6 && !R.crash && !menu) H.sound?.swish(Math.random() < .75 ? -1 : 1, smooth(6, 23, V) * (1 - .1 * clamp(R.d + w, 0, 7))); } } const night = U.uNight.value, lights = night > .22 || this.wet > .4 ? 1 : 0, tn = this.nxt && this.nxt.d < 70 ? this.nxt.kind === 'u' ? this.nxt.sel ? 1 : 0 : this.nxt.kind === 'end' ? 1 : this.nxt.exits[this.nxt.sel]?.turn || 0 : R.seg?.u ? 1 : 0, sg = Math.abs(tn) > .5 ? Math.sign(tn) : inp.steer > .6 ? 1 : inp.steer < -.6 ? -1 : 0; this.sgn = sg ? 1.4 : Math.max(0, (this.sgn || 0) - dt); if (sg) this.sgS = sg;
     this.ck.update(dt, { v: Math.abs(R.v), gear: R.v < .3 && R.thr < .05 ? 0 : R.gear, steer: R.steer, sigL: this.sgn > 0 && this.sgS < 0 ? 1 : 0, sigR: this.sgn > 0 && this.sgS > 0 ? 1 : 0, beam: this.beam ? 1 : 0, lights, fuel: .62 - (R.odo / 60000) % .5, throttle: R.thr, lean: R.lean + (R.tip || 0), call: this.orders?.state === 'tawar', buzz: R.buzz * this.view.calm, blow: R.blow, feet: R.feet, ph: R.ph, back: R.back, tip: R.tip || 0, crash: !!R.crash }, this.t);
     { const m = this.ck.mir, k = this.folk?.pillion ? .115 : 0; m[0].uC.value.x = damp(m[0].uC.value.x, .40 - k, 3, dt); m[1].uC.value.x = damp(m[1].uC.value.x, .60 + k, 3, dt); }
     if ((this.mapT += dt) > .2) { this.mapT = 0; this.phone?.(this.ck.phone, this); }
     if (lights) { const q = this.v1.set(0, .82, -.60).applyMatrix4(this.ck.root.matrixWorld), f = this.v2.set(-Math.sin(R.steer) * .2, this.beam ? -.035 : -.085, -1).normalize().transformDirection(this.ck.root.matrixWorld); U.uHead.value.set(q.x, q.y, q.z, (this.beam ? 8 : 4.4) * smooth(.15, .7, night)); U.uHeadD.value.set(f.x, f.y, f.z, this.beam ? 1 : 0); } else U.uHead.value.w = 0;
     Tf.draw(R); K?.on && K.draw(); this.sig.draw(R, dt); for (const p of this.parts) p.draw?.(R, dt, this); this.rain.update(dt, smooth(.1, .9, this.wet), { x: o.fwd.x * R.v, z: o.fwd.z * R.v }); this.air.update(dt, menu ? 0 : smooth(5, 21, R.v) * (1 - .5 * smooth(.1, .6, this.wet)), R.blow * 9, { x: o.fwd.x * R.v, z: o.fwd.z * R.v }, { x: -o.fwd.z, z: o.fwd.x });
+    { const O = this.city.origin, m = this.city.path.pos(R.s, 0, 0, this.v2), L = R.L || {}; U.uStr.value.set(Math.sin(R.hd), -Math.cos(R.hd), (L.hw || 4.25) + 5.5, lerp(.85, .35, L.pave || 0)); U.uStO.value.set(m.x, m.z, m.y, 0); o.org = O; }
     const c = this.city.path.pos(R.s + 34, R.d * .5, 0, this.v1); if (!out) o.aimSun(this.ck.root.position, c); this.fade = damp(this.fade, this.fadeT, this.fadeT ? 5 : 3.2, rdt); o.post.uFade.value = clamp(this.fade * 1.04 - .02, 0, 1); o.render(dt);
     H.sound?.update(dt, { rider: R, list: Tf.list.filter(v => !v.toll && v.c !== 'bike'), wet: this.wet, wood: .5, pave: .3, duck: menu ? .4 : R.crash ? .6 : 1, dead: K?.on && K.real > .9 }); for (const e of ev) H.event?.(e);
   }
