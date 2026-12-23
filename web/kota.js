@@ -11,9 +11,9 @@ async function board() {
 // two riders far outside town, who are gone again in a second
 const join = n => new Promise((ok, no) => { const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?tes`), c = { w, pos: 0, r: 1e9 }, t = setTimeout(() => no(new Error('nggak ada jawaban')), 8000); w.binaryType = 'arraybuffer'; w.onopen = () => w.send(JSON.stringify({ k: 'halo', v: 1, tok: hex(), n, j: 'baru', b: 'bebek', c: 0, o: 0 })); w.onmessage = e => { if (typeof e.data !== 'string') { c.pos++; return; } const m = JSON.parse(e.data); if (m.k === 'halo') { clearTimeout(t); c.hi = m; ok(c); } if (m.k === 'jam') c.r = Math.min(c.r, performance.now() - m.c); }; w.onerror = () => no(new Error('ditolak')); w.onclose = e => no(new Error(`ditutup, ${e.code} ${e.reason}`)); });
 async function line() {
-  const s = $('s'), wait = ms => new Promise(f => setTimeout(f, ms)); let a, b; try {
+  const s = $('s'), wait = ms => new Promise(f => setTimeout(f, ms)); let a, b, up = null; try { up = await (await fetch('/uji')).json(); } catch { } try {
     a = await join('Tes satu'); for (let i = 0; i < 4; i++) { a.w.send(JSON.stringify({ k: 'jam', c: performance.now() })); await wait(180); } b = await join('Tes dua'); await wait(120); const p = new Uint8Array(18); p[0] = 1; const x = (11900 + 80000) * 100; for (const o of [3, 6]) { p[o] = x & 255; p[o + 1] = x >> 8 & 255; p[o + 2] = x >> 16; } a.w.send(p); for (let i = 0; i < 20 && !b.pos; i++) await wait(100);
     s.className = b.pos ? 'ok' : 'no'; s.textContent = b.pos ? 'Server jalan, dua HP bisa saling lihat' : 'Server menjawab, tapi posisi nggak sampai'; $('d').textContent = `Pulang pergi ${Math.round(a.r)} milidetik`;
-  } catch (e) { s.className = 'no'; s.textContent = 'Server main bareng nggak bisa dihubungi. Game tetap jalan sendiri-sendiri.'; $('d').textContent = String(e.message || e); } a?.w.close(); b?.w.close();
+  } catch (e) { s.className = 'no'; s.textContent = up?.ok ? 'Servernya sehat, tapi jaringan kamu nggak meneruskan sambungannya' : 'Server main bareng lagi nggak bisa dihubungi'; $('d').textContent = `Gamenya tetap jalan, cuma tanpa orang lain. Catatan: ${e.message || e}${up && !up.ok ? `, ${up.kenapa}` : ''}`; } a?.w.close(); b?.w.close();
 }
 board().then(line); setInterval(board, 30000);
