@@ -19,6 +19,8 @@ const TIERS = [
   { dpr: 1.7, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .4, msaa: 0, sh0: 2048, sh1: 2048, sh2: 0, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
   { dpr: 2.0, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .35, msaa: 0, sh0: 2048, sh1: 3072, sh2: 0, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
 ];
+// a phone that is not an Android one: the plain picture gets properly smoothed edges, which costs those chips next to nothing
+const POCKET = [{ plain: 1, dpr: 1.6, sharp: 0, msaa: 4, blur: 6, reach: -.45, cars: .55 }, { ...TIERS[1], dpr: 1.05 }, ...TIERS.slice(2)];
 // on Android: nothing its drivers are known to trip over. The first two are the plain picture: one pass, no shadow maps
 const PHONE = [
   { plain: 1, dpr: .85, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
@@ -41,7 +43,7 @@ export class Game {
   async build(canvas, A, hooks, step = async () => {}) {
     this.hooks = hooks; this.canvas = canvas; const g = this.g = new Gfx(canvas); await step(); this.sky = new Sky(g, A.clouds); await step(); this.kit = new Kit(g, A); await step(); const c = this.city = new City(g, A, this.kit); await step(); this.sig = c.sig = new Signals(g, c); await step(); this.traffic = this.sig.tr = new Traffic(g, c, A); await step(); this.rider = new Rider(c, this.traffic); await step();
     this.ck = new Cockpit(g, A.cockpit, { dial: A.dial, atlas: A.decals, rects: A.decalRects, sets: A.decalSets }); this.rain = new Rain(g); this.air = new Wind(g); this.whip = 12; this.parts = []; // anything with step(dt, rider, game) and draw(rider, dt)
-    this.mode = 'menu'; this.autopilot = false; this.hour = HOURS.sore; this.rainT = 0; this.wet = 0; this.cloud = .04; this.inp = { steer: 0, gas: 0, brake: 0 }; this.t = 0; this.fade = 1; this.fadeT = 0; this.skyT = 9; this.mapT = 9; this.stats = { pass: 0, near: 0 }; this.calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches; this.view = { pitch: -.227, look: { x: 0, y: 0 }, calm: 1 }; this.tier = -1; this.T = DEV.safe ? SAFE : DEV.android ? PHONE : TIERS; this.top = this.T.length - 1; this.mode_ = 'auto'; this.fps = { a: 16.7, slow: 0, fast: 0, hold: 4 }; this.v1 = V3(); this.v2 = V3(); this.ev = []; if (this.calm) this.view.calm = .25;
+    this.mode = 'menu'; this.autopilot = false; this.hour = HOURS.sore; this.rainT = 0; this.wet = 0; this.cloud = .04; this.inp = { steer: 0, gas: 0, brake: 0 }; this.t = 0; this.fade = 1; this.fadeT = 0; this.skyT = 9; this.mapT = 9; this.stats = { pass: 0, near: 0 }; this.calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches; this.view = { pitch: -.227, look: { x: 0, y: 0 }, calm: 1 }; this.tier = -1; this.T = DEV.safe ? SAFE : DEV.android ? PHONE : Math.min(screen.width, screen.height) < 700 ? POCKET : TIERS; this.top = this.T.length - 1; this.mode_ = 'auto'; this.fps = { a: 16.7, slow: 0, good: 0, bad: 0, hold: 4 }; this.v1 = V3(); this.v2 = V3(); this.ev = []; if (this.calm) this.view.calm = .25;
   }
   add(p) { this.parts.push(p); return p; }
 
@@ -123,8 +125,11 @@ export class Game {
   pace(ms) {
     const f = this.fps; f.a = lerp(f.a, Math.min(ms, 90), .06); f.hold = Math.max(0, f.hold - ms / 1000); f.rest = Math.max(0, (f.rest || 0) - ms / 1000); if (f.hold > 0 || this.mode_ !== 'auto') return;
     if (DEV.android) { f.slow = f.a > (DEV.safe ? Math.max(27, (this.beat || 20) * 1.4) : 27) ? f.slow + ms / 1000 : 0; if (f.slow > 4 && this.tier > (DEV.lv || DEV.safe ? 0 : 1)) { this.setTier(this.tier - 1); f.slow = 0; f.a = 17; f.hold = 6; } return; } // there it only ever goes down: every step up means new surfaces and more to draw in the middle of a ride
-    if (f.a > 21.5 && this.tier > 0) { f.cap = this.tier - 1; f.rest = f.wait = Math.min(900, (f.wait || 15) * 3); this.setTier(this.tier - 1); f.hold = 2.5; f.a = 17; f.fast = 0; }
-    else if (f.a < 18.4 && this.tier < Math.min(this.top, f.rest > 0 ? f.cap : 9)) { f.fast += ms / 1000; if (f.fast > 5) { f.fast = 0; f.hold = 1.2; this.setTier(this.tier + 1); } } else f.fast = 0;
+    // elsewhere it is judged by whole handfuls of frames, so that a single hiccup, or coming back from another app, does not cost a step. A phone saving its battery shows
+    // thirty a second whatever is drawn: a steady thirty is no reason to draw less
+    const q = f.q ??= []; if (ms < 75) q.push(ms); if (q.length < 70) return; q.sort((a, b) => a - b); const at = k => q[Math.floor(q.length * k)], m = at(.6), cap = at(.1) > 31 && at(.8) < 35.5; q.length = 0;
+    if (m > (cap ? 40 : 21.5)) { f.good = 0; if (++f.bad > 1 && this.tier > 0) { f.cap = this.tier - 1; f.rest = f.wait = Math.min(160, (f.wait || 12) * 2); this.setTier(this.tier - 1); f.hold = 2.5; f.bad = 0; } }
+    else { f.bad = 0; if ((m < 18.4 || cap) && this.tier < Math.min(this.top, f.rest > 0 ? f.cap : 9)) { if (++f.good > 3) { f.good = 0; f.hold = 1.5; this.setTier(this.tier + 1); } } else f.good = 0; }
   }
 }
 void T;

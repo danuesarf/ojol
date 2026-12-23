@@ -600,7 +600,7 @@ export class Gfx {
     const plain = this.q.plain; this.near.resize(plain ? 8 : this.q.sh0); this.far.resize(plain ? 8 : this.q.sh1); this.wide.resize(plain || !this.q.sh2 ? 8 : this.q.sh2); this.wideAt.x = 1e9;
     if (W === this.W && H === this.H) return; this.W = W; this.H = H; this.cut = true;
     this.r.setPixelRatio(1); this.r.setSize(W, H, false);
-    this.main?.dispose(); this.mir?.dispose(); (this.bl || []).forEach(b => b.dispose()); for (const t of this.extra || []) t.dispose(); this.extra = []; this.hist = this.comp = this.ao = this.wetT = this.ray = null; if (plain) { this.main = new T.WebGLRenderTarget(W, H, { type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, colorSpace: T.NoColorSpace, depthBuffer: true, stencilBuffer: false }); this.mir = null; this.bl = []; return; }
+    this.main?.dispose(); this.mir?.dispose(); (this.bl || []).forEach(b => b.dispose()); for (const t of this.extra || []) t.dispose(); this.extra = []; this.hist = this.comp = this.ao = this.wetT = this.ray = null; if (plain) { this.main = new T.WebGLRenderTarget(W, H, { samples: this.q.msaa || 0, type: T.UnsignedByteType, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, colorSpace: T.NoColorSpace, depthBuffer: true, stencilBuffer: false }); this.mir = null; this.bl = []; return; }
     const hf = { type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, colorSpace: T.NoColorSpace };
     const dt = new T.DepthTexture(W, H, T.UnsignedIntType); dt.minFilter = dt.magFilter = T.NearestFilter;
     this.main = new T.WebGLRenderTarget(W, H, { ...hf, samples: this.q.msaa, depthTexture: dt });

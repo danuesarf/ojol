@@ -110,6 +110,8 @@ export class Geo {
     return this;
   }
   // flat picture, facing +z; uv 0..1 with v down
+  // a picture laid over a curved surface: rows of points, each with the way it faces, lifted a little off it
+  sheet(q, slot, id = 0, lift = .0009) { const m = this.cur, n = q.nu + 1; this.cur = { ...m, d: slot, w: id }; const v = q.g.map((p, i) => this.vert(p[0] + p[3] * lift, p[1] + p[4] * lift, p[2] + p[5] * lift, p[3], p[4], p[5], (i % n) / q.nu, 1 - Math.floor(i / n) / q.nv)); for (let j = 0; j < q.nv; j++) for (let i = 0; i < q.nu; i++) this.face(v[j * n + i], v[j * n + i + 1], v[j * n + n + i + 1], v[j * n + n + i]); this.cur = m; return this; }
   pic(w, h, slot, id = 0) { const m = this.cur; this.cur = { ...m, d: slot, w: id }; const a = this.vert(-w / 2, -h / 2, 0, 0, 0, 1, 0, 1), b = this.vert(w / 2, -h / 2, 0, 0, 0, 1, 1, 1), c = this.vert(w / 2, h / 2, 0, 0, 0, 1, 1, 0), d = this.vert(-w / 2, h / 2, 0, 0, 0, 1, 0, 0); if (this.flip) { this.U.splice(-8, 8, 1, 1, 0, 1, 0, 0, 1, 0); } this.face(a, b, c, d); this.cur = m; return this; }
   quad(p, m) { const [a, b, c, d] = p, e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n) || 1, L1 = Math.hypot(...e1), L2 = Math.hypot(...e2); if (m) this.use(m); this.face(...[[a, 0, L2], [b, L1, L2], [c, L1, 0], [d, 0, 0]].map(([q, u, v]) => this.vert(...q, n[0] / l, n[1] / l, n[2] / l, u, v))); return this; }
 

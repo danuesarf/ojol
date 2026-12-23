@@ -3,11 +3,11 @@ import { T, U, V3, L_WORLD, L_BACK } from './gfx.js';
 import { Batch, VA } from './kit.js';
 import { lanesOf } from './lane.js';
 
-const YEL = 2.2, RED = 1.3;
+const YEL = 1.8, RED = 1, LONG = 10; // yellow, everything red, and the longest green anybody gets: nobody likes to stand at a light in a game
 export class Signals {
   constructor(gfx, city) {
     this.c = city; this.nodes = []; this.by = new Map(); const g = city.sets_.apill; void g; this.heads = []; const o = {};
-    for (const id in city.N) { const n = city.N[id]; if (n.ends.length < 3) continue; const arms = n.ends.map(q => q.into).filter(Boolean), k = { n, arms, free: !!n.free, hold: 0, x: n.x, z: n.z, q: arms.map((_, i) => i), cur: 0, t: 2 + Math.random() * 8, ph: 'g', G: arms.map(() => 9), met: null }; this.nodes.push(k); arms.forEach((l, i) => { this.by.set(l, { k, i }); l.stop = l.b - (n.free ? 1.2 : 6.9); if (n.free) return; const e = l.edge; for (const [s, d, m] of [[l.b - 1.2, -e.hw - .9, 0]]) { l.at(s, o); this.heads.push({ k, i, x: o.x + Math.cos(o.th) * d, z: o.z + Math.sin(o.th) * d, r: Math.PI / 2 - o.th, m }); } }); }
+    for (const id in city.N) { const n = city.N[id]; if (n.ends.length < 3) continue; const arms = n.ends.map(q => q.into).filter(Boolean), k = { n, arms, free: !!n.free, hold: 0, x: n.x, z: n.z, q: arms.map((_, i) => i), cur: 0, t: 2 + Math.random() * 5, ph: 'g', G: arms.map(() => 6), met: null }; this.nodes.push(k); arms.forEach((l, i) => { this.by.set(l, { k, i }); l.stop = l.b - (n.free ? 1.2 : 6.9); if (n.free) return; const e = l.edge; for (const [s, d, m] of [[l.b - 1.2, -e.hw - .9, 0]]) { l.at(s, o); this.heads.push({ k, i, x: o.x + Math.cos(o.th) * d, z: o.z + Math.sin(o.th) * d, r: Math.PI / 2 - o.th, m }); } }); }
     // lights halfway along a road, only for people on foot
     this.mid = []; this.m4 = new T.Matrix4(); this.q = new T.Quaternion(); this.p = V3(); this.s = V3(1, 1, 1); this.up = V3(0, 1, 0); this.acc = 9; this.word = city.word;
   }
@@ -18,13 +18,13 @@ export class Signals {
   step(dt, me) {
     for (const k of this.nodes) {
       if (k.free) { this.manners(k, dt, me); continue; }
-      k.t -= dt; if (k.t <= 0) { if (k.ph === 'g') { k.ph = 'y'; k.t += YEL; } else if (k.ph === 'y') { k.ph = 'r'; k.t += RED; } else { k.q.push(k.q.shift()); k.ph = 'g'; k.t += k.G[k.q[0]]; k.G[k.q[1]] = Math.min(k.met && k.arms[k.q[1]] !== k.met ? 9 : 19, this.green(k.arms[k.q[1]], me)); } }
+      k.t -= dt; if (k.t <= 0) { if (k.ph === 'g') { k.ph = 'y'; k.t += YEL; } else if (k.ph === 'y') { k.ph = 'r'; k.t += RED; } else { k.q.push(k.q.shift()); k.ph = 'g'; k.t += k.G[k.q[0]]; k.G[k.q[1]] = k.met && k.arms[k.q[1]] === k.met ? 12 : Math.min(k.met ? 5 : LONG, this.green(k.arms[k.q[1]], me)); } }
       // whoever is riding up to it gets served second in line at worst, decided while the digits are still too far to read
-      const near = me.line && me.line.node === k.n && me.line.b - me.ls < 170 && this.by.has(me.line) ? me.line : null; if (near && k.met !== near) { k.met = near; const i = this.by.get(near).i, at = k.q.indexOf(i), to = Math.random() < .75 ? 1 : 2; if (at > to) { k.q.splice(at, 1); k.q.splice(to, 0, i); } if (at) { if (k.ph === 'g') k.t = Math.min(k.t, 7); for (const j of k.q) if (j !== i) k.G[j] = Math.min(k.G[j], 9); } k.G[i] = Math.max(k.G[i], 14); } else if (!near) k.met = null;
+      const near = me.line && me.line.node === k.n && me.line.b - me.ls < 170 && this.by.has(me.line) ? me.line : null; if (near && k.met !== near) { k.met = near; const i = this.by.get(near).i, at = k.q.indexOf(i), to = 1; if (at > to) { k.q.splice(at, 1); k.q.splice(to, 0, i); } if (at) { if (k.ph === 'g') k.t = Math.min(k.t, 5); for (const j of k.q) if (j !== i) k.G[j] = Math.min(k.G[j], 5); } else if (k.ph === 'g') k.t = Math.max(k.t, 7); k.G[i] = 12; } else if (!near) k.met = null;
     }
   }
   // seconds of green the next arm needs, by how many are waiting there
-  green(l, me) { let n = me.line === l && l.b - me.ls < 120 ? 1 : 0; for (const v of this.tr?.on.get(l) || []) if (l.b - v.s < 130) n += v.c === 'moto' ? .45 : v.c === 'bike' ? .5 : v.len > 6 ? 1.8 : 1; return Math.min(19, Math.max(8, 5.5 + n * 2.1 / lanesOf(l._look))); }
+  green(l, me) { let n = me.line === l && l.b - me.ls < 120 ? 1 : 0; for (const v of this.tr?.on.get(l) || []) if (l.b - v.s < 130) n += v.c === 'moto' ? .45 : v.c === 'bike' ? .5 : v.len > 6 ? 1.8 : 1; return Math.min(LONG, Math.max(5, 4 + n * 1.9 / lanesOf(l._look))); }
   // a crossroads without lights: one arm at a time, first come first served, nobody hogs it
   manners(k, dt, me) {
     const on = this.tr?.on; if (!on) return; const n = k.arms.length, inside = Array(n).fill(0), want = Array(n).fill(0); k.hold += dt; for (const [l, q] of on) if (l.arc && q.length) { const i = k.arms.indexOf(l.from); if (i >= 0 && l.at0 === l.from.b) inside[i] += q.length; } k.arms.forEach((l, i) => { for (const v of on.get(l) || []) if (l.b - v.s < 34) want[i]++; if (me.line === l && l.b - me.ls < 45) want[i] += 2; });

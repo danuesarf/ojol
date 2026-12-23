@@ -112,6 +112,7 @@ export function landHeight(L, o, s, side, roadY) {
 
 // the landscaped bank behind some footpaths
 export const berm = o => smooth(5.25, 9, o) * (1 - smooth(12, 18, o));
+export const bankAt = lim => smooth(9, 17, lim); // no bank where the strip beside the road is too narrow for one
 const OUT = [SHOULDER, 6.6, 8.2, 10, 13, 18, 26, 38, 56, 85, 140, 260];
 
 // o: { len, lim(s, side) } for pieces that are not a full tile or must stop short of a crossing road
@@ -131,7 +132,7 @@ export function buildGround(path, s0, origin, o = {}) { // o.gaps: [[distance, h
     for (const [d, h, co, sl, zn] of kb) open ? put(1, d, open[2] && d > a + .1 && d < b - .1 ? -.03 - open[2] : -.03, 0, d, .25) : zn < 1 ? put(1, d, h, 0, d, .25) : put(1, d, h, -sl, co, 1);
     for (const [l, h] of [[H, -.03], [0, 0], ...[...(o.deck ? DK : cr ? CC : cy ? mr ? CM : CV : V)].reverse().map(([a, b]) => [-H - a, b])]) put(2, l >= -H ? dB - l * u : dB + W + (-l - H), h, 0, l, 0);
     if (!o.deck) for (const side of [-1, 1]) {
-      const lim = Math.min(P.k * side > 1e-5 ? .82 / Math.abs(P.k) - 14 : 1e9, o.lim ? o.lim(s, side) : 1e9), col = (cy ? OUT.slice(0, 8) : OUT).map(o => Math.min(o, Math.max(lim, SHOULDER + .01))), mo = side < 0 ? ml : mr, bk = mo || !o.banks ? 0 : o.banks[side < 0 ? 0 : 1], h = col.map(o => (side < 0 ? cl : cr) ? -.2 : landHeight(L, o, s, side, P.y) * (mo ? .15 : 1) + bk * berm(o));
+      const lim = Math.min(P.k * side > 1e-5 ? .82 / Math.abs(P.k) - 14 : 1e9, o.lim ? o.lim(s, side) : 1e9), col = (cy ? OUT.slice(0, 8) : OUT).map(o => Math.min(o, Math.max(lim, SHOULDER + .01))), mo = side < 0 ? ml : mr, bk = mo || !o.banks ? 0 : o.banks[side < 0 ? 0 : 1] * bankAt(lim), h = col.map(o => (side < 0 ? cl : cr) ? -.2 : landHeight(L, o, s, side, P.y) * (mo ? .15 : 1) + bk * berm(o));
       const order = side < 0 ? [...col.keys()].reverse() : [...col.keys()];
       for (const i of order) { const i0 = Math.max(0, i - 1), i1 = Math.min(col.length - 1, i + 1), sl = side * (h[i1] - h[i0]) / Math.max(.5, col[i1] - col[i0]); put(side < 0 ? 3 : 4, side < 0 ? -H - col[i] : dB + W + col[i], h[i], i === 0 ? 0 : sl, col[i], side < 0 ? 2 : 3); }
     }
