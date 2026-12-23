@@ -7,7 +7,7 @@
   "preview_urls": false,
   "main": "server/index.js",
   // Semua berkas di dist/ dikirim Cloudflare tanpa lewat kode server. Cuma alamat ini yang masuk ke server/index.js
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/ws", "/papan", "/uji"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/ws", "/papan", "/sehat"] },
   "durable_objects": { "bindings": [{ "name": "KOTA", "class_name": "Kota" }, { "name": "PAPAN", "class_name": "Papan" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Kota", "Papan"] }],
   "observability": { "enabled": true, "head_sampling_rate": 0.05 }

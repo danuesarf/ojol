@@ -18,9 +18,9 @@ export default {
       for (let i = 1; i <= ROOMS; i++) { const r = await env.KOTA.getByName(`bsd-${i}`, { locationHint: 'apac' }).fetch(q); if (r.status !== 503) return r; }
       return new Response('Semua kota penuh', { status: 503 });
     }
-    if ((u.pathname === '/papan' || u.pathname === '/uji') && q.method === 'GET') { // asked often, worked out four times a minute at most
+    if ((u.pathname === '/papan' || u.pathname === '/sehat') && q.method === 'GET') { // asked often, worked out four times a minute at most
       const key = new Request(u.origin + u.pathname), old = await caches.default.match(key); if (old) return old;
-      const d = u.pathname === '/uji' ? await uji(env, u.origin) : await env.PAPAN.getByName('bsd', { locationHint: 'apac' }).daftar(), r = Response.json(d, { headers: { 'Cache-Control': 'public, max-age=15' } });
+      const d = u.pathname === '/sehat' ? await uji(env, u.origin) : await env.PAPAN.getByName('bsd', { locationHint: 'apac' }).daftar(), r = Response.json(d, { headers: { 'Cache-Control': 'public, max-age=15' } });
       ctx.waitUntil(caches.default.put(key, r.clone())); return r;
     }
     return new Response('Nggak ada di sini', { status: 404, headers: { 'Cache-Control': 'no-store' } }); // never remembered: while a new version is going up, a file may be missing for a moment
