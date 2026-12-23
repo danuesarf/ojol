@@ -16,7 +16,7 @@ export function groundMaterial(t) {
     name: 'ground', uniforms: { ...U, ...LAND, tAsp: { value: t.asphalt }, tAspN: { value: t.asphaltN }, tDirt: { value: t.dirt }, tDirtN: { value: t.dirtN }, tGrass: { value: t.grass } },
     vertexShader: VERT_LIB + /* glsl */`
       attribute vec3 aS; attribute vec4 aB,aD,aE; attribute vec4 aG; varying vec3 vN,vS; varying vec4 vB,vD,vE; varying vec4 vG;
-      void main(){ vec4 p=modelMatrix*vec4(position,1.); vN=normal; vS=aS; if(aS.z>1.5) vS.xy+=vec2(modelMatrix[3].z,modelMatrix[3].x); vB=aB; vD=aD; vE=aE; vG=aG; sun_coords(p.xyz,normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
+      void main(){ vec4 p=modelMatrix*vec4(position,1.); vN=normal; vS=aS; if(aS.z>3.5) vS=vec3(aS.xy+vec2(modelMatrix[3].z,modelMatrix[3].x),2.); vB=aB; vD=aD; vE=aE; vG=aG; sun_coords(p.xyz,normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
     // vB grass,paddy,pave,wet   vD cos,sin,forest,sea   vE dual,concrete,fresh,solid line   vG hard shoulder (2 = city verge),dry season,lamps,half width
     fragmentShader: FRAG_LIB + /* glsl */`
       uniform sampler2D tAsp,tAspN,tDirt,tDirtN,tGrass,tMacro,tLand; uniform vec4 uLand; varying vec3 vN,vS; varying vec4 vB,vD,vE; varying vec4 vG;
