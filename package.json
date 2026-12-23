@@ -11,6 +11,7 @@
     "start": "node serve.mjs",
     "build": "node build.mjs",
     "preview": "npm run build && node serve.mjs dist",
+    "online": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "vendor": "esbuild three-entry.js --bundle --minify --format=esm --target=es2020 --outfile=site/vendor/three.min.js"
   },

@@ -55,6 +55,7 @@ export class Run {
 
   // ---- on the road
   nerve(k) { const s = this.s; if (k > 0) { s.ny = Math.min(this.S.nMax, s.ny + k * this.S.nGain); this.cool = 22; s.selip++; this.up('selip'); } else if (!this.S.nKeep) s.ny = Math.floor(s.ny / 2); }
+  salute() { const s = this.s; s.ny = Math.min(this.S.nMax, s.ny + this.S.nGain); this.cool = 22; }
   get brave() { return this.s.ny * this.S.nStep; }
   star(o) { const s = this.s; if (o.star === 5) { s.streak++; this.up('lima'); if (this.S.healTrip) s.hp = Math.min(this.S.hp, s.hp + this.S.healTrip); if (o.tag === 'sultan') this.up('sultan'); } else s.streak = 0; this.up('trip'); if (o.type === 'makanan') this.up('makanan'); this.up('omzet', o.net); }
   // what an accident does to him. Returns the lines for the bill and whether that was it

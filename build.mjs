@@ -13,6 +13,7 @@ const once = (text, from, to) => { if (text.split(from).length !== 2) throw new 
 
 // Kode yang rusak berhenti di sini, dan yang sedang tayang tetap tayang: salah tulis, impor yang tidak ada, nama yang tidak diekspor
 await build({ entryPoints: [join(SITE, 'js/main.js')], bundle: true, write: false, format: 'esm', logLevel: 'error' });
+await build({ entryPoints: [join(root, 'server/index.js')], bundle: true, write: false, format: 'esm', logLevel: 'error', external: ['cloudflare:workers'] });
 
 const files = (await walk(SITE)).map(f => relative(SITE, f).split(sep).join('/')).filter(f => f !== 'index.html').sort();
 let html = await readFile(join(SITE, 'index.html'), 'utf8');
@@ -30,6 +31,7 @@ const early = /<script>([\s\S]*?)<\/script>/.exec(html); await writeFile(join(ba
 
 const about = 'Simulator ojek online di BSD City skala 1:1. Ambil order, jemput, antar, jangan sampai nabrak. Langsung main di HP atau laptop.';
 const search = /<meta name="claude:search"[^>]*>\n/.exec(html); html = once(html, search[0], `<meta name="description" content="${about}">
+<meta name="ojol-online" content="1">
 <link rel="canonical" href="https://${host}/">
 <meta property="og:type" content="website"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="Ojol BSD">
 <meta property="og:title" content="Ojol BSD"><meta property="og:description" content="${about}">
@@ -55,7 +57,7 @@ await writeFile(join(DIST, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' wss://${host} https://cloudflareinsights.com; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /b/*
   Cache-Control: public, max-age=31536000, immutable
 `);

@@ -200,6 +200,9 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 #horn svg{width:34px;height:34px;fill:currentColor;stroke:none}#horn .w{fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round}
 #horn.on{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}
 .touch #horn{display:grid}
+#sapa{position:absolute;left:calc(14px + var(--l));bottom:calc(100px + var(--b));display:grid;gap:5px;justify-items:start;z-index:3;animation:pop .14s ease-out}#sapa[hidden]{display:none}
+#sapa button{min-height:37px;padding:9px 15px 6px;border-radius:19px;background:rgba(14,17,19,.80);color:#fff;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap}#sapa button.on,#sapa button:hover{background:var(--yellow);color:var(--ink)}#sapa button i{font-style:normal;opacity:.7;margin-right:7px}.touch #sapa button i{display:none}
+.hp #sapa{display:none}
 .auto #deck{display:none}
 #coach{position:absolute;left:50%;bottom:calc(var(--deck) + 8px + var(--b));transform:translateX(-50%);background:var(--yellow);border-radius:9px;padding:6px 12px 4px;font-weight:800;font-size:15.5px;line-height:1.2;text-align:center;width:max-content;max-width:86%;animation:pop .2s ease-out}
 

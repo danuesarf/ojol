@@ -115,6 +115,8 @@ export class Game {
   touch(ev) {
     const R = this.rider, v = this.traffic.hit(R); if (!v) { this.rub = 0; return; } const c = Math.cos(v.th - R.hd), ac = Math.abs(c), as = Math.sqrt(1 - ac * ac), half = ac * v.wid / 2 + as * v.len / 2, long = ac * v.len / 2 + as * v.wid / 2, over = half + SIDE - R.slim - Math.abs(v.g), rel = R.v - v.v * c, side = -Math.sign(v.g) || 1, endOn = Math.abs(v.f) > long + .92 - Math.max(.5, Math.abs(rel) * .05), soft = (v.c === 'bike' || v.c === 'moto' ? 7.5 : 8.5) * R.soft; // metres a second
     if (R.ghost > 0) { R.shove(0, side * .04); return; } const tell = type => { if (!this.rub && this.t > (this.rubT || 0)) { this.rubT = this.t + 1.5; ev.push({ type, v }); } this.rub = 1; };
+    // another player: they jostle, nobody goes down for it. What he sees of the two of them is never quite what I see
+    if (v.ext) { if (endOn && v.f < 0) return; R.shove(0, side * Math.min(.07, Math.max(0, over) + .012)); if (endOn && rel > 0) R.v = Math.max(0, R.v - Math.min(rel, .5 + rel * .16)); else R.v *= .99; R.push = side * .7; if (!this.rub) { R.wob = Math.max(R.wob || 0, .7); R.shake = Math.max(R.shake || 0, .6); } tell(endOn && rel > 3 ? 'bump' : 'rub'); return; }
     // driven into from the side by somebody who did not stop, or into the flank of somebody rushing across
     const ax = (R.x - v.x) * Math.sin(v.th) - (R.z - v.z) * Math.cos(v.th), ram = as > .55 && v.v > (v.c === 'bike' || v.c === 'moto' ? 7 : 5.5) && ax > v.len / 2 - 1.1, flank = as > .55 && !ram && v.v > 6 && ax > -v.len / 2 + .3 && R.v > 3 && Math.hypot(R.v, v.v) > 10.5;
     if (!ram && !flank) {

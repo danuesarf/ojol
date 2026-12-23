@@ -2,7 +2,7 @@
 
 Simulator ojek online di BSD City, skala 1:1, langsung di browser: https://ojol.danusarf.com
 
-Three.js, tanpa framework. Kode game ada di `site/` dan jalan apa adanya, tanpa kompilasi.
+Three.js, tanpa framework. Kode game ada di `site/` dan jalan apa adanya, tanpa kompilasi. Pemain lain lewat server kecil di `server/` (Cloudflare Worker dan Durable Objects).
 
 ## Jalanin di laptop
 
@@ -11,6 +11,15 @@ npm start
 ```
 
 Buka alamat yang muncul di terminal. HP yang satu Wi-Fi juga bisa, alamatnya ikut ditampilkan. Butuh Node 20 ke atas.
+
+Itu tanpa server: kamu main sendiri bareng 29 ojol buatan. Kalau mau coba yang ramai-ramai:
+
+```
+npm install
+npm run online
+```
+
+Buka http://localhost:8787 di dua jendela.
 
 ## Rilis
 
@@ -23,11 +32,21 @@ Semua berkas selain halaman depan masuk ke `b/<versi>/`, jadi browser boleh meny
 
 Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 
+## Main bareng
+
+- Satu kota muat 64 orang (`server/kota.js`). Kalau penuh, kota berikutnya dibuka, paling banyak 8.
+- Jam, cuaca, kejadian di kota, dan order dihitung dari jam dinding (`site/js/clock.js`), jadi sama di semua HP tanpa perlu dikirim. Server cuma memutuskan siapa yang duluan ambil order.
+- HP cuma mengirim posisi kalau gerakannya beda dari tebakan orang lain (`site/js/wire.js`), kira-kira sekali sedetik. Kota yang isinya satu orang tidur.
+- Kalau pemain kurang dari 30, sisanya diisi ojol buatan (`site/js/mates.js`).
+- Papan ojol dan plang tempat kredit berakhir ada di `server/papan.js`. Isinya bisa dilihat di https://ojol.danusarf.com/papan. Yang disimpan cuma nama panggilan, hasil kredit, dan sidik acak dari nomor yang dibuat HP sendiri. Alamat IP tidak disimpan.
+- Server mati atau kuota habis: game tetap jalan, cuma tanpa orang lain.
+
 ## Isi
 
 | Tempat | Isinya |
 | --- | --- |
 | `site/js/` | Kode game. Mulai dari `main.js`, lalu `game.js` |
+| `server/` | Server main bareng |
 | `site/assets/` | Tekstur, model, dan peta BSD |
 | `site/vendor/` | three.js 0.186.1 yang sudah dipaketkan. Bikin ulang: `npm i --no-save three@0.186.1`, lalu `npm run vendor` |
 | `web/` | Ikon dan gambar pratinjau tautan |

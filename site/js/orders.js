@@ -43,6 +43,8 @@ export class Orders {
     if (this.state === 'tawar') { if (!L.length) { this.rest(1); this.hook('habis'); } else { this.o = L[0]; this.t = OPEN - (now - L[0].t0); } }
   }
   accept(R, o = this.list[0]) { if (this.state !== 'tawar' || !o || this.asking || !this.list.includes(o)) return; if (!this.claim) { this.take(o, R); return; } this.asking = o; this.claim(o.id, who => { if (this.asking !== o) return; this.asking = null; if (this.state !== 'tawar') return; if (who) { this.gone.set(o.id, clock.now()); this.list = this.list.filter(q => q !== o); this.hook('keduluan', { o, who }); if (!this.list.length) this.rest(1); } else this.take(o, R); }); }
+  // somebody else has it
+  taken(id, who) { this.gone.set(id, clock.now()); const o = this.list.find(q => q.id === id); if (!o || o === this.asking) return; this.list = this.list.filter(q => q !== o); this.hook('keduluan', { o, who }); if (this.state !== 'tawar') return; if (this.list.length) this.o = this.list[0]; else { this.rest(1); this.hook('habis'); } }
   take(o, R) { this.gone.set(o.id, clock.now()); this.list = []; this.o = o; o.mood = 100 - this.S.mood0; o.limit = Math.round((o.m / (6.6 - 1.7 * clamp(rush(this.hour ?? 9) - .3, 0, 1)) + 60) * this.S.limit * (TAG[o.tag]?.limit || 1) / 5) * 5; this.state = 'jemput'; this.aim(o.from, R); this.hook('ambil', o); }
   skip(o) { if (this.state !== 'tawar') return; const now = clock.now(); for (const q of o ? [o] : this.list) this.gone.set(q.id, now); this.list = o ? this.list.filter(q => q !== o) : []; if (this.list.length) { this.o = this.list[0]; return; } this.hook('lewat', this.o); this.rest(F(1, 2.2)); }
   cancel(R) { if (!this.o || this.state === 'tawar') return; this.rest(3); R.load = 0; this.aim(null, R); this.hook('batal'); }
