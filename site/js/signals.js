@@ -7,7 +7,7 @@ const YEL = 1.8, RED = 1, LONG = 10; // yellow, everything red, and the longest 
 export class Signals {
   constructor(gfx, city) {
     this.c = city; this.nodes = []; this.by = new Map(); const g = city.sets_.apill; void g; this.heads = []; const o = {};
-    for (const id in city.N) { const n = city.N[id]; if (n.ends.length < 3) continue; const arms = n.ends.map(q => q.into).filter(Boolean), k = { n, arms, free: !!n.free, hold: 0, x: n.x, z: n.z, q: arms.map((_, i) => i), cur: 0, t: 2 + Math.random() * 5, ph: 'g', G: arms.map(() => 6), met: null }; this.nodes.push(k); arms.forEach((l, i) => { this.by.set(l, { k, i }); l.stop = l.b - (n.free ? 1.2 : 6.9); if (n.free) return; const e = l.edge; for (const [s, d, m] of [[l.b - 1.2, -e.hw - .9, 0]]) { l.at(s, o); this.heads.push({ k, i, x: o.x + Math.cos(o.th) * d, z: o.z + Math.sin(o.th) * d, r: Math.PI / 2 - o.th, m }); } }); }
+    for (const id in city.N) { const n = city.N[id]; if (n.ends.length < 3 || n.ring) continue; const arms = n.ends.map(q => q.into).filter(Boolean), k = { n, arms, free: !!n.free, hold: 0, x: n.x, z: n.z, q: arms.map((_, i) => i), cur: 0, t: 2 + Math.random() * 5, ph: 'g', G: arms.map(() => 6), met: null }; this.nodes.push(k); arms.forEach((l, i) => { this.by.set(l, { k, i }); l.stop = l.b - (n.free ? 1.2 : 6.9); if (n.free) return; const e = l.edge; for (const [s, d, m] of [[l.b - 1.2, -e.hw - .9, 0]]) { l.at(s, o); this.heads.push({ k, i, x: o.x + Math.cos(o.th) * d, z: o.z + Math.sin(o.th) * d, r: Math.PI / 2 - o.th, m }); } }); }
     // lights halfway along a road, only for people on foot
     this.mid = []; this.m4 = new T.Matrix4(); this.q = new T.Quaternion(); this.p = V3(); this.s = V3(1, 1, 1); this.up = V3(0, 1, 0); this.acc = 9; this.word = city.word;
   }

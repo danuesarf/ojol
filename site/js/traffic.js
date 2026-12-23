@@ -6,7 +6,8 @@ import { Geo, M, applyAO, thin } from './geo.js';
 import * as TR from './trucks.js';
 import * as CA from './cars.js';
 import { makeMotor, merge } from './bikes.js';
-import { wrap } from './net.js';
+import { wrap, cw } from './net.js';
+const TAU = Math.PI * 2;
 import { lanesOf, thread, other } from './lane.js';
 import { Drivers } from './drivers.js';
 
@@ -144,14 +145,14 @@ export class Traffic {
   plan(v) {
     const l = v.line; if (l.arc || v.toll) return; const u = l.turns.find(t => t.at > v.s + 40); if (u && !v.noU && v.c !== 'bus' && v.c !== 'truck' && v.c !== 'bike' && this.r() < .13) { v.next = { arc: this.w.arc(l, l.back, u), at: u.at, u }; return; }
     const sd = l.side.find(t => t.at > v.s + 40); if (sd && v.c !== 'bus' && v.c !== 'bike' && !(sd.e.tun && v.c === 'truck') && this.r() < (sd.e.tun ? .45 : .16)) { v.next = { arc: this.w.arc(l, sd.into, sd), at: sd.at, turn: sd.turn, sd: 1 }; return; }
-    const x = this.w.exits(l); if (!x) { v.next = { arc: this.w.arc(l, l.back), at: l.b }; return; } let q = this.r(), k = x[0]; const w = x.map(e => Math.abs(e.turn) < .6 ? 1.6 : e.turn < 0 ? .9 : .8), tot = w.reduce((a, b) => a + b, 0); q *= tot; for (let i = 0; i < x.length; i++) if ((q -= w[i]) <= 0) { k = x[i]; break; } v.next = { arc: this.w.arc(l, k.line, k.at !== undefined ? { at: k.at } : undefined), at: l.b, turn: k.turn };
+    const x = this.w.exits(l); if (!x) { v.next = { arc: this.w.arc(l, l.back), at: l.b }; return; } let q = this.r(), k = x[0]; const w = x.map(e => e.turn > 2.5 ? .14 : e.line.edge.kampung ? .6 : Math.abs(e.turn) < .6 ? 1.6 : e.turn < 0 ? .9 : .8), tot = w.reduce((a, b) => a + b, 0); q *= tot; for (let i = 0; i < x.length; i++) if ((q -= w[i]) <= 0) { k = x[i]; break; } v.next = { arc: this.w.arc(l, k.line, k.at !== undefined ? { at: k.at } : undefined), at: l.b, turn: k.turn };
   }
 
   // another way out for somebody who never made it across
   other(v, t) { const l = v.line; if (v.next.u || v.next.sd) { v.noU = 1; v.next = null; return; } const x = this.w.exits(l); if (!x) return; const k = x.filter(e => t > 0 ? e.turn < .6 : e.turn > -.6).sort((a, b) => Math.abs(a.turn) - Math.abs(b.turn))[0]; if (k) v.next = { arc: this.w.arc(l, k.line, k.at !== undefined ? { at: k.at } : undefined), at: l.b, turn: k.turn }; }
 
   step(dt0, me) {
-    this.t += dt0; this.dt = dt0; this.tick++; const l = this.list, W = this.w, on = this.on; this.events.length = 0; if ((this.popT += dt0) > .3) { this.popT = 0; this.populate(me); } this.kerb(dt0, me);
+    this.t += dt0; this.dt = dt0; this.tick++; this.him = me; const l = this.list, W = this.w, on = this.on; this.events.length = 0; if ((this.popT += dt0) > .3) { this.popT = 0; this.populate(me); } this.kerb(dt0, me);
     const hurt = this.crash?.on && this.crash.sev > 1 && this.crash.t > .35 ? this.crash : null, S_ = W.path?.seg, into = me.into || (me.seg && !me.seg.edge && me.seg.s1 - me.s < 9 ? S_[S_.indexOf(me.seg) + 1] : null); on.clear(); const arcs = this.arcs ??= []; arcs.length = 0; for (const v of l) { const k = v.line; let q = k.q_; if (!q) q = k.q_ = []; if (q.tick !== this.tick) { q.tick = this.tick; q.length = 0; on.set(k, q); if (k.arc) arcs.push(k); } q.push(v); } for (const a of on.values()) { if (a.length > 1) a.sort(byS); for (let i = 0; i < a.length; i++) a[i].ix = i; }
     const inc = this.inc ??= new Map(), gone = this.gone ??= new Map(); inc.clear(); gone.clear(); for (const k of arcs) for (const u of k.q_) { if (u.s < 20) (gone.get(k.from) || gone.set(k.from, []).get(k.from)).push(u); if (k.next > k.to.a + 12) (inc.get(k.to) || inc.set(k.to, []).get(k.to)).push(u); } // swinging in from a side street or an opening: the others make room
     this.watch(dt0, me); this.dash(dt0, me); const deaf = this.ranT > 0 ? this.ranL : null;
@@ -170,6 +171,7 @@ export class Traffic {
       const zip = !ln.arc && ln.haz.find(h => h.lanes !== undefined && v.s > h.s0 - 52 && v.s < h.s1 + 2), one = zip && !moto && v.c !== 'bike' && (!zip.works || ln._look.hw - zip.works.dB < 5.4); // one lane left: everybody in single file, whoever is ahead goes first
       for (let i = v.ix + 1; i < b.length; i++) { const u = b[i], g = u.s - v.s - (u.len + v.len) / 2; if (g > 90) break; if (u === skip) continue; if (one && u.c !== 'bike' && u.c !== 'moto' && u.s < zip.s1 + 4) { see(Math.max(g, 0), u.v, u); break; } if (g > -2 && Math.abs(u.d - v.d) < hw + u.wid / 2 + (g < 0 ? -.04 : mg)) { see(g, u.v, u); break; } }
       if (to < 45) { const a = ln.arc ? ln : nx?.arc; if (a) { if (!ln.arc) for (const u of on.get(a) || []) if (Math.abs(u.d - v.d) < hw + u.wid / 2 + .3) see(to + u.s - (u.len + v.len) / 2, u.v, u); const rest = ln.arc ? to : to + a.len; for (const u of on.get(a.to) || []) { const g = rest + u.s - a.next - (u.len + v.len) / 2; if (u.s < a.next - 1 || g > 60) continue; if (Math.abs(u.d - v.d) < hw + u.wid / 2 + .4) { see(g, u.v, u); break; } } if (ln.arc) for (const k of arcs) if (k !== ln && k.to === ln.to) for (const u of k.q_) { const g = to - (k.len - u.s) - (u.len + v.len) / 2; if (g > -1 && g < 20 && Math.abs(u.d - v.d) < hw + u.wid / 2 + .4) see(g, u.v, u); } } }
+      if (ln.ring) this.island(v, ln, hw, me, see);
       { const L0 = ln.arc ? ln.from : ln, q = gone.get(L0); if (q && (!ln.arc || v.s < 15)) { const at = ln.arc ? ln.at0 + v.s : v.s, sn = Math.sin(v.th), cs = Math.cos(v.th); for (const u of q) { const p = u.line.at0 + u.s; if (u === v || u.line === ln || p < at || p - at > 32 || u.s > 20) continue; const dx = u.x - v.x, dz = u.z - v.z, f = dx * sn - dz * cs, g = Math.abs(dx * cs + dz * sn), c = Math.abs(Math.cos(u.th - v.th)), z = Math.sqrt(1 - c * c); if (f > 0 && g < hw + (u.wid * c + u.len * z) / 2 + .2) see(f - v.len / 2 - (u.len * c + u.wid * z) / 2, u.v * c, u); } } }
       // --- the rider, wherever he is
       { const dx = me.x - v.x, dz = me.z - v.z; if (dx * dx + dz * dz < 3600 && !v.off_ && skip !== me && !(deaf && (ln.arc ? ln.from : ln) !== deaf && (ln.arc || to < 40))) { const sn = Math.sin(v.th), cs = Math.cos(v.th), f = dx * sn - dz * cs, g = dx * cs + dz * sn, rel = Math.cos(me.hd - v.th), wide = hw + (moto ? .40 : f < v.len / 2 + .7 ? .30 : .45) + .75 * Math.abs(Math.sin(me.hd - v.th)); if (f > 0 && Math.abs(g) < wide) see(f - v.len / 2 - .95 - (this.idle > .5 && !moto && !ln.arc ? 2 : 0), Math.max(0, me.v * rel), me); } } // no reason to stand there? Then they stop well short, so as to get past
@@ -188,7 +190,7 @@ export class Traffic {
       if (nx?.u && to < 12 && v.v < .4) { if ((v.hold = (v.hold || 0) + dt) > 13) { v.hold = 0; v.noU = 1; v.next = null; } } else v.hold = 0; // no gap for a U-turn: give up rather than block the road
       if (v.pull !== undefined) { const g = v.pull - v.s; if (g < -4 || to < 40) v.pull = undefined; else if (g < 85) { see(Math.max(0, g), 0, null); cap = Math.min(cap, 4 + Math.max(0, g) * .16); if (g < 2.6 && v.v < .5 && v.d > -ln._look.hw + hw + .9) v.pull = undefined; else if (g < 2.6 && v.v < .5) { v.pull = undefined; v.stay = v.c === 'bus' ? this.F(7, 14) : v.kind === 'angkot' ? this.F(4, 12) : this.F(6, 26); this.events.push({ type: 'stop', v }); } } }
       if (moto && !ln.arc) cap = this.weave(v, b, me, to, line < 90 ? stop : 99, cap, dt);
-      else if (ln.arc) { const H = ln.to._look.hw, L = ln.to._look; v.dT = moto ? clamp(v.d, -H + .5, (L.dual < .5 && !L.uni ? 0 : H) - .5) : this.laneD(v, ln.to); }
+      else if (ln.arc) { const H = ln.to._look.hw, L = ln.to._look; v.dT = moto ? clamp(v.d, -H + .5, (L.dual < .5 && !L.uni ? 0 : H) - .5) : this.laneD(v, ln.to); if (ln.ring) { const left = ln.ring.s1 - v.s, m = 4.55 - hw; if (left > 14) v.dT = moto ? clamp(v.d, -m, left > 40 ? m : .6) : left > 52 ? 1.2 + v.seed * 1.1 : -1.0 - v.seed * .9; v.dT = clamp(clamp(v.dT, -m, m), v.rLo, Math.max(v.rLo, v.rHi)); } }
       else {
         // --- lanes: out of the way of works, over for a turn, round somebody slow
         const nl = this.lanes(ln); if (nl > 1 && v.c !== 'bike') { let want = v.lane, must = 0; const turn = nx?.u ? 2 : nx?.turn || 0; if (to < 130 && Math.abs(turn) > .6) { want = turn > 0 ? nl - 1 : 0; must = 1; } if (v.pull - v.s < 150) { want = 0; must = 1; } for (const h of ln.haz) if (h.lanes !== undefined && v.s < h.s1 && v.s > h.s0 - 130 && h.lanes & 1 << want) { want = [0, 1, 2].slice(0, nl).find(i => !(h.lanes & 1 << i)) ?? want; must = 1; }
@@ -250,7 +252,7 @@ export class Traffic {
   }
   // distance to the next line that must not be crossed right now. Works for the rider's autopilot too
   stopAt(v, ln, s, to) {
-    let g = 1e9; if (!ln.arc) { if (ln.stop > s + .2 && ln.stop - s < 30 && !v.me && v.next?.arc && this.full(v.next.arc, v)) g = ln.stop - s; const st = this.w.sig.state(ln); if (st && ln.stop > s + .2 && ln.stop - s < 95) { const left = (v.next?.turn || 0) < -.6 && this.merge(v, v.next.arc); if ((st.c === 'r' && !left) || (st.c === 'y' && (ln.stop - s) > v.v * v.v / 7)) g = Math.min(g, ln.stop - s); } if ((v.next?.u || ln.join) && v.next && to < 40 && to > .3) { if (v.v < 1 && to < 9 && !v.me) v.wt = (v.wt || 0) + (this.dt || .016); if (!this.merge(v, v.next.arc)) g = Math.min(g, to - .5); } else if (to > 45) v.wt = 0; }
+    let g = 1e9; if (!ln.arc) { if (ln.stop > s + .2 && ln.stop - s < 30 && !v.me && v.next?.arc && this.full(v.next.arc, v)) g = ln.stop - s; const st = this.w.sig.state(ln); if (st && ln.stop > s + .2 && ln.stop - s < 95) { const left = (v.next?.turn || 0) < -.6 && this.merge(v, v.next.arc); if ((st.c === 'r' && !left) || (st.c === 'y' && (ln.stop - s) > v.v * v.v / 7)) g = Math.min(g, ln.stop - s); } if ((v.next?.u || ln.join) && v.next && to < 40 && to > .3) { if (v.v < 1 && to < 9 && !v.me) v.wt = (v.wt || 0) + (this.dt || .016); if (!this.merge(v, v.next.arc)) g = Math.min(g, to - .5); } else if (to > 45) v.wt = 0; if (v.next?.arc?.ring && to < 40 && to > .3) { if (v.v < 1 && to < 9 && !v.me) v.wt = (v.wt || 0) + (this.dt || .016); if (!this.ringFree(v, v.next.arc)) g = Math.min(g, to - .5); } }
     if (ln.arc) for (const c of ln.to.haz) if (c.cross && c.s > ln.next - 1 && c.s < ln.next + 9) { const at = ln.len - s + c.s - ln.next - 2.7; if (at > .1 && at < 30 && c.cross.busy(c, v)) g = Math.min(g, at); }
     for (const c of ln.haz) { if (c.cross) { const at = c.s - 2.7 - s; if (at > .1 && at < 60 && at > v.v * v.v / 13 && c.cross.busy(c, v)) g = Math.min(g, at); } else if (c.halt) { if (c.halt.stop && c.s > s + .1 && c.s - s < 90 && c.s - s > v.v * v.v / 9) g = Math.min(g, c.s - s); } else if (c.works && c.flag.stop && c.sf > s + .1 && c.sf - s < 90 && (c.sf - s > v.v * v.v / 14)) g = Math.min(g, c.sf - s); } return g;
   }
@@ -259,6 +261,23 @@ export class Traffic {
     const n = arc.next, w = Math.max(0, (v.wt || 0) - 1.5), far = Math.max(.32, (v.next?.u ? 1.4 : .8) - .12 * w), near = Math.max(5, 26 - 4 * w), sg = (arc.sg ??= wrap(arc.th[arc.th.length - 1] - arc.th[0]) > 0 ? 1 : -1); // the longer he waits the bolder he gets. Only the lanes he swings across matter: from the left when turning left, from the median otherwise
     for (const u of this.on.get(arc.to) || []) if (u.s > n - near - u.v * far && u.s < n + 7 && !u.stay && !u.wrong && (u.d - v.d) * sg > -(u.wid + v.wid) / 2 - .45) return false; for (const k of this.arcs || []) if (k !== arc && k.to === arc.to && Math.abs(k.next - n) < 30) for (const u of k.q_) if (u !== v) return false;
     const N = arc.from?.node; if (N && !v.next?.u) for (const e of N.ends) { const l = e.into; if (!l || l === arc.from) continue; let st; for (const u of this.on.get(l) || []) if (u.next?.arc.to === arc.to && l.b - u.s < 20 + u.v * 1.6 && (st ??= this.w.sig.state(l)?.c || 'g') !== 'r') return false; } return true;
+  }
+  // round an island. rf: where somebody is on the ring, as an angle; qa to qb: the circles he takes up, in metres inside the middle line. On the way in that is everything between where he is and where he is heading
+  lap(u, k) { const { G, s0, s1 } = k.ring, x = u.x - G.x, z = u.z - G.z, q = G.r - Math.hypot(x, z); u.rf = Math.atan2(x, -z); if (u.s > s1) u.qa = u.qb = q; else if (u.s < s0) { u.qa = Math.min(q, u.d); u.qb = Math.max(q, u.d); } else u.qa = u.qb = u.d; }
+  // everybody there counts, whichever way he came in and wherever he means to go: whoever is ahead is followed, whoever is alongside is not leant on, and one leaves behind somebody who stays on the outside
+  island(v, ln, hw, me, see) {
+    const G = ln.ring.G, out = v.s > ln.ring.s1 - 10 && v.s < ln.ring.s1 + 9; this.lap(v, ln); v.rLo = -1e9; v.rHi = 1e9; const past = f => { const a = cw(f - v.rf); return (a > Math.PI ? a - TAU : a) * G.r; };
+    for (const k of this.arcs) if (k.ring?.G === G) for (const u of k.q_) {
+      if (u === v || k.from === ln.from && u.s < k.ring.s0 && v.s < ln.ring.s0) continue; this.lap(u, k); const a = past(u.rf); if (a < -13 || a > 34) continue; const D = (u.len + v.len) / 2, W = hw + u.wid / 2, y = u.qa > v.qb ? u.qa - v.qb : u.qb < v.qa ? u.qb - v.qa : 0; if (a > .4 && Math.abs(y) < W + .32) { if (k !== ln) see(a - D, u.v, u); continue; }
+      if (Math.abs(a) < D + 1.2) { if (y > 0) v.rHi = Math.min(v.rHi, u.qa - W - .28); else if (y < 0) { v.rLo = Math.max(v.rLo, u.qb + W + .28); if (out && k.to !== ln.to && a > -D - 1 && u.s < k.ring.s1) see(.5, u.v * .55, u); } }
+    }
+    const x = me.x - G.x, z = me.z - G.z, r = Math.hypot(x, z); if (r > G.ri - 1 && r < G.ro) { const a = past(Math.atan2(x, -z)), y = G.r - r - clamp(G.r - r, v.qa, v.qb); if (a > .4 && a < 30 && Math.abs(y) < hw + .75) see(a - v.len / 2 - 1, Math.max(0, me.v * Math.cos(me.hd - v.th)), me); else if (Math.abs(a) < v.len / 2 + 2) { if (y > 0) v.rHi = Math.min(v.rHi, G.r - r - hw - .7); else v.rLo = Math.max(v.rLo, G.r - r + hw + .7); } }
+  }
+  // may he join the ring? Whoever is on it already goes first, unless he leaves it before he gets here, or is past by the time one is in
+  ringFree(v, arc) {
+    const { G, f } = arc.ring, w = Math.max(0, (v.wt || 0) - 1), a0 = { truck: .9, bus: 1, moto: 2.4, bike: .8 }[v.c] || 1.8, vv = Math.max(0, v.v || 0), tin = (Math.sqrt(vv * vv + 20 * a0) - vv) / a0, pre = Math.max(.35, 1.1 - w * .12), post = Math.max(.5, 1.5 - w * .15);
+    const clear = (x, z, sp, len, rest) => { const r = Math.hypot(x - G.x, z - G.z); if (r > G.ro + 2 || r < G.ri - 2) return true; const d = cw(f - .1 - Math.atan2(x - G.x, -(z - G.z))), L = (len + v.len) / 2; if (d > 2.6) return d < TAU - (L + 1) / G.r; if (rest < d - .16) return true; const D = d * G.r, q = Math.max(.3, sp); return D > L + 2.5 && ((D - L - 1) / q > tin + post || (D + L + 1) / q < tin - pre); };
+    for (const k of this.arcs || []) if (k !== arc && k.ring?.G === G) for (const u of k.q_) if (u !== v && !clear(u.x, u.z, u.v, u.len, (k.ring.s1 - u.s) / G.r)) return false; const m = this.him; return v.me || !m || m.line || m.on?.z?.ring !== G || clear(m.x, m.z, Math.max(0, m.v), 2, 9);
   }
   // no space left where an arc comes out?
   full(a, v) { for (const u of this.on.get(a.to) || []) if (u.s > a.next - 1 && u.s - u.len / 2 < a.next + v.len + 1.5 && u.v < 1.5 && !u.wrong && Math.abs(u.d - v.d) < 2) return true; return false; }

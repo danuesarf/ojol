@@ -4,7 +4,7 @@ import { T, U, clamp, rng } from './gfx.js';
 
 const N = 512, M = 230, PX = N / M; // dots, metres
 // crowns by storey: [radius, height, density]
-const CROWN = { trembesi: [[5.7, 7.5, .82]], ketapang: [[2.8, 2.9, .75], [2.3, 4.7, .75], [1.5, 6.4, .8]], pinus: [[2.1, 3.6, .55], [1.6, 6.2, .6], [.9, 8.8, .7]], mango: [[2.5, 4, .95]], broad: [[2.5, 5.2, .92]], glodokan: [[.8, 2.6, .9], [.8, 5, .9], [.6, 7.4, .9]], kelapa: [[3.0, 7.6, .6]], palem: [[2.6, 8.2, .6]], kipas: [[1.3, 9.2, .85]], kamboja: [[1.7, 3, .8]], pisang: [[1.7, 2.4, .7]] };
+const CROWN = { trembesi: [[8.1, 9.6, .60], [5.0, 12.4, .40]], rumpun: [[7.3, 9.2, .60], [4.6, 11.8, .40]], kiara: [[3.0, 6.2, .95]], jangkung: [[2.7, 10.8, .85]], mahoni: [[1.9, 8, .9]], cemara: [[1.5, 3.2, .85], [.9, 6, .85]], tekoma: [[1.2, 1.5, .8]], ketapang: [[2.8, 2.9, .75], [2.3, 4.7, .75], [1.5, 6.4, .8]], pinus: [[2.1, 3.6, .55], [1.6, 6.2, .6], [.9, 8.8, .7]], mango: [[2.6, 4, .95]], broad: [[2.7, 5.2, .92]], glodokan: [[.8, 2.6, .9], [.8, 5, .9], [.6, 7.4, .9]], kelapa: [[3.0, 7.6, .6]], palem: [[2.6, 8.2, .6]], kipas: [[2.1, 12.4, .8]], kamboja: [[1.7, 3, .8]], pisang: [[1.7, 2.4, .7]] };
 const HOUSE = { rumahBSD: [8.3, 9.6, 6.6], rumahTropis: [8.6, 10.2, 7.3], rumahKlasik: [8.8, 10.2, 7.2], rukoBSD: [16.6, 11, 11.4], rumahA: [8.6, 7.6, 4.2], rumahB: [8.6, 7.6, 4.2], pos: [7.4, 6.4, 3.4] }, WALL = { tembokCluster: 2.3, pagarHidup: 1.9, tembokTinggi: 4.8, pagarSeng: 2.3, pagarCetak: 2.3, pagarMural: 2.2, tembokBatako: 1.8, pangkas: .5 };
 
 export class Shade {

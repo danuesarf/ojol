@@ -1,6 +1,6 @@
 // Riding wherever he steers: the kerbs, medians and walls that stop a wheel, the road that lies under it, and the way ahead laid out again whenever he goes his own way.
 import { clamp, lerp } from './gfx.js';
-import { Route, wrap } from './net.js';
+import { Route, wrap, cw, spanOf } from './net.js';
 
 const CELL = 16, TIP = [0, .06, .22, .5, .9, 1.4, 2.2], _o = {}, _n = {}, _m = {};
 const WHEELS = [[.74, .24], [-.60, .24], [.08, .33]]; // metres ahead of his seat, and how wide: front wheel, back wheel, engine
@@ -36,7 +36,7 @@ export class Roam {
         const w = tn.l.edge.hw + .05; this.wall([...along(l, u + rc, v, e.hw).reverse(), ...end(u, 1), ...along(l, u + rc, v, R)], 'median'); this.wall([pt(l, v, e.hw), pt(tn.l, tn.w1, -w)], 'median', 2); this.wall([pt(l, v, R), pt(tn.l, tn.w1, w)], 'median', 2);
       }
     }
-    for (const k of c.kerbs) this.wall(k.p, 'corner'); for (const s of c.stops) this.wall(s.kerb, 'end');
+    for (const k of c.kerbs) this.wall(k.p, 'corner'); for (const id in c.N) { const G = c.N[id].ring; if (G) this.wall(Array.from({ length: 73 }, (_, i) => [G.x + Math.sin(i / 72 * Math.PI * 2) * G.ri, G.z - Math.cos(i / 72 * Math.PI * 2) * G.ri]), 'median'); } for (const s of c.stops) this.wall(s.kerb, 'end');
     if (tn) { const w = tn.l.edge.hw + .05, E = c.E.edu, l = tn.l; this.wall(along(l, tn.sN, tn.w1, -w), 'wall', 1); this.wall(along(l, l.a, tn.w1, w), 'wall', 1); if (E.split) { this.wall([pt(E.fwd, E.split[0], E.hw), pt(l, l.a, w), pt(l, l.a + 2, w)], 'kerb', 2); this.wall([pt(E.fwd, E.split[1], E.hw), pt(l, tn.sN, -w)], 'median', 2); } }
   }
   dump() { return this.segs.map(s => [s.x0, s.z0, s.x0 + s.ux * s.l, s.z0 + s.uz * s.l, s.lv ? 'lv' + s.lv : s.tag].map(v => typeof v === 'number' ? +v.toFixed(2) : v)); }
@@ -64,7 +64,7 @@ export class Roam {
   // ---- places where roads meet: a junction, the mouth of a side street, or the round end of a road. arms: every road that leaves it
   zone(e, end) {
     const key = 'z' + end; if (e[key] !== undefined) return e[key]; const c = this.c, id = end === 'a' ? e.a : e.b, open = end === 'a' ? e.sa : e.sb, out = (E, dir) => dir > 0 ? E.fwd : E.rev; let z = null;
-    if (id) { const n = c.N[id]; z = n.zone ??= { k: 'node', x: n.x, z: n.z, arms: n.ends.map(q => ({ l: out(q.e, q.dir), bad: !q.line })) }; }
+    if (id) { const n = c.N[id]; z = n.zone ??= { k: 'node', ring: n.ring, x: n.x, z: n.z, arms: n.ends.map(q => ({ l: out(q.e, q.dir), bad: !q.line })) }; }
     else if (open) { const p = e.mid.at(end === 'a' ? 0 : e.mid.len, {}), g = c.mouths.filter(g => g.street === e).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (g) z = g.zone ??= { k: 'mouth', g, x: g.x, z: g.z, arms: [{ l: out(e, end === 'a' ? 1 : -1), bad: e.one && end === 'b' }] }; }
     else { const p = e.mid.at(end === 'a' ? 0 : e.mid.len, {}); z = { k: 'end', x: p.x, z: p.z, arms: [{ l: out(e, end === 'a' ? 1 : -1) }] }; }
     return e[key] = z;
@@ -110,11 +110,16 @@ export class Roam {
     }
     // in the open: keep to the arc that leads where he is heading
     let g = null; const ok = k => S[k] && !S[k].edge && S[k + 1]?.edge && (S[k - 1]?.line === A.from || !A.from); for (let k = Math.max(0, i - 1); k < i + 4; k++) if (ok(k) && A.z.arms.some(a => a.l === S[k + 1].line) || ok(k) && A.z.g && S[k + 1].line.edge === A.z.g.e) { g = S[k]; break; }
-    const to = this.aim(R, A.z, g && S[S.indexOf(g) + 1].line, A); if (!g || S[S.indexOf(g) + 1].line !== to) { if (g) R.off_ = (R.off_ || 0) + 1; this.via(A.from, to, A.z); const Q = c.path.seg; g = Q.find(q => !q.edge) || Q[0]; }
+    const to = this.aim(R, A.z, g && S[S.indexOf(g) + 1].line, A); const lap = g && A.z.ring && this.missed(R, A.z.ring, g); if (!g || lap || S[S.indexOf(g) + 1].line !== to) { if (g && !lap && !A.z.ring) R.off_ = (R.off_ || 0) + 1; this.via(A.from, to, A.z, R); const Q = c.path.seg; g = Q.find(q => !q.edge) || Q[0]; if (A.z.ring && g.line?.ring) { const q = g.line.ring; let k = cw(Math.atan2(R.x - q.G.x, -(R.z - q.G.z)) - q.f); if (k > 5.2) k -= Math.PI * 2; R.s = g.s0 + clamp(q.s0 + k * q.r, 0, g.line.len); } }
     const q = foot(c.path, R.x, R.z, clamp(R.s, g.s0, g.s1), _n, g.s0 + .02, g.s1 - .02); R.seg = g; R.line = null; R.ls = 0; R.s = q.s; R.d = q.d; R.psi = wrap(R.hd - q.th); R.rh = q.th; R.y = 0; R.tun = false; R.wrong = false;
   }
+  // round the island: has he gone past the way out his path had in mind?
+  missed(R, G, g) { const q = g.line?.ring; if (!q || Math.hypot(R.x - G.x, R.z - G.z) > G.ro + 1.5 || R.s < g.s0 + q.s1 - 6) return false; const end = q.f + (q.s1 - q.s0) / q.r + .38, a = cw(Math.atan2(R.x - G.x, -(R.z - G.z)) - end); return a > .16 && a < 2; }
+  // the next road he comes to on his way round, unless he is being led to one of them
+  round(R, z, keep) { const G = z.ring, f = Math.atan2(R.x - G.x, -(R.z - G.z)); if (keep && this.c.guide) return keep; const to = l => { const p = l.at(l.a, _m); return cw(Math.atan2(p.x - G.x, -(p.z - G.z)) - f); }; if (keep && to(keep) < Math.PI * 2 - .3) return keep; return z.arms.filter(a => !a.bad).map(a => [cw(to(a.l) + .3), a.l]).sort((a, b) => a[0] - b[0])[0][1]; }
   // which of the roads round here he is pointing at. keep: the one it was so far, given up only when he clearly means another
   aim(R, z, keep, A) {
+    if (z.ring) return this.round(R, z, keep);
     // a way that leads to a customer stands until he has clearly gone past it. A right turn starts late in a wide junction
     if (keep && this.c.guide) { const p = keep.at(keep === z.g?.line ? z.g.s1 + 4 : keep.a, _m), dx = p.x - R.x, dz = p.z - R.z, m = Math.hypot(dx, dz); if (A.from && keep === twin(A.from) ? m < 70 : m < 8 || Math.abs(wrap(Math.atan2(dx, -dz) - R.hd)) < 2.1) return keep; }
     if (z.k === 'end' || z.g && A.from === z.g.line) return z.arms[0].l; const h = R.hd + clamp((R.yr || 0) * .8, -.8, .8), of = (l, s, bad) => { const p = l.at(s, _m), b = wrap(Math.atan2(p.x - R.x, -(p.z - R.z)) - h), g = wrap(p.th - h); return Math.abs(b) + .5 * Math.abs(g) + (bad ? .5 : 0); }; let best = null, was = 9; for (const a of z.arms) { if (A.from && a.l === twin(A.from) && z.arms.length > 1 && Math.abs(wrap(h - A.from.th[A.from.th.length - 1])) < 1.9) continue; const k = of(a.l, a.l.a, a.bad); if (a.l === keep) was = k; if (!best || k < best.k) best = { l: a.l, k }; }
@@ -125,10 +130,10 @@ export class Roam {
   // the guide changed its mind. In the middle of a turn that has to wait until he is through
   again(R) { if (!R.seg?.edge) { R.redo = 1; return; } R.redo = 0; if (!R.on.l) Object.assign(R.on, { l: R.line, s: R.ls, z: null, from: null }); const P = this.c.path; this.lay(R); if (P !== this.c.path) this.follow(R); }
   // and from one road to another across the open. from: null when he rolled back into it
-  via(from, to, z) {
-    const c = this.c, P = c.path = new Route(); from ??= (z.arms.map(a => twin(a.l)).filter(l => l !== twin(to)).sort((a, b) => Math.abs(wrap(a.at(a.b, _m).th - to.at(to.a, _o).th)) - Math.abs(wrap(b.at(b.b, _m).th - to.at(to.a, _o).th)))[0]) || z.g?.line || twin(to); const e = from.edge;
+  via(from, to, z, R) {
+    const c = this.c, P = c.path = new Route(); from ??= (z.arms.map(a => twin(a.l)).filter(l => l !== twin(to)).sort((a, b) => Math.abs(wrap(a.at(a.b, _m).th - to.at(to.a, _o).th)) - Math.abs(wrap(b.at(b.b, _m).th - to.at(to.a, _o).th)))[0]) || z.g?.line || twin(to); const e = from.edge; let laps = 0; if (z.ring && R) { const G = z.ring, a = from.at(from.b, {}), S = spanOf(G, a, to.at(to.a, _m)), k = cw(Math.atan2(R.x - G.x, -(R.z - G.z)) - Math.atan2(a.x - G.x, -(a.z - G.z))); if (k > S + .14 && k < 6.0) laps = 1; }
     if (z.g && from === z.g.line) { const t = from.side.find(t => t.into === to), s = t ? t.at : (z.g.s0 + z.g.s1) / 2 - 8; P.push(from, Math.max(from.a, s - 30), s, e.L, e, from.dir); t ? c.swing(t) : c.extend({ line: to, at: to.a }); }
-    else { P.push(from, Math.max(from.a, from.b - 30), from.b, e.L, e, from.dir); c.extend({ line: to, at: to === z.g?.line ? from.join?.at ?? z.g.s1 + 4 : to.a }); } c.grow(1200); c.fillAt.x += 1e5;
+    else { P.push(from, Math.max(from.a, from.b - 30), from.b, e.L, e, from.dir); c.extend({ line: to, laps, at: to === z.g?.line ? from.join?.at ?? z.g.s1 + 4 : to.a }); } c.grow(1200); c.fillAt.x += 1e5;
   }
   // puts him on a road, facing along it
   put(R, l, s, d) { l.at(s, _o); R.x = _o.x + Math.cos(_o.th) * d; R.z = _o.z + Math.sin(_o.th) * d; R.hd = _o.th; R.yr = 0; Object.assign(R.on, { l, s, z: null, from: null }); }

@@ -5,7 +5,7 @@ import { bank } from './mobil.js';
 
 const DIR = new URL('../assets/', import.meta.url).href;
 // file: rough size in KB, so the bar moves honestly even when the server sends no length
-const FILES = { 'asphalt.jpg': 368, 'asphalt_n.jpg': 489, 'dirt.jpg': 285, 'dirt_n.jpg': 323, 'grass.jpg': 382, 'macro.jpg': 324, 'clouds.jpg': 987, 'detail.jpg': 541, 'detail_n.jpg': 607, 'dial.webp': 54, 'decals.webp': 1035, 'signs.webp': 515, 'foliage.webp': 1330, 'foliage_n.webp': 492, 'decals.json': 5, 'signs.json': 3, 'bikes.json': 106, 'motor.json': 1868, 'cockpit.json': 412, 'ao.json': 200, 'people.json': 295, 'bsd.json': 243, 'bsdland.webp': 256 };
+const FILES = { 'asphalt.jpg': 367, 'asphalt_n.jpg': 489, 'dirt.jpg': 285, 'dirt_n.jpg': 322, 'grass.jpg': 381, 'macro.jpg': 323, 'clouds.jpg': 986, 'detail.jpg': 597, 'detail_n.jpg': 684, 'dial.webp': 54, 'decals.webp': 1061, 'signs.webp': 529, 'foliage.webp': 1516, 'foliage_n.webp': 557, 'decals.json': 5, 'signs.json': 2, 'bikes.json': 108, 'motor.json': 1871, 'cockpit.json': 428, 'ao.json': 226, 'people.json': 295, 'bsd.json': 251, 'bsdland.webp': 254 };
 
 async function blob(name, tick) {
   const r = await fetch(DIR + name); if (!r.ok) throw new Error(name + ' ' + r.status); const parts = []; let n = 0; const rd = r.body?.getReader?.(); if (!rd) { const b = await r.blob(); tick(name, 1); return b; }
