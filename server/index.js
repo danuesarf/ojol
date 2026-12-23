@@ -21,6 +21,6 @@ export default {
       const r = Response.json(await env.PAPAN.getByName('bsd', { locationHint: 'apac' }).daftar(), { headers: { 'Cache-Control': 'public, max-age=15' } });
       ctx.waitUntil(caches.default.put(key, r.clone())); return r;
     }
-    return new Response('Nggak ada di sini', { status: 404 });
+    return new Response('Nggak ada di sini', { status: 404, headers: { 'Cache-Control': 'no-store' } }); // never remembered: while a new version is going up, a file may be missing for a moment
   },
 };

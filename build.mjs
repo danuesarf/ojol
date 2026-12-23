@@ -26,8 +26,9 @@ for (const f of files) { await mkdir(dirname(join(base, f)), { recursive: true }
 // Nomor versi ikut masuk ke catatan yang bisa disalin pemain
 const device = join(base, 'js/device.js'); await writeFile(device, (await readFile(device, 'utf8')).replace(/BUILD = '[^']*'/, `BUILD = '${version}${commit ? ` ${commit}` : ''}'`));
 
-// Aturan keamanan melarang skrip di dalam halaman, jadi skrip awal dipindah ke berkas sendiri
-const early = /<script>([\s\S]*?)<\/script>/.exec(html); await writeFile(join(base, 'early.js'), early[1]); html = once(html, early[0], `<script src="./b/${version}/early.js"></script>`);
+// Skrip awal tetap di dalam halaman: dia yang menolong kalau berkas lain gagal datang, misalnya pas versi baru lagi dipasang. Aturan keamanan mengizinkan cuma skrip yang sidiknya cocok
+const early = /<script>([\s\S]*?)<\/script>/.exec(html), first = `window.FILES=${JSON.stringify(files.filter(f => /\.(js|css)$/.test(f)).map(f => `./b/${version}/${f}`))};${early[1]}`; html = once(html, early[0], `<script>${first}</script>`);
+const mark = createHash('sha256').update(first).digest('base64');
 
 const about = 'Simulator ojek online di BSD City skala 1:1. Ambil order, jemput, antar, jangan sampai nabrak. Langsung main di HP atau laptop.';
 const search = /<meta name="claude:search"[^>]*>\n/.exec(html); html = once(html, search[0], `<meta name="description" content="${about}">
@@ -57,7 +58,7 @@ await writeFile(join(DIST, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' wss://${host} https://cloudflareinsights.com; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-${mark}' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' wss://${host} https://cloudflareinsights.com; manifest-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
 /b/*
   Cache-Control: public, max-age=31536000, immutable
 `);
