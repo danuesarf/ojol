@@ -1,0 +1,46 @@
+// The little drawings on the cards: one stroke, square ends, like the signs in the sky strip. 48 by 48.
+const c = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}"${f ? ' fill="currentColor" stroke="none"' : ''}/>`, p = d => `<path d="${d}"/>`;
+export const ICON = {
+  busi: p('M24 4v7M19 11h10v9H19ZM16 20h16v7H16ZM20 27v9h8v-9M20 31.500h8M24 36v4h6'),
+  mesin: p('M9 20h22v17H9ZM14 20v-7h12v7M31 24h8v9h-8M18 13V8h6M14 26h12M14 31h12'),
+  gir: c(24, 24, 11) + c(24, 24, 3.5) + p('M24 5v7M24 36v7M5 24h7M36 24h7M10.600 10.600l4.900 4.900M32.500 32.500l4.900 4.900M37.400 10.600l-4.900 4.900M15.500 32.500l-4.900 4.900'),
+  oli: p('M24 5c8 11 12 17 12 24a12 12 0 0 1-24 0c0-7 4-13 12-24ZM18 30a6 6 0 0 0 6 6'),
+  rem: c(22, 25, 16) + c(22, 25, 5) + p('M22 14.500v.1M31.500 21v.1M29 33v.1M15 33v.1M12.500 21v.1M34 6l8 8-6 9'),
+  ban: c(24, 24, 18) + c(24, 24, 8.5) + p('M24 6v5M24 37v5M6 24h5M37 24h5M11.300 11.300l3.500 3.500M33.200 33.200l3.500 3.500M36.700 11.300l-3.500 3.500M14.800 33.200l-3.500 3.500'),
+  hujan: p('M14 28a8 8 0 0 1 1-16 10 10 0 0 1 19 2 7 7 0 0 1 0 14ZM16 34l-3 7M25 34l-3 7M34 34l-3 7'),
+  spion: p('M7 10h21a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H14a7 7 0 0 1-7-7ZM32 20l8 5v17M12 15h7'),
+  badan: p('M24 5l15 5v13c0 9-6 15-15 20C15 38 9 32 9 23V10ZM17 24l5 5 9-10'),
+  sok: p('M24 4v6M17 10h14L17 15.500l14 5-14 5 14 5L17 36h14M20 36v6h8v-6'),
+  klakson: p('M8 19v10h6l14 9V10L14 19ZM34 17c3 4 3 10 0 14M39 12c6 7 6 17 0 24'),
+  knalpot: p('M4 31h11l19-11 9 4-3 9-8 2-17 3H4ZM40 14c3-3-2-5 1-9M32 13c3-3-2-4 1-8'),
+  lampu: p('M8 11c12-3 17 3 17 13S20 40 8 37ZM32 14l9-4M32 24h11M32 34l9 4'),
+  helm: p('M7 31C6 16 14 8 25 8c11 0 16 8 16 18v13H30l-5-8ZM25 31l6-6h10M25 8v6'),
+  jaket: p('M17 7l7 5 7-5 11 7-4 10-5-2v19H15V22l-5 2-4-10ZM24 12v29'),
+  hati: p('M24 41C10 31 6 25 6 18a9.500 9.500 0 0 1 18-4 9.500 9.500 0 0 1 18 4c0 7-4 13-18 23ZM24 21v10M19 26h10'),
+  kartu: p('M5 11h38v26H5ZM5 19h38M12 29h11'),
+  jimat: p('M16 5c0 8 16 8 16 0M24 11v5M14 16h20v18l-10 9-10-9ZM24 22v11M18.500 27.500h11'),
+  kopi: p('M9 19h25v11a9 9 0 0 1-9 9h-7a9 9 0 0 1-9-9ZM34 22h3a4 4 0 0 1 0 9h-4M16 13c3-3-2-4 1-8M26 13c3-3-2-4 1-8'),
+  kucing: p('M9 41V12l8 7h14l8-7v29ZM18 27v2M30 27v2M20 34l4 2.500 4-2.500M3 31h7M38 31h7'),
+  doa: p('M22 5v19L10 36v7M26 5v19l12 12v7M22 5h4M12 34l12-6 12 6M24 24v4'),
+  hp: p('M13 4h22v40H13ZM21 38h6M19 13h10M19 20h10M19 27h6'),
+  tas: p('M7 14h34v27H7ZM16 14V7h16v7M7 25h34M20 25v6h8v-6'),
+  jok: p('M5 26c5-8 15-4 21-6s13-6 17-2c2 8-6 11-14 11H10c-4 0-5-1-5-3ZM13 30v9M34 29v10'),
+  uang: p('M4 13h40v22H4Z') + c(24, 24, 5) + p('M11 20v8M37 20v8'),
+  gunting: c(11, 12, 5) + c(11, 36, 5) + p('M15 15l27 18M15 33l27-18'),
+  jalan: p('M17 6 6 42M31 6l11 36M24 7v6M24 20v7M24 34v8'),
+  malam: p('M35 30A16.500 16.500 0 1 1 21 7a14 14 0 0 0 14 23ZM36 8v8M32 12h8'),
+  bintang: p('M24 5l6 13 14 1.500-10.500 9.500 3 14L24 36l-12.500 7 3-14L4 19.500 18 18Z'),
+  mahkota: p('M6 35V13l10 9 8-14 8 14 10-9v22ZM6 42h36'),
+  jam: c(24, 25, 17) + p('M24 14v11l8 5M18 4h12'),
+  pinjol: p('M12 4h24v40H12ZM20 32V14h5a4.500 4.500 0 0 1 0 9h-5M25 23l5 9'),
+  api: p('M25 4c1 9 12 13 12 25a13 13 0 0 1-26 0c0-6 4-8 5-14 4 2 5 5 5 8 4-4 6-11 4-19Z'),
+  kunci: p('M31 6a10.500 10.500 0 0 0-10 14L7 34l7 7 14-14a10.500 10.500 0 0 0 14-11l-7 7-7-2-2-7Z'),
+  dadu: p('M8 8h32v32H8Z') + c(16, 16, 2.8, 1) + c(32, 16, 2.8, 1) + c(24, 24, 2.8, 1) + c(16, 32, 2.8, 1) + c(32, 32, 2.8, 1),
+  orang: c(17, 15, 7) + p('M4 41c0-10 5-14 13-14s13 4 13 14M31 9a7 7 0 0 1 0 13M35 28c6 1 9 5 9 13'),
+  // the strip in the sky and the sheets
+  motor: c(10, 33, 7) + c(38, 33, 7) + p('M10 33l8-13h12l8 13M30 20l-3-9h-5M18 20l5 13h7'),
+  gembok: p('M10 21h28v21H10ZM16 21v-6a8 8 0 0 1 16 0v6M24 29v6'), obat: p('M8 14h32v27H8ZM18 14V7h12v7M24 21v13M17.500 27.500h13'), ulang: p('M39 24a15 15 0 1 1-5-11M35 4v10H25'),
+};
+const DARK = /busi|mesin|gir|oli|rem|ban|spion|badan|sok|klakson|knalpot|lampu|kunci/, RED = /helm|jaket|hati|kartu|jimat|kopi|kucing|doa/, HOT = /jam|pinjol|api|dadu|uang/;
+export const tint = m => DARK.test(m) ? 'k' : RED.test(m) ? 'm' : HOT.test(m) ? 'o' : 'h';
+export function icon(m, cls = '') { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 48 48'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = ICON[m] || ICON.bintang; return s; }

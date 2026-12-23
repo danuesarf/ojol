@@ -1,5 +1,6 @@
 // When it goes wrong. The eye leaves the rider, time thickens, and everybody involved obeys nothing but weight:
 // two bodies at most, their motorbikes, a dented car, glass, sparks, blood on the asphalt, and people who come running.
+import { OWN, COAT } from './own.js';
 import { T, U, V3, L_WORLD, FRAG_LIB, VERT_LIB, uberMaterial, depthMaterial, clamp, lerp, damp, smooth } from './gfx.js';
 import { DEV } from './device.js';
 import { Batch, Loose, VA } from './kit.js';
@@ -64,10 +65,10 @@ export class Crash {
     // ---- his motorbike
     const Mb = new T.Matrix4().makeRotationFromEuler(this.e.set(0, -th, -R.lean)).setPosition(R.x, this.gy(R.x, R.z), R.z), dir = V3(sn, 0, -cs), rt = V3(cs, 0, sn), b = this.B2[0], roll = side * F(1.6, 3.2), yaw = F(-1.6, 1.6) + (end ? Math.sign(v.g || side) * -1.2 : side * .8), keep = ram ? .45 : end ? .12 : .86, reb = end && !ram ? -.16 * rel : 0, tow = ram ? .92 : end ? .6 : 0;
     b.put(Mb, (i, x, y, z) => { const p = b.pts[i], up = y - this.y0, back = p[2]; return [sn * (v0 * keep + reb) + ux * tow + cs * (side * (end ? .8 : 1.6) + roll * up * .8 + yaw * back * .9), end ? Math.max(0, back) * rel * (ram ? .06 : .24) + rel * .045 : F(0, .5), -cs * (v0 * keep + reb) + uz * tow + sn * (side * (end ? .8 : 1.6) + roll * up * .8 + yaw * back * .9)]; });
-    this.mine = { B: b, k: 'bebek', A: lin(0x2c2a28), C: lin(0x6e1512), W: this.fork(end, end && (this.sev > 2 || this.sev > 1 && Math.random() < .5) ? F(.03, .09) : 9) };
+    const my = OWN[game.bike]; this.mine = { B: b, k: my ? my[0] : 'bebek', A: lin(my ? my[2] : 0x2c2a28), C: lin(my ? my[1] : 0x6e1512), W: this.fork(end, end && (this.sev > 2 || this.sev > 1 && Math.random() < .5) ? F(.03, .09) : 9) };
     // ---- the rider: his chest keeps going, his knees do not
     const m0 = this.men[0], tw = F(-1.2, 1.2), lift = ram ? 1.8 + rel * F(.14, .21) : end ? 1.4 + rel * F(.13, .20) : 1.0 + v0 * .035, hx_ = ram ? ux * F(.62, .82) : 0, hz_ = ram ? uz * hx_ / (ux || 1e-6) : 0; m0.B.put(Mb, (i, x, y) => { const up = y - this.y0 - .9, leg = i === LK || i === RK ? .55 : i === LF || i === RF ? .5 : i === LH || i === RH ? .86 : i === LA || i === RA ? .9 : 1.02, sd = side * (end ? .5 : 1.7) + (i & 1 ? tw : -tw) * .5; const pw = ram ? 1.25 - .5 * leg : 0; return [sn * v0 * (ram ? .6 : end ? leg : .96) + hx_ * pw + cs * (sd + side * up * (end ? .3 : 2)), lift * (leg > .8 ? 1 : .8) + (end ? up * rel * .06 : 0), -cs * v0 * (ram ? .6 : end ? leg : .96) + hz_ * pw + sn * (sd + side * up * (end ? .3 : 2))]; }); // swept off his feet: the bumper takes his legs along first
-    this.tint(m0, 0); m0.A = lin(0x1c8a3c); m0.L = [.022, .19, .055]; m0.H = 1; m0.on = 1;
+    this.tint(m0, 0); m0.A = lin(COAT[game.job] ?? 0x1c8a3c); m0.L = game.job && game.job !== 'baru' ? m0.A.map(c => c * .75) : [.022, .19, .055]; m0.H = 1; m0.on = 1;
     // ---- what he hit
     const m1 = this.men[1]; m1.on = 0; this.other = null; if (v) {
       const J = 175 * rel * (end ? 1.25 : .55), mass = MASS[v.c] * (v.kind === 'elf' || v.kind === 'pickSayur' ? 1.5 : 1), a = Math.sin(v.th), c = Math.cos(v.th), nx = rx / (rel || 1), nz = rz / (rel || 1);

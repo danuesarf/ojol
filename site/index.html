@@ -15,7 +15,7 @@
 
 <header id="gantry">
   <h1>Ojol BSD</h1>
-  <p>Narik keliling BSD City, skala 1:1</p>
+  <p id="kini">Narik keliling BSD City, skala 1:1</p>
 </header>
 
 <section id="load" aria-live="polite">
@@ -24,12 +24,12 @@
 </section>
 
 <main id="menu" class="post" hidden>
-  <div class="cap"><div id="who"><strong></strong><span></span></div></div>
+  <div class="cap"><div id="who"><i class="foto"></i><p><strong></strong><span></span></p></div></div>
   <div class="body">
-    <div class="pick" id="hours" role="radiogroup" aria-label="Berangkat jam"><button type="button" role="radio" data-v="pagi">Pagi</button><button type="button" role="radio" data-v="siang">Siang</button><button type="button" role="radio" data-v="sore">Sore</button><button type="button" role="radio" data-v="malam">Malam</button></div>
-    <div class="pair"><div class="pick" id="sky" role="radiogroup" aria-label="Cuaca"><button type="button" role="radio" data-v="0">Cerah</button><button type="button" role="radio" data-v="1">Hujan</button></div><button class="flip" id="auto" type="button" role="switch" aria-checked="false"><i></i>Jalan sendiri</button></div>
-    <button class="go" id="start" type="button">Mulai narik</button>
-    <button class="plain" id="baru" type="button" hidden>Mulai dari awal</button>
+    <label class="nama"><span>Nama di jaket</span><input id="nama" type="text" maxlength="14" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+    <button class="go" id="start" type="button">Ambil motor kredit</button>
+    <button class="plain" id="baru" type="button" hidden>Kredit dari awal</button>
+    <div class="pair"><button class="plain" id="garasiB" type="button">Garasi</button><button class="plain" id="papanB" type="button">Papan ojol</button><button class="plain" id="santai" type="button">Narik santai</button></div>
     <p class="hint" id="hint"></p>
     <p class="hint">Peta &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Suara orang dibuat komputer, pakai Supertonic 3</p>
   </div>
@@ -41,6 +41,7 @@
     <div id="lamp" hidden><i></i><b></b></div>
     <button id="pause" type="button" aria-label="Berhenti sebentar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
+  <div id="cicil" hidden><b id="cT"></b><div id="cU"><i id="cB"></i><span id="cM"></span></div><div id="cH" role="img" aria-label="Badan"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42C9 31 5 25 5 17a10 10 0 0 1 19-4 10 10 0 0 1 19 4c0 8-4 14-19 25Z"/></svg><b></b></div><div id="cN" role="img" aria-label="Nyali" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M25 3c1 10 13 14 13 27a14 14 0 0 1-28 0c0-7 4-9 5-15 4 2 6 5 6 8 4-4 6-11 4-20Z"/></svg><b></b></div></div>
   <button id="hp" type="button" aria-label="Ambil HP"></button>
   <p id="coach" hidden></p>
 
@@ -100,6 +101,20 @@
 <div id="shop" class="post" hidden role="dialog" aria-modal="true" aria-label="Bengkel">
   <div class="cap"><div><strong>Bengkel Mang Udin</strong><span id="cash"></span></div><button class="step" id="shopX" type="button" aria-label="Tutup bengkel"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <div class="body"><ul id="goods"></ul></div>
+</div>
+
+<div id="angsur" class="post" hidden role="dialog" aria-modal="true" aria-label="Cicilan lunas">
+  <div class="cap"><div></div><i id="capS" aria-hidden="true">Lunas</i></div><div class="body"></div>
+</div>
+
+<div id="over" class="post" hidden role="dialog" aria-modal="true" aria-label="Kredit selesai"><div class="cap"><div></div></div><div class="body"></div></div>
+
+<div id="garasi" class="post" hidden role="dialog" aria-modal="true" aria-label="Garasi">
+  <div class="cap"><div><strong>Garasi</strong><span>Yang kebuka tetap kebuka, walau motornya ditarik</span></div><button class="step" id="garasiX" type="button" aria-label="Tutup garasi"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="body"></div>
+</div>
+
+<div id="papan" class="post" hidden role="dialog" aria-modal="true" aria-label="Papan ojol">
+  <div class="cap"><div><strong>Papan ojol</strong><span id="papanK"></span></div><button class="step" id="papanX" type="button" aria-label="Tutup papan"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="body"><div class="pick" role="radiogroup" aria-label="Papan yang mana"></div><ol id="daftar"></ol></div>
 </div>
 
 <div id="sorry" class="post" hidden><div class="cap"><div><strong>Motornya mogok</strong></div></div><div class="body"><p id="why"></p><p id="tahan" hidden></p><button class="go" id="again" type="button">Muat ulang</button><p class="tech" id="tech"></p><button class="mini" id="salin2" type="button">Salin catatan</button><textarea class="note" rows="5" readonly hidden aria-label="Catatan perjalanan"></textarea></div></div>

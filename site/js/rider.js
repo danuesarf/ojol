@@ -8,7 +8,7 @@ const G = 9.81, RED = [0, 27, 45, 67, 97].map(k => k / 3.6); // speed at the red
 const F = (a, b) => a + Math.random() * (b - a);
 
 export class Rider {
-  constructor(world, traffic) { this.w = world; this.t = traffic; this.o = {}; this.L = {}; this.on = {}; this.time = 0; this.odo = 0; this.load = 0; this.rough = 0; this.aid = 1; this.free = false; this.x = this.z = this.hd = this.rh = this.s = this.y = this.ls = 0; this.d = -1.9; this.zero(0); }
+  constructor(world, traffic) { this.w = world; this.t = traffic; this.o = {}; this.L = {}; this.on = {}; this.time = 0; this.odo = 0; this.load = 0; this.rough = 0; this.aid = 1; this.top = this.heatK = this.steerK = this.soft = this.joltK = 1; this.slim = this.wetK = this.kerbK = this.cvt = 0; this.free = false; this.x = this.z = this.hd = this.rh = this.s = this.y = this.ls = 0; this.d = -1.9; this.zero(0); }
   // stands him on the way ahead, s metres along it and d to the right of its middle. Never in the middle of a junction: then just beyond it
   reset(s, d, v) {
     const P = this.w.path; let g = P.segAt(s); if (!g.edge) { const n = P.seg[P.seg.indexOf(g) + 1]; if (n?.edge) { g = n; s = n.s0 + 5; } } this.w.roam.put(this, g.line, g.e0 + s - g.s0, d);
@@ -34,24 +34,24 @@ export class Rider {
   // inp: { steer -1..1, gas 0..1, brake 0..1, back 0..1 }. Returns things worth telling the player about
   step(dt, inp, wet, out) {
     this.time += dt; if (this.crash) return this.fall(dt); const W = this.w, P = W.path.at(this.s, this.o), L = W.path.look(this.s, this.L); this.ghost = Math.max(0, this.ghost - dt); if (this.v < 0 || (inp.back || 0) > .02 && this.v < .15) return this.paddle(dt, inp, P, L, out);
-    const v = this.v, t = this.time, mine = this.free, grip = 1 - wet * .18, V = Math.max(v, 2.4); this.back = 0;
+    const v = this.v, t = this.time, mine = this.free, grip = 1 - wet * .18 * (1 - this.wetK), V = Math.max(v, 2.4); this.back = 0;
     // ---- throttle hand and brakes. Yanked open all at once the old engine chokes and the front goes light
     this.hand = damp(this.hand, inp.gas, inp.gas > this.hand ? 5 : 12, dt); this.coughT = Math.max(0, this.coughT - dt); this.cough = Math.max(0, this.cough - dt); this.lift = damp(this.lift, 0, 3.2, dt); const snatch = inp.gas - this.hand;
     if (mine && snatch > .70 && this.coughT <= 0) { this.cough = .22 + .2 * snatch; this.coughT = 3; if (v < 6) this.lift = 1; this.wob = 1; out?.push({ type: 'snatch', k: snatch }); }
     const choke = this.cough > 0 ? Math.sin(t * 64) + Math.sin(t * 41) > .15 ? .8 : .2 : 1; this.thr = damp(this.thr, inp.gas, inp.gas > this.thr ? 6 : 12, dt); this.brk = damp(this.brk, inp.brake, 15, dt); this.cut = Math.max(0, this.cut - dt);
     // held wide open it overheats, and then has to be nursed
-    const hot = smooth(.86, 1, this.thr); this.heat = clamp(this.heat + (mine ? hot * .045 : 0) * dt - (1 - hot) * (.036 + .0024 * v) * dt, 0, 1); if (this.heat >= 1 && !this.limp) { this.limp = 1; out?.push({ type: 'hot' }); } else if (this.limp && this.heat < .5) { this.limp = 0; out?.push({ type: 'cool' }); }
-    let pull = this.pull(v) * this.thr * (1.25 - .25 * this.thr) * choke * (this.cut > 0 ? .3 : 1) * (.72 + .28 * smooth(1800, 4200, this.rpm)) * (mine ? 1.15 : 1); if (v > RED[4]) pull = 0;
+    const hot = smooth(.86, 1, this.thr); this.heat = clamp(this.heat + (mine ? hot * .045 * this.heatK : 0) * dt - (1 - hot) * (.036 + .0024 * v) * dt, 0, 1); if (this.heat >= 1 && !this.limp) { this.limp = 1; out?.push({ type: 'hot' }); } else if (this.limp && this.heat < .5) { this.limp = 0; out?.push({ type: 'cool' }); }
+    let pull = this.pull(v) * this.thr * (1.25 - .25 * this.thr) * choke * (this.cut > 0 ? .3 : 1) * (.72 + .28 * smooth(1800, 4200, this.rpm)) * (mine ? 1.15 : 1); if (v > RED[4] * this.top) pull = 0;
     const tow = this.tow || 0, drag = .00172 * v * v * (1 - .32 * tow) + .10 + (1 - this.thr) ** 2 * (.28 + .05 * (5 - this.gear) + (mine ? .8 * smooth(1, 5, v) : 0)) + (mine ? Math.abs(Math.tan(this.lean)) * 1.1 : 0); let a = pull - (v > .05 ? drag : 0) - this.brk * (mine ? 9.8 : 6.4) * grip * (this.pads || 1) - G * P.g * .92 * Math.cos(this.psi), need = 0;
     if (mine) { // is he about to run into something solid?
       if ((this.nT = (this.nT || 0) - dt) < 0) { this.nT = .1; const o = this.o3 ??= {}; this.wall = v > 3.5 ? W.roam.ahead(this, Math.min(40, v * 2.4), o) : 99; this.square = o.sq; } need = v > 3.5 && v * this.square > 3.4 && this.wall - v * v / 11 < 2 ? 1 : 0;
     } else { let vm = this.cap ?? 99; for (const q of [2, 9, 20]) { const e = q + v * .3, k = Math.abs(W.path.at(this.s + e, this.o1 ??= {}).k); if (k > .012) vm = Math.min(vm, Math.sqrt(3.8 / k + 6 * Math.max(0, e - 3))); } if (v > vm) a = Math.min(a, -Math.min(6, (v - vm) * 2.6)); } this.need = damp(this.need, need, 12, dt); this.acc = a;
     this.v = Math.max(0, v + a * dt); if (this.v < .02 && inp.gas < .05) this.v = 0;
     // gearbox: up on a rising engine note, down when it labours
-    const wheel = r => Math.max(1450, this.v / RED[r] * 9000); this.rpm = damp(this.rpm, this.cut > 0 ? Math.max(1450, wheel(this.gear) * .9) : Math.max(wheel(this.gear), 1450 + this.thr * 2600 * (this.v < 5 ? 1 : 0)) * (this.cough > 0 ? .8 : 1), 14, dt);
-    if (this.cut <= 0) { const g = this.gear, w = wheel(g); if (g < 4 && w > 5300 + 2700 * this.thr) { this.gear++; this.cut = .20; out?.push({ type: 'shift' }); } else if (g > 1 && w < 3300 - 300 * (1 - this.thr)) { this.gear--; this.cut = .12; out?.push({ type: 'shift' }); } }
+    const wheel = r => Math.max(1450, this.v / (RED[r] * this.top) * 9000); if (this.cvt) { this.gear = 4; this.cut = 0; } this.rpm = damp(this.rpm, this.cvt ? 1450 + smooth(.02, .3, this.thr) * 2300 + 2900 * this.thr * smooth(0, 9, this.v) + this.v / this.top * 105 : this.cut > 0 ? Math.max(1450, wheel(this.gear) * .9) : Math.max(wheel(this.gear), 1450 + this.thr * 2600 * (this.v < 5 ? 1 : 0)) * (this.cough > 0 ? .8 : 1), 14, dt);
+    if (this.cut <= 0 && !this.cvt) { const g = this.gear, w = wheel(g); if (g < 4 && w > 5300 + 2700 * this.thr) { this.gear++; this.cut = .20; out?.push({ type: 'shift' }); } else if (g > 1 && w < 3300 - 300 * (1 - this.thr)) { this.gear--; this.cut = .12; out?.push({ type: 'shift' }); } }
     // ---- balance: the road and the wind never quite leave a tall old bike alone
-    const calm = (mine ? .8 : .5) * (1 + .25 * this.load) * (this.firm ? .72 : 1) * (this.bent ? 1.45 : 1) * (this.one && mine ? 1.4 : 1), weave = Math.sin(t * 1.31 + 1) * .50 + Math.sin(t * 2.17 + .4) * .34 + Math.sin(t * .73 + 2) * .55; let blow = 0;
+    const calm = (mine ? .8 : .5) * (1 + .25 * this.load) * Math.max(.4, 1 - .11 * Math.min(3, this.firm || 0) - .02 * (this.firm || 0)) * (this.bent ? 1.45 : 1) * (this.one && mine ? 1.4 : 1), weave = Math.sin(t * 1.31 + 1) * .50 + Math.sin(t * 2.17 + .4) * .34 + Math.sin(t * .73 + 2) * .55; let blow = 0;
     if ((this.gT -= dt) < 0 && v > 7.5) { this.gust = { t: 0, d: F(.9, 1.5), a: (Math.random() < .5 ? -1 : 1) * F(.5, 1) }; this.gT = F(6, 14) * (wet > .4 ? .65 : 1); out?.push({ type: 'gust', side: -Math.sign(this.gust.a), k: Math.abs(this.gust.a) * smooth(6, 19, v) }); } if (this.gust) { const g = this.gust; g.t += dt; blow = Math.sin(Math.PI * clamp(g.t / g.d, 0, 1)) ** 2 * g.a; if (g.t > g.d) this.gust = null; } this.blow = damp(this.blow, blow, 9, dt);
     const sway = calm * (1 + .8 * smooth(.6, 1, this.thr)) * ((.0040 + .016 * smooth(5, 16.7, v) + .024 * smooth(16.7, 24, v)) * weave + .060 * this.blow * smooth(6, 19, v)) + (this.bent ? .020 * smooth(2, 8, v) : 0);
     // past what frame and tyres can take it starts to weave by itself, worse the harder it is driven. Closing the throttle settles it
@@ -59,12 +59,12 @@ export class Rider {
     this.osc = clamp(this.osc + (up * .24 - (1 - smooth(vw - 2.5, vw + 1, v)) * .6 - (1 - this.thr) * .30 - .045) * dt, 0, mine ? 1.02 : .2); this.oph += dt * (14.5 + 3 * this.osc); this.shim = this.osc ** 1.25 * Math.sin(this.oph); if (this.osc > .32 && !this.told) { this.told = 1; out?.push({ type: 'oleng' }); } else if (this.osc < .14) this.told = 0;
     if (this.osc >= 1) { this.osc = 0; this.tumble(null, Math.random() < .5 ? -1 : 1); out?.push({ type: 'crash', v: null, say: 'Motornya oleng, kamu jatuh. Motor tua jangan digeber terus.' }); return null; }
     // seams, patches and little holes: harder the faster you hit them
-    this.nb -= v * dt; if (this.nb < 0) { const k = (.3 + .7 * Math.random() ** 2) * smooth(3, 17, v); this.nb = F(9, 40); this.jv -= k * .42; this.push = (this.push || 0) + F(-.2, .2) * k; if (v > vw) this.osc = Math.min(.95, this.osc + .05 * k); if (k > .1) out?.push({ type: 'jolt', k }); } this.jv += (-this.jy * 260 - this.jv * 14) * dt; this.jy += this.jv * dt;
+    this.nb -= v * dt; if (this.nb < 0) { const k = (.3 + .7 * Math.random() ** 2) * smooth(3, 17, v) * (.15 + .85 * this.joltK); this.nb = F(9, 40); this.jv -= k * .42; this.push = (this.push || 0) + F(-.2, .2) * k; if (v > vw) this.osc = Math.min(.95, this.osc + .05 * k); if (k > .1) out?.push({ type: 'jolt', k }); } this.jv += (-this.jy * 260 - this.jv * 14) * dt; this.jy += this.jv * dt;
     // ---- steering
     const kc = clamp(P.k, -.14, .14), max = .74 * lerp(.55, 1, smooth(2, 9, v)) * grip, old = this.lean; let yT;
     if (mine) {
       // the stick says how tightly he turns: as tight as the bars go at walking pace, at speed as far as the bike leans over
-      this.st = damp(this.st, inp.steer, 20, dt); const q = Math.abs(this.st), k = Math.min(.44, 8.6 * grip / Math.max(1, v * v)); yT = Math.sign(this.st) * q ** (1 + .35 * smooth(6, 17, v)) * k * v;
+      this.st = damp(this.st, inp.steer, 20, dt); const q = Math.abs(this.st), k = Math.min(.44 * this.steerK, 8.6 * grip * (.5 + .5 * this.steerK) / Math.max(1, v * v)); yT = Math.sign(this.st) * q ** (1 + .35 * smooth(6, 17, v)) * k * v;
       // hands off the stick it rolls on along the road by itself. The moment he steers, or points across the road, that help is gone
       const A = this.aid * (1 - smooth(.02, .20, q)) * (this.line ? 1 - smooth(.20, .38, Math.abs(this.psi)) : 0) * smooth(1, 4, v); yT += A * (kc * v + 1.9 * (sway - this.psi)) + (1 - A) * 1.5 * sway;
     } else { const want = clamp(inp.steer * (1.05 + .185 * V) / V + sway, -.42, .42); yT = (want - this.psi) * (V > 6 ? 3.3 : 2.2) + kc * V; if (v < 1) this.hd -= this.psi * 2 * dt; }
@@ -79,8 +79,8 @@ export class Rider {
   // kerbs, medians, walls: he slides along them. Only a full charge straight into one throws him off
   touch(dt, inp, out) {
     const hit = this.w.roam.bump(this, dt); this.scr = Math.max(0, (this.scr || 0) - dt); if (!this.solid) return false;
-    if (hit > 13 && this.free && this.ghost <= 0) { this.v = hit; this.tumble(null, -this.solid); out?.push({ type: 'crash', v: null, wall: 1, say: this.wtag === 'wall' ? 'Nabrak dinding terowongan.' : 'Nabrak trotoar.' }); return true; }
-    if (!this.scr) out?.push({ type: 'scrape', k: clamp(hit / 5, .15, 1) }); if (hit > 2 && this.scr < .1) { this.shake = Math.max(this.shake, clamp(hit * .14, .3, 1.1)); this.wob = Math.max(this.wob, clamp(hit * .15, .3, 1)); this.jv -= .5; } this.scr = .25; this.scs = this.solid; this.v *= Math.exp(-dt * .7); this.lean *= Math.exp(-dt * 5); this.yr *= Math.exp(-dt * 8);
+    if (hit > (this.kerbK ? 24 : 13) && this.free && this.ghost <= 0) { this.v = hit; this.tumble(null, -this.solid); out?.push({ type: 'crash', v: null, wall: 1, say: this.wtag === 'wall' ? 'Nabrak dinding terowongan.' : 'Nabrak trotoar.' }); return true; }
+    if (!this.scr) out?.push({ type: 'scrape', k: clamp(hit / 5, .15, 1) }); if (hit > 2 && this.scr < .1) { this.shake = Math.max(this.shake, clamp(hit * .14, .3, 1.1)); this.wob = Math.max(this.wob, clamp(hit * .15, .3, 1)); this.jv -= .5; } this.scr = .25; this.scs = this.solid; this.v *= Math.exp(-dt * (this.kerbK ? .2 : .7)); this.lean *= Math.exp(-dt * 5); this.yr *= Math.exp(-dt * 8);
     if (Math.abs(this.v) < 1.6 && (inp.gas > .05 || inp.back > .05)) this.hd += (Math.abs(this.st) > .12 && this.free ? Math.sign(this.st) * Math.sign(this.v || 1) : this.solid) * 1.7 * dt; // nose against it: he pulls the front round
     return false;
   }

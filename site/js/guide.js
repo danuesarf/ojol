@@ -1,19 +1,29 @@
 // Finds the way: metres still to ride from anywhere in the net to one spot at the kerb, turning round at the real openings where that is shorter.
+// The net never changes, so what can follow what is worked out once, and the answer for a spot that is asked for again is kept.
 const TURN = 45, RIGHT = 40, LEFT = 12, AHEAD = 22; // what a manoeuvre is worth in metres
 export class Guide {
-  constructor(city) { this.c = city; this.goal = null; this.land = new Map(); for (const l of city.lines) this.land.set(l, [l.a]); for (const l of city.lines) { for (const t of l.turns) this.land.get(l.back).push(t.to); if (l.join) this.land.get(l.join.line).push(l.join.at); } this.V = new Map(); }
-  set(line, s) { this.goal = line ? { line, s } : null; if (line) this.solve(); this.c.guide = line ? (l, p) => this.best(l, p) : null; }
-  val(l, s) { return this.V.get(l)?.get(s) ?? 1e9; }
-  // the cheapest thing to do from metre s of a line: ride up to the goal, turn round at an opening (u), or carry on to the end and take a way out (x)
-  best(l, s) {
-    const g = this.goal; let b = { cost: 1e9 }; if (!g) return b; if (g.line === l && g.s >= s - 1) b = { cost: g.s - s, here: 1 };
-    for (const t of l.turns) { if (t.at < s + 3) continue; const c = t.at - s + Math.PI * t.g.R + TURN + this.val(l.back, t.to); if (c < b.cost) b = { cost: c, u: t }; }
-    for (const t of l.side) { if (t.at < s + 3) continue; const c = t.at - s + t.len + LEFT + this.val(t.into, t.to); if (c < b.cost) b = { cost: c, sd: t }; }
-    const x = this.c.exits(l), e = l.b - s; if (!x) { const c = e + 90 + this.val(l.back, l.back.a); if (c < b.cost) b = { cost: c, end: 1 }; } else for (const q of x) { const m = q.len || 26, c = e + m + (q.len ? LEFT : q.turn > .6 ? RIGHT : q.turn < -.6 ? LEFT : AHEAD) + this.val(q.line, q.at ?? q.line.a); if (c < b.cost) b = { cost: c, x: q.line, to: q.at ?? q.line.a, m }; } return b;
+  constructor(city) {
+    this.c = city; this.goal = null; this.kept = new Map(); const land = new Map(); for (const l of city.lines) land.set(l, [l.a]); for (const l of city.lines) { for (const t of l.turns) land.get(l.back).push(t.to); if (l.join) land.get(l.join.line).push(l.join.at); }
+    const N = this.N = [], id = new Map(); for (const [l, p] of land) for (const s of p) { let m = id.get(l); if (!m) id.set(l, m = new Map()); if (!m.has(s)) { m.set(s, N.length); N.push({ l, s }); } } const at = (l, s) => id.get(l)?.get(s) ?? -1;
+    // everything that can be done from a line: where, what it costs from there, and where it lands
+    this.W = new Map(); for (const l of city.lines) { const w = []; for (const t of l.turns) w.push({ at: t.at, add: Math.PI * t.g.R + TURN, n: at(l.back, t.to), k: { u: t } }); for (const t of l.side) w.push({ at: t.at, add: t.len + LEFT, n: at(t.into, t.to), k: { sd: t } }); const x = city.exits(l); if (!x) w.push({ at: l.b, add: 90, n: at(l.back, l.back.a), end: 1, k: { end: 1 } }); else for (const q of x) { const m = q.len || 26; w.push({ at: l.b, add: m + (q.len ? LEFT : q.turn > .6 ? RIGHT : q.turn < -.6 ? LEFT : AHEAD), n: at(q.line, q.at ?? q.line.a), end: 1, k: { x: q.line, to: q.at ?? q.line.a, m } }); } this.W.set(l, w); }
+    this.back = N.map(() => []); N.forEach((a, i) => { for (const w of this.W.get(a.l)) if (w.n >= 0 && (w.end || w.at >= a.s + 3)) this.back[w.n].push([i, w.at - a.s + w.add]); });
   }
-  solve() { const V = this.V; V.clear(); for (const [l, p] of this.land) V.set(l, new Map(p.map(s => [s, 1e9]))); for (let i = 0, ch = true; ch && i < 60; i++) { ch = false; for (const [l, p] of this.land) for (const s of p) { const c = this.best(l, s).cost; if (c < this.val(l, s) - .01) { V.get(l).set(s, c); ch = true; } } } }
+  // the answer for a spot: what every landing in the net still has to ride. keep: it will be asked for again
+  sol(line, s, keep) {
+    let m = this.kept.get(line), q = m?.get(s); if (q) return q; const N = this.N, V = new Float64Array(N.length).fill(1e9), H = []; const push = (c, i) => { let k = H.length; H.push([c, i]); while (k > 0) { const p = (k - 1) >> 1; if (H[p][0] <= c) break; [H[p], H[k]] = [H[k], H[p]]; k = p; } }, pop = () => { const r = H[0], e = H.pop(); if (H.length) { H[0] = e; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= e[0]) break; [H[c], H[k]] = [H[k], H[c]]; k = c; } } return r; };
+    N.forEach((n, i) => { if (n.l === line && s >= n.s - 1) { V[i] = s - n.s; push(V[i], i); } }); while (H.length) { const [c, i] = pop(); if (c > V[i]) continue; for (const [j, w] of this.back[i]) if (c + w < V[j] - 1e-9) { V[j] = c + w; push(V[j], j); } }
+    q = { line, s, V }; if (keep) { if (!m) this.kept.set(line, m = new Map()); m.set(s, q); } return q;
+  }
+  set(line, s) { this.goal = line ? this.sol(line, s) : null; this.c.guide = line ? (l, p) => this.best(l, p) : null; }
+  // the cheapest thing to do from metre s of a line: ride up to the goal, turn round at an opening (u), or carry on to the end and take a way out (x)
+  best(l, s, g = this.goal) { let b = { cost: 1e9 }, k = null; if (!g) return b; if (g.line === l && g.s >= s - 1) b = { cost: g.s - s, here: 1 }; let c0 = b.cost; for (const w of this.W.get(l)) { if (w.n < 0 || (!w.end && w.at < s + 3)) continue; const c = w.at - s + w.add + g.V[w.n]; if (c < c0) { c0 = c; k = w; } } return k ? { cost: c0, ...k.k } : b; }
   // honest distance left for a rider, the manoeuvre costs taken back out
-  left(R) { if (!this.goal) return 0; let l = R.line, s = R.ls, m = 0; if (!l) { const S = this.c.path.seg, i = S.indexOf(R.seg), n = S[i + 1]; if (!n) return 0; m = R.seg.s1 - R.s; l = n.line; s = n.e0; } else if (R.seg) { const S = this.c.path.seg, i = S.indexOf(R.seg), q = S[i], n = S[i + 1], e1 = q?.edge ? q.e0 + q.s1 - q.s0 : 0; if (n && !n.edge && S[i + 2]?.edge && q.line === l && e1 < l.b - 2 && s > e1 - 4) { m = Math.max(0, e1 - s) + n.s1 - n.s0; l = S[i + 2].line; s = S[i + 2].e0; } } for (let i = 0; i < 40; i++) { const b = this.best(l, s); if (b.here) return m + b.cost; if (b.u) { m += b.u.at - s + Math.PI * b.u.g.R; l = b.u.line.back; s = b.u.to; } else if (b.sd) { m += b.sd.at - s + b.sd.len; l = b.sd.into; s = b.sd.to; } else if (b.x) { m += l.b - s + b.m; l = b.x; s = b.to; } else if (b.end) { m += l.b - s + 60; l = l.back; s = l.a; } else return 1e4; } return m; }
+  left(R, g = this.goal) { if (!g) return 0; let l = R.line, s = R.ls, m = 0; if (!l) { const S = this.c.path.seg, i = S.indexOf(R.seg), n = S[i + 1]; if (!n) return 0; m = R.seg.s1 - R.s; l = n.line; s = n.e0; } else if (R.seg) { const S = this.c.path.seg, i = S.indexOf(R.seg), q = S[i], n = S[i + 1], e1 = q?.edge ? q.e0 + q.s1 - q.s0 : 0; if (n && !n.edge && S[i + 2]?.edge && q.line === l && e1 < l.b - 2 && s > e1 - 4) { m = Math.max(0, e1 - s) + n.s1 - n.s0; l = S[i + 2].line; s = S[i + 2].e0; } } return m + this.walk(l, s, g); }
+  // the same ride, piece by piece. out: called with every stretch of road, and every bend that joins two of them
+  walk(l, s, g, out) {
+    let m = 0; for (let i = 0; i < 40; i++) { const b = this.best(l, s, g); if (b.here) { out?.(l, s, g.s, null); return m + b.cost; } let e, w, n, to; if (b.u) { e = b.u.at; w = Math.PI * b.u.g.R; n = b.u.line.back; to = b.u.to; } else if (b.sd) { e = b.sd.at; w = b.sd.len; n = b.sd.into; to = b.sd.to; } else if (b.x) { e = l.b; w = b.m; n = b.x; to = b.to; } else if (b.end) { e = l.b; w = 60; n = l.back; to = l.a; } else return 1e4; out?.(l, s, e, b, w); m += e - s + w; l = n; s = to; } return m;
+  }
   // metres by road between two kerbside spots
-  between(a, b) { const g = this.goal; this.goal = b; this.solve(); const c = this.left({ line: a.line, ls: a.s, seg: null }); this.goal = g; if (g) this.solve(); return c; }
+  between(a, b) { return this.walk(a.line, a.s, this.sol(b.line, b.s, 1)); }
 }
