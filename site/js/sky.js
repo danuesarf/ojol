@@ -1,6 +1,7 @@
 // Time of day, weather, sky dome, clouds, stars and the volcano skyline.
 import { DEV } from './device.js';
 import { T, U, V3, L_BACK, FRAG_LIB, clamp, lerp, smooth, rng } from './gfx.js';
+import { Clouds } from './clouds.js';
 
 // Keyed by sun elevation in degrees. Colours are scene-linear.
 const K = [
@@ -24,8 +25,9 @@ const mixK = e => {
 const lum = a => a[0] * .3 + a[1] * .59 + a[2] * .11;
 const grey = (a, k, tint = [1, 1, 1]) => { const l = lum(a); return a.map((x, i) => lerp(x, l * tint[i], k)); };
 
+const LAT = -.10996, DECL = (d => -.4091 * Math.cos(2 * Math.PI * ((d - new Date(d.getFullYear(), 0, 0)) / 864e5 + 10) / 365.25))(new Date());
 export class Sky {
-  constructor(gfx, clouds) {
+  constructor(gfx, clouds, awan) {
     this.g = gfx; this.sun = V3(); this.elev = 20; this.expo = 1; this.night = 0;
     const geo = new T.BufferGeometry(); // a cube seen from inside
     geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1], 3));
@@ -51,7 +53,7 @@ export class Sky {
         }`
     }));
     this.dome.frustumCulled = false; this.dome.renderOrder = 50; this.dome.layers.enable(L_BACK); gfx.scene.add(this.dome);
-    this.skyline();
+    this.skyline(); this.heaps = awan && new Clouds(gfx, ...awan);
   }
 
   // Two layers of far hills with one proper stratovolcano on the south side
@@ -82,8 +84,8 @@ export class Sky {
 
   // hour 0..24, rain 0..1, cloud 0..1
   set(hour, rain = 0, cloud = .25) {
-    const ph = (hour - 5.75) / 12.1 * Math.PI, up = Math.sin(ph); // sunrise 05.45, sunset 17.50
-    const S = this.sun.set(-up * .56 - .06, up * .84, Math.cos(ph) * -1).normalize(); // east is ahead, the dry-season sun leans north (left)
+    // where the sun really stands over BSD (6.3 degrees south) at this hour on today's date. x points east, z south
+    const a = (hour - 11.87) * .2618, S = this.sun.set(-Math.cos(DECL) * Math.sin(a), Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(a), Math.sin(LAT) * Math.cos(DECL) * Math.cos(a) - Math.cos(LAT) * Math.sin(DECL)).normalize();
     const e = this.elev = Math.asin(S.y) * 57.2958, k = mixK(e), [zen, mid, fog, fogs, sun, au, ah, ad, den, ex] = k;
     const night = this.night = smooth(1.5, -5, e); let dir = S;
     if (e < -5.5) dir = V3(-.42, .62, -.66).normalize(); // moonlight takes over
@@ -96,7 +98,7 @@ export class Sky {
     set(U.uAmbS, fogs, .12 * (1 - rain)); U.uFogP.value.set(den * (1 + rain * 2.1) * (this.g.q.plain ? 1.5 : 1), 0, lerp(7, 3.2, smooth(14, 0, e)), 1);
     U.uNight.value = Math.max(night, rain * .25); this.expo = ex * (1 + rain * .16);
     const u = this.u; set(u.uClC, sun, .235 * (1 - rain * .68)); u.uClC.value.add(V3(fog[0], fog[1], fog[2]).multiplyScalar(.45 * (1 - rain * .5))); set(u.uClD, grey(mid, .5 + rain * .42, tint), .92 * (1 - rain * .50)); u.uCl.value.set(clamp(.25 + cloud * 1.6, 0, .8) * (1 - rain), cloud + rain * 1.32, 0, 0);
-    u.uStar.value = smooth(-5, -12, e) * (1 - rain) * (1 - cloud * .5); set(u.uDisc, e < -5.5 ? [.9, 1, 1.15] : sun, (e < -5.5 ? 1.1 : 8) * (1 - rain) * (e < -5.5 ? 1 : smooth(-3.2, -.5, e)));
+    this.heaps?.set(hour, rain, cloud); u.uStar.value = smooth(-5, -12, e) * (1 - rain) * (1 - cloud * .5); set(u.uDisc, e < -5.5 ? [.9, 1, 1.15] : sun, (e < -5.5 ? 1.1 : 8) * (1 - rain) * (e < -5.5 ? 1 : smooth(-3.2, -.5, e)));
     this.g.post.uExpo.value = this.expo; { const P = this.g.post, d = smooth(-1, 12, e), low = smooth(-6, 1, e) * smooth(24, 5, e) * (1 - rain); P.uSat.value = lerp(1.04, 1.05, d) - rain * .10; P.uCon.value = lerp(.10, .20, d); P.uCool.value.set(lerp(-.004, -.012, d), lerp(.000, .002, d), lerp(.012, .016, d)); P.uWarm.value.set(.008 + .040 * low, .004 + .009 * low, -.006 - .040 * low); P.uLift.value = .008; this.g.glow = lerp(.085, .045, d); }
   }
 }

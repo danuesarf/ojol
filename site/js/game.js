@@ -36,13 +36,13 @@ const SAFE = [
   { plain: 1, dpr: 1.5, sharp: 0, msaa: 0, blur: 6, reach: -.5, cars: .6 },
   { plain: 1, dpr: 2, sharp: 0, msaa: 0, blur: 6, reach: -.2, cars: .85 },
 ];
-export const HOURS = { pagi: 7.3, siang: 10.6, sore: 15.8, malam: 19.6 };
+export const HOURS = { pagi: 7.3, siang: 10.6, sore: 16.3, malam: 19.6 };
 
 export class Game {
   // built piece by piece, so that a slower phone is never stuck in one long breath
   static async make(canvas, A, hooks, step) { const s = new Game(); await s.build(canvas, A, hooks, step); return s; }
   async build(canvas, A, hooks, step = async () => {}) {
-    this.hooks = hooks; this.canvas = canvas; const g = this.g = new Gfx(canvas); await step(); this.sky = new Sky(g, A.clouds); await step(); this.kit = new Kit(g, A); await step(); const c = this.city = new City(g, A, this.kit); await step(); this.sig = c.sig = new Signals(g, c); await step(); this.traffic = this.sig.tr = new Traffic(g, c, A); await step(); this.rider = new Rider(c, this.traffic); await step();
+    this.hooks = hooks; this.canvas = canvas; const g = this.g = new Gfx(canvas); await step(); this.sky = new Sky(g, A.clouds, A.awan); await step(); this.kit = new Kit(g, A); await step(); const c = this.city = new City(g, A, this.kit); await step(); this.sig = c.sig = new Signals(g, c); await step(); this.traffic = this.sig.tr = new Traffic(g, c, A); await step(); this.rider = new Rider(c, this.traffic); await step();
     this.ck = new Cockpit(g, A.cockpit, { dial: A.dial, atlas: A.decals, rects: A.decalRects, sets: A.decalSets }); this.rain = new Rain(g); this.air = new Wind(g); this.whip = 12; this.parts = []; // anything with step(dt, rider, game) and draw(rider, dt)
     this.mode = 'menu'; this.autopilot = false; this.hour = HOURS.sore; this.rainT = 0; this.wet = 0; this.cloud = .04; this.inp = { steer: 0, gas: 0, brake: 0 }; this.t = 0; this.fade = 1; this.fadeT = 0; this.skyT = 9; this.mapT = 9; this.stats = { pass: 0, near: 0 }; this.calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches; this.view = { pitch: -.227, look: { x: 0, y: 0 }, calm: 1 }; this.tier = -1; this.T = DEV.safe ? SAFE : DEV.android ? PHONE : Math.min(screen.width, screen.height) < 700 ? POCKET : TIERS; this.top = this.T.length - 1; this.mode_ = 'auto'; this.fps = { a: 16.7, slow: 0, good: 0, bad: 0, hold: 4 }; this.v1 = V3(); this.v2 = V3(); this.ev = []; if (this.calm) this.view.calm = .25;
   }
