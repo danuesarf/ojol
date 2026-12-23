@@ -5,7 +5,7 @@ import { CAR, G, packCar, unpackCar } from './wire.js';
 import { KINDS } from './traffic.js';
 import { clamp, damp } from './gfx.js';
 
-const NAMES = Object.keys(KINDS), NO = new Map(NAMES.map((k, i) => [k, i])), BOT = 0x8000, GONE = 63, ASK = 62; // numbers from BOT up are the town's own riders (mates.js), the others say whose phone thought of them first
+const NAMES = Object.keys(KINDS), NO = new Map(NAMES.map((k, i) => [k, i])), BOT = 0x8000, GONE = 63, ASK = 62, STEP = 61; // numbers from BOT up are the town's own riders (mates.js), the others say whose phone thought of them first
 const MEET = 640, SHOW = 300, HIDE = 340, MOST = 140, HP = Math.PI / 2; // metres: so near and two riders share the traffic, so far round somebody else he is told of it / most of them in one message
 const _p = {}, _o = {}, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -33,14 +33,14 @@ class Tamu {
 }
 
 export class Bareng {
-  constructor(net, game) { this.net = net; this.g = game; this.tr = game.traffic; this.c = game.city; this.tr.co = this; this.R = new Map(); this.own = new Map(); this.P = []; this.A = 0; this.hold = 0; this.tt = 0; this.last = 0; this.n = Math.floor(Math.random() * 512); this.no = new Map(this.c.lines.map((l, i) => [l, i])); this.pend = []; this.off = true; }
+  constructor(net, game) { this.net = net; this.g = game; this.tr = game.traffic; this.c = game.city; this.tr.co = this; this.R = new Map(); this.own = new Map(); this.P = []; this.A = 0; this.hold = 0; this.tt = 0; this.last = 0; this.n = Math.floor(Math.random() * 512); this.no = new Map(this.c.lines.map((l, i) => [l, i])); this.pend = []; this.kerb = []; this.off = true; }
 
   // ---- roads and the ways out of them, by number: 1 and up at the end, 40 and up through the median, 80 and up into a side street, 99 back where it came from
   ways(l) {
     if (l.wy) return l.wy; const W = this.c, T = l.wy = [], x = W.exits(l); (x || []).forEach((e, i) => { T[1 + i] = { arc: W.arc(l, e.line, e.at !== undefined ? { at: e.at } : undefined), at: l.b, turn: e.turn }; }); l.turns.forEach((u, i) => { if (l.back) T[40 + i] = { arc: W.arc(l, l.back, u), at: u.at, u }; }); l.side.forEach((t, i) => { T[80 + i] = { arc: W.arc(l, t.into, t), at: t.at, turn: t.turn, sd: 1 }; }); if (!x && l.back) T[99] = { arc: W.arc(l, l.back), at: l.b };
     T.forEach((n, w) => { n.arc.w_ ??= w; }); return T;
   }
-  read(b, at, t) { const S = unpackCar(b, at), l = this.c.lines[S.l]; if (S.k >= ASK) return S; if (!l || !NAMES[S.k]) return null; const n = S.w ? this.ways(l)[S.w] : null; if (S.arc && !n) return null; S.t = t; S.l = S.arc ? n.arc : l; S.nx = S.arc ? null : n; return S; }
+  read(b, at, t) { const S = unpackCar(b, at), l = this.c.lines[S.l]; if (S.k >= STEP) return S; if (!l || !NAMES[S.k]) return null; const n = S.w ? this.ways(l)[S.w] : null; if (S.arc && !n) return null; S.t = t; S.l = S.arc ? n.arc : l; S.nx = S.arc ? null : n; return S; }
   // what is said about one of mine
   tell(v, now) {
     const l = v.line, a = l.arc ? l.from : l, q = v.loose, T = l.arc ? (this.ways(a), l.w_) : v.next ? (this.ways(a), v.next.arc.w_) : 0, k = this.net.k, still = v.stay > 0, vv = q ? Math.abs(q.s) : v.wrong ? v.v : Math.max(0, v.v);
@@ -82,23 +82,23 @@ export class Bareng {
   hear(b) {
     const who = b[1], now = clock.now(), h = this.net.H.get(who); if (!h || this.off) return; const ms = Math.round(now * 1000), d = ((b[2] | b[3] << 8) - ms % 65536 + 98304) % 65536 - 32768, t = (ms + d) / 1000; if (h.met) this.hold = 0;
     for (let a = 4; a + CAR <= b.length; a += CAR) {
-      const S = this.read(b, a, t); if (!S) continue; let q = this.R.get(S.i); if (S.k === GONE) { if (q && q.o === who) this.drop(q); continue; } if (S.k === ASK) { this.full = true; continue; } const mine = this.own.get(S.i), newer = e => { const k = S.e - e & 15; return k ? k < 8 : 0; };
+      const S = this.read(b, a, t); if (!S) continue; let q = this.R.get(S.i); if (S.k === GONE) { if (q && q.o === who) this.drop(q); continue; } if (S.k === ASK) { this.full = true; continue; } if (S.k === STEP) { this.g.folk?.heard(S.i, S.u, S.e, S.s - 100, t); continue; } const mine = this.own.get(S.i), newer = e => { const k = S.e - e & 15; return k ? k < 8 : 0; };
       if (mine && this.tr.list.includes(mine)) { if (newer(mine.ep || 0) || S.e === (mine.ep || 0) && who < this.net.i) this.cede(mine, S, who, now); continue; }
       if (q && q.o !== who && !newer(q.S.e) && !(S.e === q.S.e && who < q.o) && now - q.S.t < 4 && this.net.H.get(q.o)?.on) continue; if (!q) this.R.set(S.i, q = new Tamu(this, S.i)); q.hear(S, who, now); if (S.toot && q.v) this.pend.push(q.v);
     }
   }
   // horns that were sounded on another phone
-  step() { for (const v of this.pend.splice(0)) if (v.rem) this.tr.events.push({ type: 'honk', v, k: 1, me: 0 }); if (this.P.length) for (const e of this.tr.events) if (e.type === 'honk' && !e.v.rem && !e.v.ext) e.v.toot = 1; }
+  step() { if (this.P.length) for (const q of this.g.folk?.news || []) this.kerb.push(q); for (const v of this.pend.splice(0)) if (v.rem) this.tr.events.push({ type: 'honk', v, k: 1, me: 0 }); if (this.P.length) for (const e of this.tr.events) if (e.type === 'honk' && !e.v.rem && !e.v.ext) e.v.toot = 1; }
 
   // ---- what goes out: only cars somebody else can see, and of those only the ones that did something nobody would have guessed. D: metres to the nearest of them
   load(now, D, all) {
-    if ((this.full || this.beg) && this.P.length) { all = true; this.full = false; } const P = this.P, beg = this.beg ? 1 : 0; if (!P.length || !all && now - this.last < (D < 120 ? .24 : D < 300 ? .36 : .6)) return null; const L = [], live = new Set(), own = this.own; let q;
+    if ((this.full || this.beg) && this.P.length) { all = true; this.full = false; } const P = this.P, beg = this.beg ? 1 : 0; if (this.kerb.length > 12) this.kerb.length = 0; if (!P.length || !all && now - this.last < (D < 120 ? .24 : D < 300 ? .36 : .6)) return null; const L = [], live = new Set(), own = this.own; let q;
     for (const v of this.tr.list) {
       if (this.not(v) || v.rem) continue; let dm = 1e9; for (const h of P) dm = Math.min(dm, far(h, v)); const had = v.nid !== undefined && own.get(v.nid) === v; if (dm > (had ? HIDE : SHOW)) continue; if (!had) { if (v.nid === undefined || own.has(v.nid) || this.R.has(v.nid)) v.nid = v.mate ? BOT + v.mate.i : this.fresh(); if (own.has(v.nid)) continue; own.set(v.nid, v); v.ep ??= 0; v.out_ = null; } live.add(v); if (this.no.get(v.line.arc ? v.line.from : v.line) === undefined) continue;
       q = this.tell(v, now); const m = v.out_; if (!all && m && !q.toot && m.f === q.f && now - m.t < 1.7) { const p = carry(m, now, _p), o = p.l.at(p.s, _o); if (Math.hypot(o.x + Math.cos(o.th) * p.d - v.x, o.z + Math.sin(o.th) * p.d - v.z) < clamp(dm * .005, .14, 1.4) && Math.abs(p.y - (v.yaw || 0)) < .12) continue; } L.push([dm, q, v]);
     }
-    const gone = []; for (const [id, v] of own) if (!live.has(v)) { own.delete(id); gone.push(id); } if (!L.length && !gone.length && !beg) return null; this.beg = false; if (L.length > MOST) L.sort((a, b) => a[0] - b[0]).length = MOST; this.last = now;
-    const b = new Uint8Array((L.length + gone.length + beg) * CAR); let at = 0; if (beg) { b[2] = ASK; at = CAR; } /* new here: whoever drives something may tell him all of it */ for (const [, q, v] of L) { packCar(q, b, at); v.toot = 0; const S = this.read(b, at, now); if (S) v.out_ = S; at += CAR; } for (const id of gone) { b[at] = id & 255; b[at + 1] = id >> 8; b[at + 2] = GONE; at += CAR; } this.cars = (this.cars || 0) + L.length; return b;
+    const gone = []; for (const [id, v] of own) if (!live.has(v)) { own.delete(id); gone.push(id); } const kerb = this.kerb.splice(0); if (!L.length && !gone.length && !beg && !kerb.length) return null; this.beg = false; if (L.length > MOST) L.sort((a, b) => a[0] - b[0]).length = MOST; this.last = now;
+    const b = new Uint8Array((L.length + gone.length + beg + kerb.length) * CAR); let at = 0; if (beg) { b[2] = ASK; at = CAR; } /* new here: whoever drives something may tell him all of it */ for (const [, q, v] of L) { packCar(q, b, at); v.toot = 0; const S = this.read(b, at, now); if (S) v.out_ = S; at += CAR; } for (const id of gone) { b[at] = id & 255; b[at + 1] = id >> 8; b[at + 2] = GONE; at += CAR; } for (const q of kerb) { packCar({ i: q.c, k: STEP, u: q.k & 0x3fff, f: 0, e: q.i, ln: 0, l: 0, w: 0, s: q.u + 100, d: 0, D: 0, v: 0, a: 0, y: 0, c: 0 }, b, at); at += CAR; } /* somebody steps off the kerb */ this.cars = (this.cars || 0) + L.length; return b;
   }
   fresh() { for (let k = 0; k < 512; k++) { this.n = this.n + 1 & 511; const id = (this.net.i & 63) << 9 | this.n; if (!this.own.has(id) && !this.R.has(id)) return id; } return (this.net.i & 63) << 9; }
   // he stops for a while, or starts somewhere else: whoever is near may have what he drove

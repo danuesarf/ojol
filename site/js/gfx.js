@@ -374,7 +374,11 @@ export function uberMaterial(o = {}) {
         #ifdef HULL
           float bare_=1.,kaca_=0.; vec3 pa_=vC.rgb; float pr_=vM.x;
         #endif
-        if(vK.x>.5){ if(vK.x>1.5) discard; vec4 pt=texture(tAtlas,vUv.xy); vec3 g0=texture(tDet,vec3(vUv.xy*vec2(5.,9.),0.)).rgb*2.; alb=mix(alb*g0*g0,pt.rgb,pt.a); if(vM.z>15.5&&vM.z<16.5) gEmit=pt.rgb*2.6; }
+        if(vK.x>.5){ if(vK.x>1.5) discard; vec4 pt=texture(tAtlas,vUv.xy); vec3 g0=texture(tDet,vec3(vUv.xy*vec2(5.,9.),0.)).rgb*2.; alb=mix(alb*g0*g0,pt.rgb,pt.a); if(vM.z>15.5&&vM.z<16.5) gEmit=pt.rgb*2.6;
+          #ifdef PROP
+            else if(uNight>.02&&uHead.w>.001){ vec3 h_=vW-uHead.xyz; float l_=length(h_); gEmit=pt.rgb*pt.a*(uNight*.34*smoothstep(.80,.97,dot(h_/l_,uHeadD.xyz))*smoothstep(190.,60.,l_)*smoothstep(.15,.6,abs(dot(N,Vd)))); }
+          #endif
+        }
         #ifdef HULL
         else if(vM.z>21.5&&vM.z<22.5){ bare_=skin_(alb,ro,me,gEmit,kaca_); }
         #endif

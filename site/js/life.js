@@ -8,6 +8,7 @@ import { lanesOf } from './lane.js';
 import { LIFE, birdMesh, kiteMesh, plane } from './lifeprops.js';
 import { rush } from './traffic.js';
 import { cast } from './people.js';
+import { clock, dice } from './clock.js';
 
 let rnd = Math.random;
 const lin = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255].map(x => x ** 2.2), F = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)], WHITE = [1, 1, 1], HP = Math.PI / 2;
@@ -94,7 +95,7 @@ export class Life {
     const d = Math.hypot(g.x - R.x, g.z - R.z), here = d < 170 && this.hour > 6 && this.hour < 21.5; if (!here) { if (g.man && d > 210) { this.P.drop(g.man); g.man = null; g.flag.stop = false; g.st = 0; } if (!g.man) return; }
     const b = g.b, H = b.edge.hw, at = (s, d) => { b.at(s, this.o); g.man.x = this.o.x + Math.cos(this.o.th) * d; g.man.z = this.o.z + Math.sin(this.o.th) * d; return this.o.th; }; if (!g.man) { g.man = this.P.make('pria', { mode: 'work', g: 9, y: .16, x: 0, z: 0, th: 0, C: lin(0xd9661c) }); g.p = 0; g.st = 0; }
     // is anybody waiting to come round?
-    const ew = g.l.edge.hw, left = g.u.at - R.ls, mine = R.line === g.l && R.v < 3.6 && (R.nextTurn?.u === g.u && left < 12 || R.free && left < 12 && left > -14 && R.d > ew - 2.5), turning = (!R.line && R.seg?.u || R.free && R.line?.edge === g.l.edge && R.d > ew + .4) && Math.hypot(R.x - g.x, R.z - g.z) < 26, ai = (this.tr.on.get(g.l) || []).some(v => v.next?.u === g.u && g.u.at - v.s < 10 && v.v < 1.2); g.w = mine || ai || turning && g.st === 1 ? g.w + dt : Math.max(0, g.w - dt * 2);
+    const ew = g.l.edge.hw, left = g.u.at - R.ls, mine = R.line === g.l && R.v < 3.6 && (R.nextTurn?.u === g.u && left < 12 || R.free && left < 12 && left > -14 && R.d > ew - 2.5), turning = (!R.line && R.seg?.u || R.free && R.line?.edge === g.l.edge && R.d > ew + .4) && Math.hypot(R.x - g.x, R.z - g.z) < 26, ai = (this.tr.on.get(g.l) || []).some(v => v.ext ? v.v < 3.6 && g.u.at - v.s < 12 && g.u.at - v.s > -14 && v.d > ew - 2.5 : v.next?.u === g.u && g.u.at - v.s < 10 && v.v < 1.2); g.w = mine || ai || turning && g.st === 1 ? g.w + dt : Math.max(0, g.w - dt * 2);
     if (g.st === 0 && g.w > (mine ? .35 : 1.6) && !(g.rest > 0)) { g.st = 1; g.t = 0; g.for = mine; if (mine && !g.said) { g.said = 1; game.ev.push({ type: 'say', t: 'Pak Ogah: "Yok, Bang, maju! Saya tahan."', ms: 2600 }); } } g.rest = (g.rest || 0) - dt;
     if (g.st === 1) { g.t += dt; g.p = Math.min(1, g.p + dt * .75); if (mine) g.for = true; if ((g.w <= 0 && g.t > 2.5) || g.t > 13) { g.st = 0; g.rest = g.t > 13 ? 5 : 1.5; if (g.for) { g.for = false; g.said = 0; g.owe = 1.2; } } } else g.p = Math.max(0, g.p - dt * .6); g.flag.stop = g.st === 1 && g.p > .35;
     if (g.owe > 0 && (g.owe -= dt) <= 0 && Math.hypot(R.x - g.x, R.z - g.z) < 60 && R.line === b) game.ev.push({ type: 'ogah' });
@@ -104,7 +105,7 @@ export class Life {
   // ---- tissues, drinks, sweets: up and down between the cars while the light is red
   hawkers(dt, R, game) {
     const l = R.line, st = l && !l.edge.tun && lanesOf(l._look) > 2 ? this.c.sig.state(l) : null, ok = st && !st.free && l.stop - R.ls < 120 && l.stop - R.ls > -4 && this.hour > 7.5 && this.hour < 21 && !(this.wet > .3); let S = this.sell; if (S && (S.l !== l || !ok) && Math.hypot(S.a.x - R.x, S.a.z - R.z) > 45) { this.P.drop(S.a); this.sell = S = null; this.tr.hawk.length = 0; }
-    if (!S) { if (!ok || this.no === l) return; if (Math.random() > .62) { this.no = l; return; } this.no = l; const a = this.P.make('asongan', { mode: 'work', x: 0, z: 0, y: .16, th: 0, g: 0 }); S = this.sell = { l, a, s: l.stop - 5, d: l.edge.hw + .75, ds: 0, go: 0 }; }
+    if (!S) { if (!ok || this.no === l) return; this.no = l; const no = this.c.lines.indexOf(l), k = Math.floor(clock.now() / 300); if (dice(no, k, 66) > .62) return; cast(rng(no * 7919 + k % 1e6)); const a = this.P.make('asongan', { mode: 'work', x: 0, z: 0, y: .16, th: 0, g: 0 }); S = this.sell = { l, a, s: l.stop - 5, d: l.edge.hw + .75, ds: 0, go: 0 }; cast(); }
     const L = S.l, H = L.edge.hw, z = this.c.sig.state(L), red = z && z.c === 'r', left = z ? z.left : 0, q = this.tr.on.get(L) || [], held = q.filter(v => v.v < .3 && v.s > L.stop - 40).length; let vs = 0, dT = H + .75; if (red && left > 6.5 && held > 3 && S.s > L.stop - 34) { S.go = 1; } else if (!red || left < 5) S.go = 0;
     // the widest gap between the cars where he stands and a step further on
     if (S.go) { let b = null; for (let d = -.6; d < H - .3; d += .3) { let c = 9; for (const v of q) if (Math.abs(v.s - S.s + .8) < v.len / 2 + 1.1) c = Math.min(c, Math.abs(v.d - d) - v.wid / 2); if (R.line === L && Math.abs(R.ls - S.s) < 2.2) c = Math.min(c, Math.abs(R.d - d) - .4); const k = Math.min(c, .8) - Math.abs(d - S.d) * .12; if (c > .27 && (!b || k > b.k)) b = { d, k }; } dT = b ? b.d : S.d; vs = Math.abs(dT - S.d) < .35 ? -1.05 : 0; } else if (S.d > H + .5 && S.s < L.stop - 5.5) vs = 1.1;
@@ -113,7 +114,7 @@ export class Life {
   }
   // rush hour: an officer at the corner waving them through
   police(dt, R) {
-    const l = R.line, big = l && l.stop !== undefined && !l.edge.tun && lanesOf(l._look) > 2 && !this.c.sig.by.get(l)?.k.free, busy = rush(this.hour) > 1.08; let C = this.cop; if (C && Math.hypot(C.a.x - R.x, C.a.z - R.z) > 190) { this.P.drop(C.a); this.cop = C = null; } if (!C) { if (!big || !busy || l.stop - R.ls > 170 || l.stop - R.ls < 70 || this.nc === l) return; this.nc = l; if (Math.random() > .55) return; const q = this.spot(l, l.stop + 1.2, .9, {}); C = this.cop = { l, a: this.P.make('tukang', { mode: 'work', x: q.x, z: q.z, y: .14, th: q.th + Math.PI - .5, g: 0, A: lin(0xc8e01c), B: lin(0x2a2620), C: lin(0xf2f2ee) }), th: q.th }; }
+    const l = R.line, big = l && l.stop !== undefined && !l.edge.tun && lanesOf(l._look) > 2 && !this.c.sig.by.get(l)?.k.free, busy = rush(this.hour) > 1.08; let C = this.cop; if (C && Math.hypot(C.a.x - R.x, C.a.z - R.z) > 190) { this.P.drop(C.a); this.cop = C = null; } if (!C) { if (!big || !busy || l.stop - R.ls > 170 || l.stop - R.ls < 70 || this.nc === l) return; this.nc = l; if (dice(this.c.lines.indexOf(l), Math.floor(clock.now() / 900), 67) > .55) return; const q = this.spot(l, l.stop + 1.2, .9, {}); C = this.cop = { l, a: this.P.make('tukang', { mode: 'work', x: q.x, z: q.z, y: .14, th: q.th + Math.PI - .5, g: 0, A: lin(0xc8e01c), B: lin(0x2a2620), C: lin(0xf2f2ee) }), th: q.th }; }
     const s = this.c.sig.state(C.l), g = s && s.c === 'g'; C.a.g = g ? 3 : s && s.left < 3 ? 3 : 0; C.a.th = damp(C.a.th, C.th + Math.PI - (g ? .5 : 1.1), 3, dt);
   }
 
