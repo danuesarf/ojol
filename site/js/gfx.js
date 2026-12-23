@@ -190,6 +190,10 @@ void rim_(inout vec3 alb,inout float ro,inout float me,inout vec3 N,inout float 
   m=smoothstep(h+fw,h-fw,d); m=max(m,max(smoothstep(.25+fw,.25-fw,r),smoothstep(.885-fw,.885+fw,r))); float b=smoothstep(3.,15.,ks.y)*step(.25,r)*step(r,.885); float e=smoothstep(h*.35,h,d)*step(.5,h*9.)*m; m=mix(m,av,b); e*=1.-b;
   float cap=smoothstep(.11+fw,.11-fw,r),nut=smoothstep(.026+fw,.026-fw,length(vec2((fract(atan(q.y,q.x)*5./6.2831853)-.5)*6.2831853/5.*r,r-.175))); vec3 gap=vec3(.006)+.075*smoothstep(.30,.34,r)*smoothstep(.80,.76,r);
   alb=mix(gap,alb*(1.-.45*e),m); alb=mix(alb,vec3(.02),max(cap*.9,nut*.8)); me=mix(.15,.62,m)*(1.-cap*.8); ro=mix(.62,.27+.2*e,m); ao*=mix(.45,1.,m); }
+// and of a motorbike's: 10 five cast spokes that fork, 11 three broad ones, 12 wire. Between them one sees through, until they spin too fast
+void jari_(inout vec3 alb,inout float ro,inout float me,inout float ao,vec2 ks){ vec2 q=vUv.xy/.73; float r=length(q),a=atan(q.y,q.x)/6.2831853,k=ks.x,fw=max(fwidth(q.x),fwidth(q.y))*.8+.002,m,av,sp=smoothstep(2.5,9.,ks.y);
+  if(k>11.5){ float s=max(.009,fw*.6); vec2 d=abs(fract(vec2(a*14.+r*.55,a*14.-r*.55))-.5)/14.*6.2831853*r; m=max(smoothstep(s+fw,s,d.x),smoothstep(s+fw,s,d.y)); av=.12; } else { float n=k<10.5?5.:3.,f=(fract(a*n)-.5)/n*6.2831853*r,h=k<10.5?.060-.012*r:.082-.01*r,d=abs(abs(f)-(k<10.5?.13:.21)*smoothstep(.32,1.,r)); m=smoothstep(h+fw,h-fw,d); av=.38; }
+  m=max(m,max(smoothstep(.19+fw,.19-fw,r),smoothstep(.93-fw,.93+fw,r))); if(sp<.5&&m<.45) discard; m=mix(max(m,.6),max(av,max(step(.93,r),step(r,.19))),sp); alb=mix(vec3(.010),alb,m); me*=m; ro=mix(.75,ro,m); ao*=mix(.6,1.,m); }
 `;
 
 // ------------------------------------------------------------------ the car bank: corners looked up in a picture, windows and lamps drawn from distances to their edges
@@ -321,7 +325,7 @@ export function uberMaterial(o = {}) {
           #endif
           } else if(kd==2.) e=vec3(1.,.03,.015)*(on*1.6+iC.y*7.); else if(kd==3.) e=vec3(1.,.03,.015)*iC.y*7.;
           else if(kd==4.) e=vec3(1.,.42,.02)*iC.z*8.; else if(kd==5.) e=vec3(1.,.34,.02)*iC.w*8.;
-          else if(kd==24.) e=vec3(iB.xy,0.); else if(kd==6.) e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+aX.w*.137)); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
+          else if(kd==24.||kd==25.) e=vec3(iB.xy,0.); else if(kd==6.) e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+aX.w*.137)); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
           #ifdef HULL
           vI=iC; { vec4 t_=cf_(512+int(iD.w+.5),int(uCarT.y+.5)); vH=vec4(t_.w,t_.x,t_.y,cf_(769+int(iD.w+.5)*2,int(uCarT.y+.5)).x); if(aX.x>.5&&uv.y>.678) vH.yz=vec2(t_.z,2.9); } vLd=(p.xyz-cameraPosition)*mat3(modelMatrix)*mat3(instanceMatrix);
           if(kd==23.){ if(iD.z<.5) p.xyz=vec3(0.,-90.,0.); e=vec3(1.,.95,.8)*uNight*2.2; }
@@ -373,6 +377,7 @@ export function uberMaterial(o = {}) {
         #endif
         #if defined(VEH) && defined(STREET) && !defined(HULL)
         else if(vM.z>23.5&&vM.z<24.5){ rim_(alb,ro,me,N,ao_,vE.xy); ev_=vec3(0.); }
+        else if(vM.z>24.5&&vM.z<25.5){ jari_(alb,ro,me,ao_,vE.xy); ev_=vec3(0.); }
         #endif
         #ifdef COCK
         else if(vUv.x>5000.){ vec3 an=pow(abs(normalize(vOn)),vec3(4.)); an/=an.x+an.y+an.z; vec3 q=vO*vUv.y; vec3 ux=vec3(q.z,-q.y,vUv.z),uy=vec3(q.x,q.z,vUv.z),uz=vec3(q.x,-q.y,vUv.z);
@@ -402,7 +407,7 @@ export function uberMaterial(o = {}) {
           wreck(alb,ro,me,N,gEmit);
         #endif
         #ifdef DUST
-          float du=vK.y*(.35+.65*texture2D(tMacro,vUv.xy*.31+vW.y*.11).r)*.62; alb=mix(alb,vec3(.30,.245,.18),du*(1.-me*.5)); ro=mix(ro,.9,du);
+          float du=vK.y*(.35+.65*texture2D(tMacro,vUv.xy*.31+vW.y*.11).r)*.34; alb=mix(alb,vec3(.30,.245,.18),du*(1.-me*.5)); ro=mix(ro,.9,du);
         #endif
         ro=mix(ro,ro*.55,uWet*.7);
         vec3 c;
