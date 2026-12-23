@@ -152,7 +152,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 .pg .fare{font-size:2.35em;font-weight:800;line-height:1;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .rute{list-style:none;padding:0;display:grid;gap:.34em}
 .rute li{position:relative;display:flex;justify-content:space-between;gap:.5em;padding-left:1.35em;line-height:1.15}
-.rute li b{font-weight:800;min-width:0}.rute li span{flex:none;color:var(--dim);font-size:.92em;font-variant-numeric:tabular-nums}
+.rute li b{font-weight:800;min-width:0}.rute li i{display:block;font-style:normal;font-weight:600;font-size:.86em;color:var(--dim)}.rute li span{flex:none;color:var(--dim);font-size:.92em;font-variant-numeric:tabular-nums}
 .rute li::before{content:"";position:absolute;left:.1em;top:.1em;width:.82em;height:.82em;border-radius:50%;background:var(--leaf)}
 .rute li+li::before,.rute.to li::before{background:var(--orange);border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
 .clock{height:5px;border-radius:3px;background:#d3d3c6;overflow:hidden;margin:.1em 0}.clock i{display:block;height:100%;background:var(--leaf);transform-origin:0 50%;transform:scaleX(0)}

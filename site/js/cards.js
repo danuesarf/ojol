@@ -5,7 +5,7 @@ export const base = () => ({
   fare: 1, orang: 1, makanan: 1, paket: 1, rain: 0, night: 0, rush: 0, far: 0, near: 0, streak: 0, convoy: 0, cut: .15, tip: 1, tipMin: 0, mood: 1, mood0: 0, limit: 1, // what a trip pays
   nMax: 10, nStep: .04, nGain: 1, nKeep: 0, // nerve: every close pass makes the next fares better
   hp: 100, heal: 8, healTrip: 0, dmg: 1, first: 0, revive: 0, cat: 0, bill: 1, kopi: 0, // the body
-  offers: 3, reach: 1, lock: 0, second: 0, sultan: 1, // the phone
+  offers: 3, reach: 1, lock: 0, second: 0, sultan: 1, satpam: 0, depan: 0, // the phone, and whom he knows: guards who wave him through, shops that carry it out to the road
   time: 0, due: 1, back: 0, shop: 1, picks: 3, luck: 0, // leasing, workshop, luck
 });
 const pc = x => Math.round(x * 100);
@@ -54,6 +54,8 @@ export const CARDS = [
   { id: 'rapi', m: 'jaket', r: 0, x: 1, n: 'Jaket Disetrika', d: 'Ongkos antar orang +30%', f: S => { S.orang *= 1.3; } },
   { id: 'ramah', m: 'bintang', r: 1, x: 1, n: 'Muka Ramah', d: 'Tiap bintang 5 beruntun, ongkos +6%. Paling banyak +60%', f: S => { S.streak = .06; } },
   { id: 'sultan', m: 'mahkota', r: 2, x: 1, n: 'Langganan Sultan', d: 'Order sultan empat kali lebih sering', f: S => { S.sultan = 4; }, lock: ['sultan', 3, 'Antar 3 order sultan sampai bintang 5'] },
+  { id: 'satpam', m: 'orang', r: 1, x: 1, n: 'Kenal Semua Satpam', d: 'Masuk keluar cluster tanpa tukar KTP. Palang dibuka dari jauh', f: S => { S.satpam = 1; } },
+  { id: 'depan', m: 'tas', r: 1, x: 1, n: 'Titip di Depan', d: 'Pesanan dari ruko dan mal diantar ke pinggir jalan. Nggak usah masuk parkiran', f: S => { S.depan = 1; } },
   { id: 'tikus', m: 'jam', r: 0, x: 1, n: 'Hafal Jalan Tikus', d: 'Waktu janji ke pelanggan +40%', f: S => { S.limit *= 1.4; } },
 
   { id: 'kenal', m: 'jam', r: 0, x: 2, n: 'Kenal Orang Leasing', d: 'Tiap cicilan dapat waktu +20 detik', f: (S, k) => { S.time += 20 * k; } },

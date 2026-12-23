@@ -1,4 +1,5 @@
 // The rider's own motor bebek, well past its best. Bike space: metres, forward -z, wheels on y=0.
+import { Kartu } from './kartu.js';
 import { DEV } from './device.js';
 import { T, U, V3, L_WORLD, L_COCKPIT, L_CASTB, FRAG_LIB, VERT_LIB, ALPHA_BIKE, uberMaterial, depthMaterial, clamp, lerp, damp } from './gfx.js';
 import { Geo, M, tone } from './geo.js';
@@ -85,7 +86,7 @@ export class Cockpit {
 
     // the rest of rider and bike, seen only by the sun
     const px = new Geo(86), B0 = M(0x111111); px.use(B0).at(0, 1.565, .16, g => g.ball(.13, .14, .152, 14, 10)).at(0, 1.40, .20, g => g.cyl(.055, .055, .2, 8)).at(0, 1.14, .30, [.14, 0, 0], g => g.ball(.175, .27, .12, 14, 9)); px.mirrorX(g => { g.tube([[.165, 1.31, .22], [.31, 1.12, .06], [.300, 1.075, .0]], .046, 8); g.tube([[.09, .84, .24], [.175, .80, -.16]], .075, 8); g.tube([[.175, .80, -.16], [.15, .40, -.03]], .05, 8); }); px.at(0, .62, .42, g => g.box(.22, .26, .9)).at(0, .55, -.15, g => g.box(.14, .3, .5)).at(0, .60, -.47, g => g.box(.42, .42, .05)); for (const z of [-.62, .62]) px.at(0, .285, z, g => g.cyl(.285, .285, .08, 18, { ax: 'x' })); const pm = new T.Mesh(px.build(), mat); pm.frustumCulled = false; gfx.cast(pm, dep, true, true); pm.layers.set(L_CASTB); this.root.add(pm);
-    this.trip = 87412.6; this.blink = 0; this.setOdo(); this.coat('baru');
+    this.trip = 87412.6; this.blink = 0; this.setOdo(); this.coat('baru'); this.kartu = new Kartu(this);
   }
   // the jacket's colour, in the sleeves he sees of himself
   coat(job) { const c = COATS[job] || COATS.baru; if (this.worn === c) return; this.worn = c; for (const { a, at } of this.cloth) { for (let i = 0; i < at.length; i += 2) for (let k = 0; k < 3; k++) a.array[at[i] + k] = Math.min(255, c[k] * at[i + 1]); a.needsUpdate = true; } }
@@ -110,7 +111,7 @@ export class Cockpit {
     for (const u of this.mir) u.tMir.value = this.g.mir?.texture || null;
     // everything on this bike rattles: mirrors blur first, then the needles
     const z = st.buzz || 0, J = k => (Math.random() - .5) * k * z; this.mir.forEach((u, i) => u.uV.value.set(J(.012) + .0035 * z * (i ? 1 : -1), .004 * z + J(.030))); this.mg.forEach((g, i) => { g.rotation.x = -.10 + J(.022); g.rotation.y = (i ? -.13 : .13) + J(.016); }); this.nSpeed.rotation.z += J(N ? .012 : .050); this.nFuel.rotation.z += J(.060); this.bars.rotation.x = J(.0060); this.bars.position.y = -1 + J(.0016); this.phoneG.rotation.z = .05 + J(.012);
-    this.legs.pose(dt, st.crash ? 0 : st.feet || 0, st.back || 0, st.ph || 0, st.tip || 0); this.reach(st);
+    this.legs.pose(dt, st.crash ? 0 : st.feet || 0, st.back || 0, st.ph || 0, st.tip || 0); this.kartu.step(dt, st, t); this.reach(st);
   }
   // the newer instruments: a needle for the speed or for the engine, digits, a bar
   clocks(R, st, w, dt) {

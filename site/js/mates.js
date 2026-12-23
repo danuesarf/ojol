@@ -57,7 +57,7 @@ export class Mates {
   }
   // what comes next on his way, in the terms of the traffic: a turn, a way round, or the kerb where he is wanted
   plan(v) {
-    const b = v.mate, l = v.line, W = this.g.city; if (b.there) return null; const q = this.F.g.best(l, v.s + 2, b.sol); if (q.here) { v.pull = b.sol.s + 10.5 + (b.i % 7) * 2.4; b.there = 1; return null; } if (q.u) return { arc: W.arc(l, l.back, q.u), at: q.u.at, u: q.u }; if (q.sd) return { arc: W.arc(l, q.sd.into, q.sd), at: q.sd.at, turn: q.sd.turn, sd: 1 }; if (q.x) { const e = W.exits(l)?.find(e => e.line === q.x && (e.at ?? e.line.a) === q.to); return e ? { arc: W.arc(l, e.line, e.at !== undefined ? { at: e.at } : undefined), at: l.b, turn: e.turn } : null; } return null;
+    const b = v.mate, l = v.line, W = this.g.city; if (b.there) return null; const q = this.F.g.best(l, v.s + 2, b.sol); if (q.here) { v.pull = q.gs + 10.5 + (b.i % 7) * 2.4; b.there = 1; return null; } if (q.u) return { arc: W.arc(l, l.back, q.u), at: q.u.at, u: q.u }; if (q.sd) return { arc: W.arc(l, q.sd.into, q.sd), at: q.sd.at, turn: q.sd.turn, sd: 1 }; if (q.x) { const e = W.exits(l)?.find(e => e.line === q.x && (e.at ?? e.line.a) === q.to); return e ? { arc: W.arc(l, e.line, e.at !== undefined ? { at: e.at } : undefined), at: l.b, turn: e.turn } : null; } return null;
   }
   // at the kerb: as long as his next ride is not due
   rest(v) { v.mute = 1; return Math.max(4, SLOT - (v.mate.u || 0)); }

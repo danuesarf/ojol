@@ -36,7 +36,7 @@ export class Geo {
       for (let i = 0; i <= n1; i++) for (let j = 0; j <= n2; j++) {
         const p = [0, 0, 0]; p[ax] = sg * H[ax]; p[a1] = (-1 + 2 * i / n1) * (H[a1] - b); p[a2] = (-1 + 2 * j / n2) * (H[a2] - b);
         let u, v; if (long === a1) { u = p[a1]; v = p[a2]; } else if (long === a2) { u = p[a2]; v = p[a1]; } else if (long === ax) { u = p[a1] * .2; v = p[a2]; } else if (a2 === 1) { u = p[a1]; v = -p[a2]; } else if (a1 === 1) { u = p[a2]; v = -p[a1]; } else { u = p[a1]; v = p[a2]; }
-        gr.push(this.vert(...p, ...n, u + ou, v + ov));
+        gr.push(this.vert(...p, ...n, u + ou, v + ov)); if (this.cur.k === 6) this.X[this.X.length - 1] += p[1] > 0 ? 128 : 64; /* a window knows its top from its bottom: after dark the ceiling is what one sees of a lit room */
       }
       const q = (i, j) => gr[i * (n2 + 1) + j]; for (let i = 0; i < n1; i++) for (let j = 0; j < n2; j++) sg > 0 ? this.face(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)) : this.face(q(i, j), q(i, j + 1), q(i + 1, j + 1), q(i + 1, j));
       for (const [i, j, k1, k2] of [[0, 0, -1, -1], [n1, 0, 1, -1], [n1, n2, 1, 1], [0, n2, -1, 1]]) { const s = [0, 0, 0]; s[ax] = sg; s[a1] = k1; s[a2] = k2; id[ax + ':' + s.join()] = q(i, j); }

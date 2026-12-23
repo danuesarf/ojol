@@ -81,11 +81,11 @@ export class Roam {
       if (A.l) {
         const l = A.l, e = l.edge, H = e.hw, far = across(e); foot(l, R.x, R.z, A.s, q); const psi = wrap(R.hd - q.th);
         if (Math.abs(psi) > 1.95) { A.l = twin(l); A.s = foot(A.l, R.x, R.z, A.l.len - q.s, _m).s; continue; } // he has turned round
-        A.s = q.s; A.d = q.d; A.psi = psi; A.th = q.th; A.y = q.y; A.g = q.g; let z = null;
+        A.s = q.s; A.d = q.d; A.psi = psi; A.th = q.th; A.y = q.y; A.g = q.g; let z = null, by = l;
         if (e.tun) { const s = l.dir > 0 ? q.s : foot(T.l, R.x, R.z, l.len - q.s, _m).s; if (s > T.w1 + .6) { this.move(A, this.c.E.cbdW.fwd, R); continue; } if (s < T.l.a - .8 || s < T.sN && Math.abs(q.d) > H + .5) { this.move(A, this.c.E.edu.fwd, R); continue; } return A; }
         if (T && (e.id === 'edu' || e.id === 'cbdW') && q.d > H - .2) { const t = foot(T.l, R.x, R.z, e.id === 'edu' ? 6 : T.w1, _m); if (Math.abs(t.d) < 4.6 && (e.id === 'edu' ? l.dir > 0 && t.s > T.l.a - .2 && t.s < T.sN + 12 : t.s < T.w1 && t.s > T.w1 - 9)) { this.move(A, T.l, R); continue; } }
-        if (q.s > l.b + .4) z = this.edge(l, 1); else if (q.s < l.a - .4) z = this.edge(l, 0); else if (q.d < -H - .45) z = this.mouthAt(l, q.s); else if (q.d > far + .45) { const b = twin(l); z = this.mouthAt(b, foot(b, R.x, R.z, b.len - q.s, _m).s); }
-        if (!z) return A; A.z = z; A.from = q.s < l.a - .4 ? null : l; A.l = null; A.n = 0; continue;
+        if (q.s > l.b + .4) z = this.edge(l, 1); else if (q.s < l.a - .4) z = this.edge(l, 0); else if (q.d < -H - .45) z = this.mouthAt(l, q.s); else if (q.d > far + .45) { const b = twin(l); z = this.mouthAt(b, foot(b, R.x, R.z, b.len - q.s, _m).s); if (z && e.two && !e.one) by = b; }
+        if (!z) return A; A.z = z; A.from = q.s < l.a - .4 ? null : by; A.l = null; A.n = 0; continue;
       }
       const a = this.arm(A.z, R); if (!a) return A; A.l = a.l; A.s = a.s; A.z = null; A.from = null;
     }

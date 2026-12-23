@@ -20,7 +20,7 @@ export class Malam {
   }
   put(B, x, y, z, w, p, q, r, s) { const a = this.a, b = this.b; a[0] = x; a[1] = y; a[2] = z; a[3] = w; b[0] = p; b[1] = q; b[2] = r; b[3] = s; if (DEV.safe) B.push(0, a, b); else B.push(this.I, a, b); }
   // the lamp posts in sight, looked up twice a second
-  look(R) { const L = this.posts; L.length = 0; for (const t of this.g.city.tiles.values()) { if (Math.hypot(t.p.x - R.x, t.p.z - R.z) > FAR + 120) continue; for (const e of t.it) { const q = LAMP[e.t]; if (q) L.push({ q, x: e.x, y: e.y || 0, z: e.z, s: Math.sin(e.r), c: Math.cos(e.r) }); } } }
+  look(R) { const L = this.posts; L.length = 0; for (const t of this.g.city.tiles.values()) { if (Math.hypot(t.p.x - R.x, t.p.z - R.z) > FAR + 120) continue; for (const e of t.it) { const q = LAMP[e.t]; if (q?.k) L.push({ q, x: e.x, y: e.y || 0, z: e.z, s: Math.sin(e.r), c: Math.cos(e.r) }); } } }
   draw(R, dt, game) {
     const H = this.halo, P = this.beam, n = smooth(.10, .75, U.uNight.value); H.begin(); P.begin(); if (n < .01) { H.end(); P.end(); return; } if ((this.t += dt) > .5 || this.x0 === undefined || Math.hypot(R.x - this.x0, R.z - this.z0) > 60) { this.t = 0; this.x0 = R.x; this.z0 = R.z; this.look(R); }
     this.uA.value = game.g.cam.aspect; const V = game.g.cam.matrixWorld.elements, ex = V[12], ey = V[13], ez = V[14], fx = -V[8], fz = -V[10], wet = U.uWet.value, big = d => .011 + .62 / Math.max(4, d);

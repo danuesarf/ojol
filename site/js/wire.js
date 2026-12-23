@@ -1,6 +1,6 @@
 // What goes over the line between the phones. A rider's whereabouts fit in eighteen bytes: where, which way, how fast, and what he is doing. Everybody carries him
 // on from there in the same way, so his own phone only has to speak up when he does something the others would not have guessed.
-export const VERSI = 2, SIZE = 18, CAR = 18; // bytes for a rider, bytes for a car. The server uses this file too: change any of it, and older pages are asked to load again
+export const VERSI = 3, SIZE = 18, CAR = 18; // bytes for a rider, bytes for a car. The server uses this file too: change any of it, and older pages are asked to load again
 const EDGE = 80000, TURN = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => a - TURN * Math.round(a / TURN);
 export const F = { orang: 1, barang: 2, rem: 4, jatuh: 8, pergi: 16, tun: 32, kiri: 64 }; // somebody on the back, a box on the back, braking, lying on the road, not at the bars, down in the tunnel, fell to the left
 

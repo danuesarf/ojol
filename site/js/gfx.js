@@ -26,7 +26,7 @@ export const U = {
   uStr: v(new T.Vector4(0, -1, 12, 1)), uStO: v(new T.Vector4(0, 0, 0, 0)), // the street round the rider: its direction, how far off the trees stand, how leafy / a point in its middle, height of the road, built up
   uHead: v(new T.Vector4(0, 1, 0, 0)), uHeadD: v(new T.Vector4(0, 0, -1, 0)),
   uLampP: v(Array.from({ length: NLAMP }, () => new T.Vector4(0, -999, 0, 0))), uLampC: v(V3()),
-  uNight: v(0), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
+  uNight: v(0), uLarut: v(.5), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
   tDet: v(null), tDetN: v(null), tMacro: v(null), uFlap: v(0), // how hard the wind pulls at sleeves and trousers
   uMor: v(new T.Vector4(16, 49, 55, 76)), // between these distances plants thin out, and grass sinks away
   tShade: v(null), tNoi: v(null), uShd: v(new T.Vector4(0, 0, 1 / 230, 0)), // shade of trees and buildings from above: its middle, one over its width, whether there is one yet
@@ -52,7 +52,7 @@ uniform vec3 uSunDir,uSunCol,uZen,uMid,uGnd,uAmbU,uAmbH,uAmbD,uAmbS,uFogC,uFogS;
 #ifndef SAFE
 uniform highp sampler2DShadow uSh0; uniform highp sampler2DShadow uSh1; uniform vec4 uShP; varying vec3 vS0; varying vec3 vS1;
 #endif
-uniform vec4 uHead,uHeadD; uniform vec4 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uWet,uTime; uniform vec4 uShA,uShB,uDir;
+uniform vec4 uHead,uHeadD; uniform vec4 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uLarut,uWet,uTime; uniform vec4 uShA,uShB,uDir;
 varying vec3 vW;
 float sq(float x){return x*x;}
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -133,22 +133,22 @@ vec3 fog(vec3 c,vec3 rd,float dist){ float f=1.-exp(-pow(dist*uFogP.x,1.25)); re
 export const ALPHA_BIKE = '20.0';
 
 // ------------------------------------------------------------------ bending people: a neutral figure in, a pose out
-// aX.w: bone * 16 + share of the parent. iC: gait, phase, extra. Gaits: 0 stand, 1 walk, 2 jog, 3 wave, 4 walk with a hand out to the traffic, 5 flag, 6 ride a bicycle, 7 sit, 8 dig, 9 talk on the phone
+// aX.w: bone * 16 + share of the parent. iC: gait, phase, extra. Gaits: 0 stand, 1 walk, 2 jog, 3 wave, 4 walk with a hand out to the traffic, 5 flag, 6 ride a bicycle, 7 sit, 8 dig, 9 talk on the phone, 10 hold something out or take it, 11 salute
 export const BONES = /* glsl */`
-vec3 P_,N_;
+vec3 P_,N_; float E_;
 void rX(vec3 c,float a){ float s=sin(a),k=cos(a); vec3 p=P_-c; P_=vec3(p.x,p.y*k-p.z*s,p.y*s+p.z*k)+c; N_=vec3(N_.x,N_.y*k-N_.z*s,N_.y*s+N_.z*k); }
 void rZ(vec3 c,float a){ float s=sin(a),k=cos(a); vec3 p=P_-c; P_=vec3(p.x*k-p.y*s,p.x*s+p.y*k,p.z)+c; N_=vec3(N_.x*k-N_.y*s,N_.x*s+N_.y*k,N_.z); }
 void rY(vec3 c,float a){ float s=sin(a),k=cos(a); vec3 p=P_-c; P_=vec3(p.x*k+p.z*s,p.y,p.z*k-p.x*s)+c; N_=vec3(N_.x*k+N_.z*s,N_.y,N_.z*k-N_.x*s); }
 void limb(vec3 p,vec3 n,float b,float sd,vec4 q,float abd,float lean,vec2 hd){ P_=p; N_=n; float odd=step(.5,mod(b,2.));
   if(b>1.5&&b<5.5){ if(odd>.5) rX(vec3(sd*.096,.48,-.004),-q.y); rX(vec3(sd*.09,.88,0.),q.x); return; }
-  if(b>5.5){ if(odd>.5) rX(vec3(sd*.236,1.095,.012),q.w); rX(vec3(sd*.178,1.355,0.),q.z); rZ(vec3(sd*.178,1.355,0.),sd*abd); }
+  if(b>5.5){ if(odd>.5){ rX(vec3(sd*.236,1.095,.012),q.w); if(E_!=0.) rZ(vec3(sd*.236,1.095,.012),sd*E_); } rX(vec3(sd*.178,1.355,0.),q.z); rZ(vec3(sd*.178,1.355,0.),sd*abd); }
   else if(b>.5){ rY(vec3(0.,1.46,.005),hd.x); rX(vec3(0.,1.46,.005),hd.y); }
   rX(vec3(0.,.93,0.),-lean); }
 void pose(inout vec3 p,inout vec3 n,float code,vec4 g){
   float b=floor(code/16.+.001),w=(code-b*16.)/15.,ph=g.y,ex=g.z,k=g.x;
   if(b>9.5){ vec3 c=b<10.5?vec3(0.,.335,-.60):b<11.5?vec3(0.,.335,.39):vec3(0.,.27,-.02); P_=p; N_=n; if(b<12.5) rX(c,b<11.5?-ph*2.6:-ph); p=P_; n=N_; return; }
-  float sd=(b>1.5&&b<3.5)||(b>5.5&&b<7.5)?-1.:1.,f=ph+(sd>0.?3.14159:0.),s=sin(f),c=cos(f),abd=0.,lean=0.,bob=0.; vec4 q=vec4(0.,.02,.05*s,.18); vec2 hd=vec2(0.);
-  if(k<.5||k>8.5){ hd.x=.45*sin(ph*.23+ex*9.); lean=.025*sin(ph*.41); if(k>8.5&&sd>0.) q.zw=vec2(.55,2.35); }
+  float sd=(b>1.5&&b<3.5)||(b>5.5&&b<7.5)?-1.:1.,f=ph+(sd>0.?3.14159:0.),s=sin(f),c=cos(f),abd=0.,lean=0.,bob=0.; vec4 q=vec4(0.,.02,.05*s,.18); vec2 hd=vec2(0.); E_=0.;
+  if(k<.5||k>8.5){ hd.x=.45*sin(ph*.23+ex*9.); lean=.025*sin(ph*.41); if(k>8.5&&k<9.5&&sd>0.) q.zw=vec2(.55,2.35); if(k>9.5){ hd=vec2(0.,.10); lean=k<10.5?.07:-.02; if(sd>0.){ if(k<10.5){ q.zw=vec2(1.22,.30); abd=-.10; } else { q.zw=vec2(.42,.12); abd=1.22; E_=2.62; } } } }
   else if(k<1.5||(k>3.5&&k<4.5)){ q=vec4(.40*s+.03,.10+.88*max(0.,c)*max(0.,c)+.10*max(0.,-s),-.34*s,.26+.16*max(0.,-s)); lean=.03; bob=-.030*abs(sin(ph)); if(k>3.&&sd*ex>0.) { abd=1.18+.06*sin(ph*2.); q.zw=vec2(.12,.10); } if(k>3.) hd.x=-ex*.8; }
   else if(k<2.5){ q=vec4(.14+.62*s,.32+1.30*max(0.,c)*max(0.,c)+.2*max(0.,-s),-.70*s,1.50); lean=.13; bob=.055*abs(cos(ph))-.05; }
   else if(k<3.5){ hd.x=-ex*.4; if(sd>0.) { q.zw=vec2(.25,.2); abd=2.35+.28*sin(ph*3.); } }
@@ -328,7 +328,13 @@ export function uberMaterial(o = {}) {
           #endif
           } else if(kd==2.) e=vec3(1.,.03,.015)*(on*1.6+iC.y*7.); else if(kd==3.) e=vec3(1.,.03,.015)*iC.y*7.;
           else if(kd==4.) e=vec3(1.,.42,.02)*iC.z*8.; else if(kd==5.) e=vec3(1.,.34,.02)*iC.w*8.;
-          else if(kd==24.||kd==25.) e=vec3(iB.xy,0.); else if(kd==6.) e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+aX.w*.137)); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
+          else if(kd==24.||kd==25.) e=vec3(iB.xy,0.); else if(kd==6.) {
+          #ifdef PROP
+            float q_=floor(aX.w/64.),w_=aX.w-q_*64.,h_=fract(iB.w*7.31+w_*.137); e=vec3(w_>29.5?.95:w_>10.5?.58+.42*h_:h_,q_<.5?.6:q_-1.,on); // which room, how high up in it, any light at all: the rest is worked out dot by dot
+          #else
+            e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+mod(aX.w,64.)*.137));
+          #endif
+          } else if(kd==27.) e=vec3(on); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
           #ifdef HULL
           vI=iC; { vec4 t_=cf_(512+int(iD.w+.5),int(uCarT.y+.5)); vH=vec4(t_.w,t_.x,t_.y,cf_(769+int(iD.w+.5)*2,int(uCarT.y+.5)).x); if(aX.x>.5&&uv.y>.678) vH.yz=vec2(t_.z,2.9); } vLd=(p.xyz-cameraPosition)*mat3(modelMatrix)*mat3(instanceMatrix);
           if(kd==23.){ if(iD.z<.5) p.xyz=vec3(0.,-90.,0.); e=vec3(1.,.95,.8)*uNight*2.2; }
@@ -337,7 +343,7 @@ export function uberMaterial(o = {}) {
           if(aX.z>.5){ float id=aX.z<1.5?iD.x:aX.z<2.5?iD.y:aX.z<3.5?iD.z:iD.w; vec4 r=uRect[int(id+.5)]; vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; if(id<-.5) vK.x=2.; } else
           #endif
         #else
-          if(kd==8.||kd==14.) e=c*4.; else if(kd==9.) e=vec3(1.,.8,.55)*1.6*uNight;
+          if(kd==8.||kd==14.) e=c*4.; else if(kd==9.) e=vec3(1.,.8,.55)*1.6*uNight; else if(kd==28.) e=c*vec3(1.,.80,.55)*uNight*mix(1.15,.22,clamp(position.y/3.2,0.,1.)); // lit from below by lamps in the grass
           if(aX.z>.5){ vec4 r=uRect[int(aX.w+.5)]; vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; } else
         #endif
         vUv=vec3(uv,aM.z);
@@ -375,6 +381,7 @@ export function uberMaterial(o = {}) {
           float bare_=1.,kaca_=0.; vec3 pa_=vC.rgb; float pr_=vM.x;
         #endif
         if(vK.x>.5){ if(vK.x>1.5) discard; vec4 pt=texture(tAtlas,vUv.xy); vec3 g0=texture(tDet,vec3(vUv.xy*vec2(5.,9.),0.)).rgb*2.; alb=mix(alb*g0*g0,pt.rgb,pt.a); if(vM.z>15.5&&vM.z<16.5) gEmit=pt.rgb*2.6;
+          else if(vM.z>26.5&&vM.z<27.5){ gEmit=alb*vE.r*.80; ev_=vec3(0.); } // a box of light with a name on it
           #ifdef PROP
             else if(uNight>.02&&uHead.w>.001){ vec3 h_=vW-uHead.xyz; float l_=length(h_); gEmit=pt.rgb*pt.a*(uNight*.34*smoothstep(.80,.97,dot(h_/l_,uHeadD.xyz))*smoothstep(190.,60.,l_)*smoothstep(.15,.6,abs(dot(N,Vd)))); }
           #endif
@@ -397,9 +404,12 @@ export function uberMaterial(o = {}) {
           else { bool gl=vM.z>11.5; vec2 cell=gl?vec2(1.55,3.9):vec2(3.5,3.15); vec2 c=q/cell,id=floor(c),f=fract(c),w=fw/cell; float h=hash(id+floor(vE.w*97.)),fade=clamp(1.4-max(w.x,w.y)*1.6,0.,1.); vec2 lo=gl?vec2(.035,.30):vec2(.14,.30),hi=gl?vec2(.965,.985):vec2(.86,.92);
             vec2 a=smoothstep(lo-w,lo+w,f)*(1.-smoothstep(hi-w,hi+w,f)); float win=a.x*a.y; float cur=step(.55,h)*step(f.x,.3+.5*fract(h*7.)); vec3 glass=gl?vec3(.035,.055,.065)*(.8+.4*h):mix(vec3(.030,.038,.045),vec3(.33,.31,.27),cur*.55*step(.5,f.x+h*.5));
             float bal=gl?0.:step(.45,fract(id.x*.5))*0.+(1.-smoothstep(.27,.27+w.y,f.y))*step(.06,f.x)*step(f.x,.94); vec3 fac=wall*(gl?mix(.55,.9,step(.02,f.y)):1.); fac=mix(fac,wall*.62,bal*.55*step(.12,f.y)); fac*=1.-.35*(1.-smoothstep(.0,.05+w.y,f.y));
-            float avg=gl?.62:.44; float ww=mix(avg,win,fade); alb=mix(fac,glass,ww); ro=mix(.8,.10,ww*fade); me=0.; float lit_=step(gl?.62:.68,fract(h*13.7+vE.w))*win*smoothstep(.30,.55,uNight); alb=mix(alb,vec3(0.),lit_*.5); gEmit=mix(vec3(1.,.72,.40),vec3(.85,.92,1.),step(.6,fract(h*31.)))*lit_*(gl?.55:.75); } }
+            float avg=gl?.62:.44; float ww=mix(avg,win,fade); alb=mix(fac,glass,ww); ro=mix(.8,.10,ww*fade); me=0.; float lit_=step(uLarut*.6+(gl?.344:.404),fract(h*13.7+vE.w))*win*smoothstep(.30,.55,uNight); alb=mix(alb,vec3(0.),lit_*.5); gEmit=mix(vec3(1.,.72,.40),vec3(.85,.92,1.),step(.6,fract(h*31.)))*lit_*(gl?.55:.75); } }
         #endif
         else {
+          #ifdef PROP
+            if(vM.z>5.5&&vM.z<6.5){ float h=vE.x,v=clamp(vE.y,0.,1.); ev_=vE.z>.01?step(uLarut,h)*vE.z*mix(vec3(1.,.74,.44),vec3(.80,.92,1.),step(.46,fract(h*17.31)))*(fract(h*41.7)>.66?.26:mix(.16,.78,v*v)):vec3(0.); }
+          #endif
           float lac=vK.x<-.5?1.:0.; vec3 dt=texture(tDet,vUv).rgb*2.; alb*=mix(dt*dt,vec3(1.),lac*.85);
           if(dist<45.&&lac<.5){ vec3 nt=texture(tDetN,vUv).xyz; vec2 nx=(nt.xy*2.-1.)*uNrm; ro=clamp(ro+(nt.z-.6)*.35,.05,1.);
             vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1);

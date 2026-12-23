@@ -97,7 +97,7 @@ export class Sky {
     set(U.uSunCol, sun, (1 - rain * .94) * (1 - cloud * .12) * (e < -5.5 ? smooth(-5.5, -10, e) : 1));
     set(U.uAmbU, grey(au, w, tint), 1 - rain * .12); set(U.uAmbH, grey(ah, w, tint), 1 - rain * .12); set(U.uAmbD, ad, 1 - rain * .35); set(U.uGnd, ad, .62);
     set(U.uAmbS, fogs, .12 * (1 - rain)); U.uFogP.value.set(den * (1 + rain * 2.1) * (this.g.q.plain ? 1.5 : 1), 0, lerp(7, 3.2, smooth(14, 0, e)), 1);
-    U.uNight.value = Math.max(night, rain * .25); this.expo = ex * (1 + rain * .16);
+    U.uNight.value = Math.max(night, rain * .25); { const h = hour < 12 ? hour + 24 : hour; U.uLarut.value = lerp(.46, .90, smooth(20.4, 24.6, h)) - .22 * smooth(27.8, 29.6, h); } /* how many have put the light out and gone to bed */ this.expo = ex * (1 + rain * .16);
     const u = this.u; set(u.uClC, sun, .235 * (1 - rain * .68)); u.uClC.value.add(V3(fog[0], fog[1], fog[2]).multiplyScalar(.45 * (1 - rain * .5))); set(u.uClD, grey(mid, .5 + rain * .42, tint), .92 * (1 - rain * .50)); u.uCl.value.set(clamp(.25 + cloud * 1.6, 0, .8) * (1 - rain), cloud + rain * 1.32, 0, 0);
     this.heaps?.set(hour, rain, cloud); u.uStar.value = smooth(-5, -12, e) * (1 - rain) * (1 - cloud * .5); set(u.uDisc, e < -5.5 ? [.9, 1, 1.15] : sun, (e < -5.5 ? 1.1 : 8) * (1 - rain) * (e < -5.5 ? 1 : smooth(-3.2, -.5, e)));
     this.g.post.uExpo.value = this.expo; { const P = this.g.post, d = smooth(-1, 12, e), low = smooth(-6, 1, e) * smooth(24, 5, e) * (1 - rain); P.uSat.value = lerp(1.04, 1.05, d) - rain * .10; P.uCon.value = lerp(.10, .20, d); P.uCool.value.set(lerp(-.004, -.012, d), lerp(.000, .002, d), lerp(.012, .016, d)); P.uWarm.value.set(.008 + .040 * low, .004 + .009 * low, -.006 - .040 * low); P.uLift.value = .008; this.g.glow = lerp(.085, .045, d); }

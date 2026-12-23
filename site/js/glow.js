@@ -17,7 +17,7 @@ export class Beacon {
     this.u = { uC: { value: V3(.1, 1, .35) }, uK: { value: 0 }, uP: { value: 0 } };
     this.m = mesh(g.build(), 'uniform vec3 uC; uniform float uK,uP; void main(){ float a; vec2 q=vQ.xy; if(vQ.z<.5){ vec2 e=min(q,1.-q)*vec2(2.7,14.); float b=smoothstep(.16,.10,min(e.x,e.y)); float s=smoothstep(.42,.5,abs(fract(q.y*5.-uTime*.7+abs(q.x-.5)*.55)-.5)*1.); a=b*1.1+s*.26+.035+step(q.y,uP)*.30; } else if(vQ.z<1.5) a=pow(max(0.,1.-q.y),2.2)*(.50+.22*sin(uTime*3.))*smoothstep(1.2,7.,length(vW-cameraPosition)); else a=pow(max(0.,1.-abs(q.x-.5)*2.),2.)*pow(max(0.,1.-q.y),1.3)*.55*smoothstep(8.,45.,length(vW-cameraPosition)); float d=length(vW-cameraPosition); gl_FragColor=vec4(uC*a*uK*(1.+uAmbU.g*2.2)*exp(-d*.0009),0.); }', this.u, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); gfx.scene.add(this.m); this.m.visible = false; this.o = {};
   }
-  set(p, drop) { this.p = p; if (p) { const o = p.line.at(p.s, this.o), d = -p.line.edge.hw + 1.55; this.m.position.set(o.x + Math.cos(o.th) * d, o.y - .01, o.z + Math.sin(o.th) * d); this.m.rotation.y = -o.th; if (drop) this.u.uC.value.set(1, .52, .06); else this.u.uC.value.set(.08, 1, .32); } }
+  set(p, drop) { this.p = p; if (p) { const o = p.line.at(p.s, this.o), d = (p.side || -1) * (p.line.edge.hw - 1.55); this.m.position.set(o.x + Math.cos(o.th) * d, o.y - .01, o.z + Math.sin(o.th) * d); this.m.rotation.y = -o.th; if (drop) this.u.uC.value.set(1, .52, .06); else this.u.uC.value.set(.08, 1, .32); } }
   draw(R, dt, orders) { const k = this.u.uK; k.value = damp(k.value, this.p ? 1 : 0, 4, dt); this.m.visible = k.value > .01; this.u.uP.value = orders?.wait || 0; }
 }
 
