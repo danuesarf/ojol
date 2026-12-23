@@ -316,6 +316,9 @@ export function uberMaterial(o = {}) {
               c*=mix(iA.rgb,iB.rgb,.5);
             #endif
           else if(aX.x>1.5) c*=iB.rgb; else if(aX.x>.5) c*=iA.rgb;
+          #ifdef BODY
+            if(aX.x<.5&&aM.z<.5&&aC.r>.52&&aC.r>aC.b*1.2) c*=mix(vec3(.74,.70,.66),vec3(1.22,1.25,1.30),iC.z); // no two people the same brown
+          #endif
           sp=iA.w;
           #ifdef PROP
             float on=iC.x*smoothstep(.30,.55,uNight);
@@ -346,7 +349,11 @@ export function uberMaterial(o = {}) {
           if(kd==8.||kd==14.) e=c*4.; else if(kd==9.) e=vec3(1.,.8,.55)*1.6*uNight; else if(kd==28.) e=c*vec3(1.,.80,.55)*uNight*mix(1.15,.22,clamp(position.y/3.2,0.,1.)); // lit from below by lamps in the grass
           if(aX.z>.5){ vec4 r=uRect[int(aX.w+.5)]; vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; } else
         #endif
-        vUv=vec3(uv,aM.z);
+        #ifdef BODY
+          vUv=vec3(uv*2.3,aM.z); // cloth is woven finer than what lies on the seats
+        #else
+          vUv=vec3(uv,aM.z);
+        #endif
         #ifdef DUST
           vK.y=smoothstep(1.5,.15,position.y);
           #if defined(USE_INSTANCING) && defined(STREET)
@@ -410,8 +417,15 @@ export function uberMaterial(o = {}) {
           #ifdef PROP
             if(vM.z>5.5&&vM.z<6.5){ float h=vE.x,v=clamp(vE.y,0.,1.); ev_=vE.z>.01?step(uLarut,h)*vE.z*mix(vec3(1.,.74,.44),vec3(.80,.92,1.),step(.46,fract(h*17.31)))*(fract(h*41.7)>.66?.26:mix(.16,.78,v*v)):vec3(0.); }
           #endif
-          float lac=vK.x<-.5?1.:0.; vec3 dt=texture(tDet,vUv).rgb*2.; alb*=mix(dt*dt,vec3(1.),lac*.85);
+          float lac=vK.x<-.5?1.:0.; vec3 dt=texture(tDet,vUv).rgb*2.;
+          #ifdef BODY
+            dt=mix(vec3(1.),dt,.34);
+          #endif
+          alb*=mix(dt*dt,vec3(1.),lac*.85);
           if(dist<45.&&lac<.5){ vec3 nt=texture(tDetN,vUv).xyz; vec2 nx=(nt.xy*2.-1.)*uNrm; ro=clamp(ro+(nt.z-.6)*.35,.05,1.);
+            #ifdef BODY
+              nx*=.24;
+            #endif
             vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1);
             vec3 tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-14));
             N=normalize(N+(tt*nx.x+bb*nx.y)*im*smoothstep(45.,18.,dist)); }
