@@ -97,7 +97,7 @@ vec3 lampLight(vec3 N){
   if(uLampC.x>.001){ float s=0.; for(int i=0;i<${NLAMP};i++){ vec3 d=uLampP[i]-vW; float r2=dot(d,d); float il=inversesqrt(r2); s+=max(dot(N,d*il)*.85+.15,0.)*smoothstep(.12,.75,d.y*il)/(r2+34.); } o+=uLampC*s; }
   if(uHead.w>.001){ vec3 d=vW-uHead.xyz; float r2=dot(d,d); d*=inversesqrt(r2); float c=dot(d,uHeadD.xyz);
     float cone=smoothstep(.90,.992,c)+.16*smoothstep(.55,.95,c); cone*=smoothstep(.10+uHeadD.w*.25,-.02+uHeadD.w*.05,d.y);
-    o+=vec3(1.,.84,.58)*uHead.w*cone*(max(dot(N,-d),0.)*.75+.25)/(1.+r2*.012); }
+    o+=vec3(1.,.84,.58)*uHead.w*cone*(max(dot(N,-d),0.)*.45+.25)*mix(.45,1.,smoothstep(9.,320.,r2))/(1.+r2*.012); }
   return o; }
 // albedo, normal, view, roughness, metalness, occlusion, shadow
 vec3 env_(vec3 R,float ro){
@@ -168,7 +168,7 @@ float crease(vec2 u,float k){ vec2 q=u+.10*vec2(vn(u*9.),vn(u*9.+31.)); float a=
 void wreck(inout vec3 alb,inout float ro,inout float me,inout vec3 N,inout vec3 em){
   bool sd=abs(uHitD.x)>.5; vec2 u=sd?vec2(vL.z+.55*vL.x,vL.y+.8*vL.x):vec2(vL.x+.55*vL.z,vL.y+.8*vL.z),c0=sd?vec2(uHitB.z+.55*uHitB.x,uHitB.y+.8*uHitB.x):vec2(uHitB.x+.55*uHitB.z,uHitB.y+.8*uHitB.z);
   float r=min(length(vL-uHitA.xyz)/uHitA.w,length(vL-uHitB.xyz)/uHitB.w),k=smoothstep(1.30,.30,r); vec3 X=dFdx(vW),Y=dFdy(vW); vec3 r1=cross(Y,N),r2=cross(N,X); float D=dot(X,r1),n1=vn(u*9.),n2=vn(u*31.);
-  if(vM.z>19.5&&vM.z<20.5){
+  if(kz_>19.5&&kz_<20.5){
     if(uHitD.w>.5){ vec2 p=u-c0; float R=length(p),an=atan(p.y,p.x),t=an*3.3423+.30*vn(vec2(R*7.,an*2.)),a=abs(fract(t)-.5)*.2992*R,b=abs(fract(R*7.5+.55*vn(vec2(an*2.4,5.)))-.5)/7.5,w=.0016+fwidth(R)*.7; float l=max(smoothstep(w*2.,w*.4,a)*smoothstep(1.7,.3,R),smoothstep(w*2.,w*.4,b)*step(.42,hash(vec2(floor(t),floor(R*7.5+.3))))*smoothstep(.95,.2,R)); vec3 c=cells(u*46.); float in_=smoothstep(.24,.08,R+.10*(n1-.5)); l=max(l,in_*(.45+.55*smoothstep(.2,.05,c.y-c.x)));
       alb=mix(alb,vec3(.66,.72,.70),l*.92); ro=mix(ro,.35,l); N=normalize(N+(vec3(c.z,fract(c.z*17.3),fract(c.z*91.7))-.5)*.5*in_); }
     else { vec3 c=cells(u*36.); float fw=fwidth(u.x)*36.+fwidth(u.y)*36.,fd=clamp(1.6-fw*.8,0.,1.),e=mix(.40,1.-smoothstep(.03,.17,c.y-c.x),fd); float j=r-(.50+.62*(n1-.5)+.22*(n2-.5)+.10*(c.z-.5)),hole=smoothstep(.015,-.015,j);
@@ -180,25 +180,83 @@ void wreck(inout vec3 alb,inout float ro,inout float me,inout vec3 N,inout vec3 
   }
   if(uGore.w>.004){ vec3 d=vL-uGore.xyz; vec2 g=sd?d.zy:d.xy; float R=length(d*vec3(1.,.82,1.)),n=vn(u*11.)*.62+vn(u*29.+9.)*.38,s=smoothstep(.02,.09,n*.74+.10-R*1.45); vec2 cc=u*15.; float hh=hash(floor(cc)+5.); s=max(s,smoothstep(.05+.24*hh,.02+.16*hh,length(fract(cc)-.5+(vec2(hh,fract(hh*7.7))-.5)*.4))*step(.60,hh)*smoothstep(.78,.12,R));
     float cx=(sd?vL.z:vL.x)*27.+.35*sin(vL.y*21.),id=floor(cx),hd=hash(vec2(id,3.)),len=uGore.w*(.10+.85*hd*hd),dy=.05*n-d.y; s=max(s,step(.40,hd)*smoothstep(.36,.20,abs(fract(cx)-.5)*(1.4-.4*smoothstep(len-.05,len,dy)))*step(0.,dy)*smoothstep(len,len-.012,dy)*smoothstep(.30,.12,abs(g.x)+.05*n)); s*=min(1.,uGore.w*4.);
-    if(r<.42&&vM.z>19.5&&vM.z<20.5&&uHitD.w<.5) s*=.25; alb=mix(alb,vec3(.115,.0035,.0035)*(.55+.9*n),s*.96); ro=mix(ro,.17,s); me*=1.-s; em*=1.-s*.8; }
+    if(r<.42&&kz_>19.5&&kz_<20.5&&uHitD.w<.5) s*=.25; alb=mix(alb,vec3(.115,.0035,.0035)*(.55+.9*n),s*.96); ro=mix(ro,.17,s); me*=1.-s; em*=1.-s*.8; }
 }`;
+
+// the face of a car's wheel, drawn: 0 five double spokes, 1 ten thin ones, 2 seven that fork, 3 six broad ones, 4 a pressed cover, 5 nearly closed
+const RIMF = /* glsl */`
+void rim_(inout vec3 alb,inout float ro,inout float me,inout vec3 N,inout float ao,vec2 ks){ vec2 q=vUv.xy/.64; float r=length(q),k=ks.x,n=k<.5?5.:k<1.5?10.:k<2.5?7.:k<3.5?6.:k<4.5?9.:5.,fw=max(fwidth(q.x),fwidth(q.y))*.9+.002,c=atan(q.y,q.x)*n/6.2831853,f=(fract(c)-.5)*6.2831853/n*r,h,d,m,av;
+  if(k<.5){ d=abs(abs(f)-mix(.05,.15,r)); h=.058; av=.34; } else if(k<1.5){ d=abs(f); h=.040+.022*r; av=.42; } else if(k<2.5){ d=abs(abs(f)-.17*smoothstep(.40,1.,r)); h=.058; av=.42; } else if(k<3.5){ d=abs(f); h=.155-.02*r; av=.62; } else if(k<4.5){ d=.10-length(vec2(f,(r-.76)*.8)); h=0.; av=.86; d=d; } else { d=.052-max(abs(f-.10*sin(r*4.2)),abs(r-.62)-.24); h=0.; av=.85; }
+  m=smoothstep(h+fw,h-fw,d); m=max(m,max(smoothstep(.25+fw,.25-fw,r),smoothstep(.885-fw,.885+fw,r))); float b=smoothstep(3.,15.,ks.y)*step(.25,r)*step(r,.885); float e=smoothstep(h*.35,h,d)*step(.5,h*9.)*m; m=mix(m,av,b); e*=1.-b;
+  float cap=smoothstep(.11+fw,.11-fw,r),nut=smoothstep(.026+fw,.026-fw,length(vec2((fract(atan(q.y,q.x)*5./6.2831853)-.5)*6.2831853/5.*r,r-.175))); vec3 gap=vec3(.006)+.075*smoothstep(.30,.34,r)*smoothstep(.80,.76,r);
+  alb=mix(gap,alb*(1.-.45*e),m); alb=mix(alb,vec3(.02),max(cap*.9,nut*.8)); me=mix(.15,.62,m)*(1.-cap*.8); ro=mix(.62,.27+.2*e,m); ao*=mix(.45,1.,m); }
+`;
+
+// ------------------------------------------------------------------ the car bank: corners looked up in a picture, windows and lamps drawn from distances to their edges
+const HULLV = /* glsl */`
+uniform highp sampler2D tCarV; uniform vec2 uCarT; // rows for each type, the row with the tables
+vec4 cf_(int x,int y){ return texelFetch(tCarV,ivec2(x,y),0); }
+varying vec4 vI; varying vec4 vH; varying vec3 vL,vLd;
+#ifndef SOLID
+vec4 aC,aM,aX; vec3 pH_,nH_; vec2 uH_;
+void hull_(float ty){ int id=int(position.x+.5),y=int(ty+.5)*int(uCarT.x+.5)+(id>>10),x=(id&1023)*2; vec4 a=cf_(x,y),b=cf_(x+1,y); pH_=a.xyz; float hi=floor(a.w/4096.); vec2 o=vec2(hi,a.w-hi*4096.)/2047.5-1.; vec3 n=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);
+  if(n.y<0.) n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.); nH_=normalize(n); uH_=b.xy; int m=int(b.z+.5)*3,r=int(uCarT.y+.5); aC=cf_(m,r); aM=cf_(m+1,r); aX=cf_(m+2,r); aC.a=b.w; }
+#define position pH_
+#define normal nH_
+#define uv uH_
+#endif
+`, HULLF = /* glsl */`
+uniform sampler2DArray tCar; uniform highp sampler2D tCarV; uniform vec2 uCarT; varying vec4 vI; varying vec4 vH; varying vec3 vLd,vL;
+// what shows through a window: seats, the driver, and daylight in the windows across. film: how dark the glass is
+vec3 cabin_(vec3 rd,float film){ int t=int(vUv.z+.5),r=int(uCarT.y+.5); vec4 a=texelFetch(tCarV,ivec2(768+t*2,r),0),b=texelFetch(tCarV,ivec2(769+t*2,r),0); vec3 p=vL,d=normalize(vLd); d.x+=d.x==0.?1e-4:0.; d.z+=abs(d.z)<1e-4?1e-4:0.; d.y+=abs(d.y)<1e-4?1e-4:0.;
+  float e=min(min(((d.x>0.?a.y:-a.y)-p.x)/d.x,((d.z>0.?b.y:b.z)-p.z)/d.z),((d.y>0.?a.w:a.z-.55)-p.y)/d.y); vec3 h=p+d*max(e,0.); float see=smoothstep(a.z+.0,a.z+.08,h.y)*smoothstep(a.w-.02,a.w-.12,h.y),k=0.; vec3 o=(uAmbH*.045+uAmbU*.02)*mix(.5,1.6,smoothstep(a.w-.9,a.w-.2,h.y));
+  for(int i=0;i<3;i++){ if(float(i)>b.w-.5) break; float q=(a.x+.84*float(i)-p.z)/d.z; if(q<.03||q>e) continue; vec3 s=p+d*q; float x=abs(abs(s.x)-.37),y=s.y-a.z,c=smoothstep(.015,-.015,length(max(vec2(x-.15,y+.03),0.))-.09)+smoothstep(.012,-.012,length(max(vec2(x-.065,abs(y-.135)-.035),0.))-.05); k=max(k,min(c,1.)); if(i==0){ vec2 u=vec2(s.x-.37,y-.17); float m=smoothstep(1.06,.94,length(u/vec2(.088,.122))),w=smoothstep(.02,-.02,y-.03+abs(u.x)*.35)*smoothstep(.25,.21,abs(u.x)); if(d.z>0.){ o=mix(o,vec3(.16,.09,.06)*uAmbH,m*.8); o=mix(o,(.25+.5*vec3(hash(vec2(vE.w,1.)),hash(vec2(vE.w,2.)),hash(vec2(vE.w,3.))))*uAmbH*.35,w*.8); k*=1.-max(m,w); see*=1.-max(m,w); } else k=max(k,max(m,w)); } }
+  vec3 out_=horizon(rd)*.55; return mix(mix(o,out_,see),(uAmbH*.03+uAmbU*.01),k)*film; }
+// trim: 0 plastic, 1 gloss black, 2 chrome, 3 grille, 4 black paint -> shade of grey, rough, metal
+vec3 trim_(float id,vec2 q,float w){
+  if(id>4.5) return vec3(-1.,.3,0.); if(id<.5) return vec3(.020,.62,0.); if(id<1.5) return vec3(.0055,.07,0.); if(id<2.5) return vec3(.52,.15,1.); if(id>3.5) return vec3(.007,.12,0.);
+  float k=vH.x<.5?abs(fract(q.y/.030)-.5)*2.:vH.x<1.5?max(abs(fract((q.x+q.y)/.036)-.5),abs(fract((q.x-q.y)/.036)-.5))*2.:vH.x<2.5?abs(fract(q.x/.026)-.5)*2.:max(abs(fract(q.x/.052)-.5),abs(fract(q.y/.024)-.5))*2.; float f=clamp(w/.018,0.,1.),b=mix(smoothstep(.52,.74,k),.38,f); return vec3(mix(.0025,.055,b),mix(.7,.22,b),b*.55); }
+// which piece lies here, at four spots around the dot: next to each other when close, spread over what the dot covers when far
+vec4 at_(ivec3 t,vec2 g,vec2 f,float w,out vec2 fw){ float n=w/.0088; if(n<1.1){ fw=smoothstep(.12,.88,f); return vec4(texelFetch(tCar,t,0).a,texelFetch(tCar,t+ivec3(1,0,0),0).a,texelFetch(tCar,t+ivec3(0,1,0),0).a,texelFetch(tCar,t+ivec3(1,1,0),0).a); } fw=vec2(.5); vec2 o=vec2(.27,.23)*min(n,9.); ivec2 hi=ivec2(639,271); return vec4(texelFetch(tCar,ivec3(clamp(ivec2(g+.5+o*vec2(-1.,-1.)),ivec2(0),hi),t.z),0).a,texelFetch(tCar,ivec3(clamp(ivec2(g+.5+o*vec2(1.,-1.)),ivec2(0),hi),t.z),0).a,texelFetch(tCar,ivec3(clamp(ivec2(g+.5+o*vec2(-1.,1.)),ivec2(0),hi),t.z),0).a,texelFetch(tCar,ivec3(clamp(ivec2(g+.5+o),ivec2(0),hi),t.z),0).a); }
+// lamps: 0 the dark house of a headlamp, 1 lens, 2 white line, 3 tail, 4 brakes only, 5 indicator, 6 reversing, 7 reflector -> colour, metal; the light it gives
+vec4 lamp_(float id,vec2 q,float d,float w,out vec3 l){ float on=vI.x,br=vI.y,am=vL.x<0.?vI.z:vI.w; l=vec3(0.); float loop=mix(.45,smoothstep(.0045,.0075,d)*smoothstep(.0185,.0145,d),smoothstep(.02,.004,w)),pr=mix(.5,abs(fract(q.x/.016)-.5)+abs(fract(q.y/.016)-.5),smoothstep(.008,.002,w));
+  if(id<.5) return vec4(vec3(.030,.032,.036)+smoothstep(.35,.5,abs(fract(q.x/.024)-.5))*smoothstep(.006,.002,w)*.05,.25);
+  if(id<1.5){ l=vec3(1.,.93,.80)*(10.*on+.05); return vec4(vec3(.62,.66,.70),.35); }
+  if(id<2.5){ l=vec3(.92,.97,1.)*(.55+3.2*on); return vec4(.72,.74,.76,0.); }
+  if(id<3.5){ l=vec3(1.,.022,.010)*(on*(.55+3.4*loop)+br*(5.+7.*loop)); return vec4(mix(vec3(.17,.005,.005),vec3(.55,.018,.014),loop*.75+.25*pr),0.); }
+  if(id<4.5){ l=vec3(1.,.022,.010)*br*11.; return vec4(.13,.004,.004,0.); }
+  if(id<5.5){ l=vec3(1.,.40,.02)*am*8.; return vec4(mix(vec3(.30,.105,.012),vec3(.52,.20,.025),pr),0.); }
+  if(id<6.5) return vec4(mix(vec3(.34,.35,.36),vec3(.62,.63,.64),pr),0.);
+  return vec4(mix(vec3(.17,.004,.004),vec3(.46,.012,.010),pr),0.); }
+// what the sheet says about this dot. returns how much of it is bare paint
+float skin_(inout vec3 alb,inout float ro,inout float me,inout vec3 em,out float gl){
+  vec2 m=vH.yz,q=vUv.xy*m,dx=dFdx(q),dy=dFdy(q); float w=sqrt(max(dot(dx,dx),dot(dy,dy))),e=clamp(w*.62,.0009,.04)/.04; vec4 s=texture(tCar,vUv)*2.0079-1.0079; vec3 k=clamp(.5+.5*s.rgb/e,0.,1.); gl=0.;
+  float bare=(1.-k.r)*(1.-k.g)*(1.-k.b); if(bare>.995) return 1.; vec2 g=clamp(vUv.xy*vec2(640.,272.)-.5,vec2(0.),vec2(638.,270.)); ivec3 t=ivec3(ivec2(g),int(vUv.z+.5)); vec2 f=fract(g); vec3 a=vec3(0.); float r=.3,mt=0.;
+  vec2 fw; if(k.g>.004){ vec4 id=mod(floor(at_(t,g,f,w,fw)*63.75+.5),8.); vec3 o=trim_(id.x,q,w); if(any(notEqual(id.xyz,id.yzw))) o=mix(mix(o,trim_(id.y,q,w),fw.x),mix(trim_(id.z,q,w),trim_(id.w,q,w),fw.x),fw.y); a=o.x<0.?alb*.72:vec3(o.x); r=o.y; mt=o.z; }
+  // glass, nearly black from outside, with the paler band of the film along the top of it
+  if(k.r>.004){ float in_=clamp(s.r*.04/.03,0.,1.); a=mix(a,mix(vec3(.004),vec3(.0045,.0065,.0065),in_),k.r); r=mix(r,.05,k.r); mt*=1.-k.r; gl=k.r; { float fl=fract(vE.w*5.3); em+=k.r*cabin_(normalize(vW-cameraPosition),vUv.x<vH.w?.42:.10+.26*fl*fl); } }
+  if(k.b>.004){ vec4 id=floor(at_(t,g,f,w,fw)*7.96875+.03); float d=s.b*.04; vec3 l; vec4 c=lamp_(id.x,q,d,w,l); if(any(notEqual(id.xyz,id.yzw))){ vec3 lb,lc,ld; vec4 cb=lamp_(id.y,q,d,w,lb),cc=lamp_(id.z,q,d,w,lc),cd=lamp_(id.w,q,d,w,ld); c=mix(mix(c,cb,fw.x),mix(cc,cd,fw.x),fw.y); l=mix(mix(l,lb,fw.x),mix(lc,ld,fw.x),fw.y); }
+    a=mix(a,c.rgb*mix(.35,1.,smoothstep(0.,.0035,d)),k.b); r=mix(r,.07,k.b); mt=mix(mt,c.a,k.b); em=mix(em,l,k.b); gl*=1.-k.b; }
+  alb=a; ro=r; me=mt; return bare; }
+`;
 
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body) || o.cockpit ? { STREET: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}) },
-    uniforms: { ...U, tAtlas: o.atlas || v(null), uRect: o.rects || v([new T.Vector4()]), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}) },
+    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body) || o.cockpit ? { STREET: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
-      attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;
+      ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
+      ${o.hull ? HULLV : ''}
       #ifdef VEH
         attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD;
       #endif
-      uniform vec4 uRect[${o.nrect || 1}]; uniform float uNight,uTime,uFlap;
+      ${o.hull ? '' : `uniform vec4 uRect[${o.nrect || 1}];`} uniform float uNight,uTime,uFlap;
       varying vec3 vN; varying vec4 vC; varying vec4 vM; varying vec4 vE; varying vec3 vUv; varying vec2 vK;
       #ifdef COCK
         varying vec3 vO,vOn;
       #endif
-      #ifdef WRECK
+      #if defined(WRECK) && !defined(HULL)
         varying vec3 vL;
       #endif
       #ifdef LEGS
@@ -211,6 +269,9 @@ export function uberMaterial(o = {}) {
       #endif
       ${o.body ? BONES : ''}
       void main(){
+        #if defined(HULL) && !defined(SOLID)
+          hull_(iD.w);
+        #endif
         vec4 p=vec4(position,1.); vec3 n=normal;
         #ifdef LEGS
           { int b_=int(aL.x+.5)*9; vec4 p0=p,n0=vec4(n,0.); if(aL.z>.5){ p.xyz=lg_(b_+6,p0); n=lg_(b_+6,n0); } else { p.xyz=mix(lg_(b_,p0),lg_(b_+3,p0),aL.y); n=mix(lg_(b_,n0),lg_(b_+3,n0),aL.y); } }
@@ -221,7 +282,7 @@ export function uberMaterial(o = {}) {
         #ifdef BODY
           { vec3 q_=p.xyz,n_=n; pose(q_,n_,aX.w,iC); p.xyz=q_; n=n_; }
         #endif
-        #ifdef WRECK
+        #if defined(WRECK) || defined(HULL)
           vL=position;
         #endif
         #ifdef COCK
@@ -234,7 +295,11 @@ export function uberMaterial(o = {}) {
         p=modelMatrix*p; n=normalize(mat3(modelMatrix)*n);
         vec3 c=aC.rgb*aC.rgb; float sp=0.; vec3 e=vec3(0.); float kd=floor(aX.y+.5); vK=vec2(0.);
         #if defined(VEH) && defined(STREET)
-          if(aX.x>1.5&&aX.x<2.5&&aM.x<80.) vK.x=-1.; // lacquered
+          #ifdef HULL
+            if(aM.w>.5) vK.x=-1.;
+          #else
+            if(aX.x>1.5&&aX.x<2.5&&aM.x<80.) vK.x=-1.; // lacquered
+          #endif
         #endif
         #ifdef VEH
           if(aX.x>2.5)
@@ -256,8 +321,14 @@ export function uberMaterial(o = {}) {
           #endif
           } else if(kd==2.) e=vec3(1.,.03,.015)*(on*1.6+iC.y*7.); else if(kd==3.) e=vec3(1.,.03,.015)*iC.y*7.;
           else if(kd==4.) e=vec3(1.,.42,.02)*iC.z*8.; else if(kd==5.) e=vec3(1.,.34,.02)*iC.w*8.;
-          else if(kd==6.) e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+aX.w*.137)); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
+          else if(kd==24.) e=vec3(iB.xy,0.); else if(kd==6.) e=vec3(1.,.74,.42)*on*.55*step(.35,fract(iB.w*7.31+aX.w*.137)); else if(kd==8.) e=c*on*4.; else if(kd==14.) e=c*5.; else if(kd==9.) e=vec3(1.,.8,.55)*on*1.6;
+          #ifdef HULL
+          vI=iC; { vec4 t_=cf_(512+int(iD.w+.5),int(uCarT.y+.5)); vH=vec4(t_.w,t_.x,t_.y,cf_(769+int(iD.w+.5)*2,int(uCarT.y+.5)).x); if(aX.x>.5&&uv.y>.678) vH.yz=vec2(t_.z,2.9); } vLd=(p.xyz-cameraPosition)*mat3(modelMatrix)*mat3(instanceMatrix);
+          if(kd==23.){ if(iD.z<.5) p.xyz=vec3(0.,-90.,0.); e=vec3(1.,.95,.8)*uNight*2.2; }
+          if(aX.z>.5){ float id=aX.z<1.5?iD.x:iD.y; vec4 r=cf_(int(max(id,0.)+.5),int(uCarT.y+.5)+1); vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; if(id<-.5) vK.x=2.; } else if(kd==22.) vUv=vec3(uv,iD.w); else
+          #else
           if(aX.z>.5){ float id=aX.z<1.5?iD.x:aX.z<2.5?iD.y:aX.z<3.5?iD.z:iD.w; vec4 r=uRect[int(id+.5)]; vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; if(id<-.5) vK.x=2.; } else
+          #endif
         #else
           if(kd==8.||kd==14.) e=c*4.; else if(kd==9.) e=vec3(1.,.8,.55)*1.6*uNight;
           if(aX.z>.5){ vec4 r=uRect[int(aX.w+.5)]; vUv=vec3(r.xy+uv*r.zw,0.); vK.x=1.; } else
@@ -265,6 +336,9 @@ export function uberMaterial(o = {}) {
         vUv=vec3(uv,aM.z);
         #ifdef DUST
           vK.y=smoothstep(1.5,.15,position.y);
+          #if defined(USE_INSTANCING) && defined(STREET)
+            if(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz)<.6) vK.y=.20;
+          #endif
         #endif
         vC=vec4(c,aC.a); vM=vec4(aM.x/255.,aM.y/255.,kd,sp); vE=vec4(e,0.); vN=n;
         #ifdef VEH
@@ -283,12 +357,23 @@ export function uberMaterial(o = {}) {
       #ifdef COCK
         varying vec3 vO,vOn; uniform mat4 modelMatrix;
       #endif
-      ${o.wreck ? WRECK : ''}
+      ${o.hull ? HULLF : o.vehicle && !o.prop && !o.body ? RIMF : ''}
+      ${o.wreck ? 'float kz_; uniform float uShat;' + (o.hull ? WRECK.replace('varying vec3 vL;', '') : WRECK) : ''}
       void main(){
         vec3 Vd=cameraPosition-vW; float dist=length(Vd); Vd/=dist;
         vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
         vec3 alb=vC.rgb; float ro=vM.x,me=vM.y; vec3 gEmit=vec3(0.);
+        vec3 ev_=vE.rgb; float ao_=vC.a;
+        #ifdef HULL
+          float bare_=1.,kaca_=0.; vec3 pa_=vC.rgb; float pr_=vM.x;
+        #endif
         if(vK.x>.5){ if(vK.x>1.5) discard; vec4 pt=texture(tAtlas,vUv.xy); vec3 g0=texture(tDet,vec3(vUv.xy*vec2(5.,9.),0.)).rgb*2.; alb=mix(alb*g0*g0,pt.rgb,pt.a); if(vM.z>15.5&&vM.z<16.5) gEmit=pt.rgb*2.6; }
+        #ifdef HULL
+        else if(vM.z>21.5&&vM.z<22.5){ bare_=skin_(alb,ro,me,gEmit,kaca_); }
+        #endif
+        #if defined(VEH) && defined(STREET) && !defined(HULL)
+        else if(vM.z>23.5&&vM.z<24.5){ rim_(alb,ro,me,N,ao_,vE.xy); ev_=vec3(0.); }
+        #endif
         #ifdef COCK
         else if(vUv.x>5000.){ vec3 an=pow(abs(normalize(vOn)),vec3(4.)); an/=an.x+an.y+an.z; vec3 q=vO*vUv.y; vec3 ux=vec3(q.z,-q.y,vUv.z),uy=vec3(q.x,q.z,vUv.z),uz=vec3(q.x,-q.y,vUv.z);
           vec3 dt=(texture(tDet,ux).rgb*an.x+texture(tDet,uy).rgb*an.y+texture(tDet,uz).rgb*an.z)*2.; alb*=dt*dt; vec3 a=texture(tDetN,ux).xyz,b=texture(tDetN,uy).xyz,c=texture(tDetN,uz).xyz; ro=clamp(ro+(a.z*an.x+b.z*an.y+c.z*an.z-.6)*.35,.05,1.);
@@ -310,6 +395,10 @@ export function uberMaterial(o = {}) {
             N=normalize(N+(tt*nx.x+bb*nx.y)*im*smoothstep(45.,18.,dist)); }
         }
         #ifdef WRECK
+          kz_=vM.z;
+          #ifdef HULL
+            if(kaca_>.5&&uShat>.5&&(abs(uHitD.x)>.5?vL.x*uHitD.x<0.&&abs(vL.z-uHitA.z)<.9:uHitD.w>.5?vUv.x<vH.w:vUv.x>.86)) kz_=20.;
+          #endif
           wreck(alb,ro,me,N,gEmit);
         #endif
         #ifdef DUST
@@ -317,10 +406,20 @@ export function uberMaterial(o = {}) {
         #endif
         ro=mix(ro,ro*.55,uWet*.7);
         vec3 c;
-        #if defined(VEH) && defined(STREET)
+        #ifdef HULL
+          if(vK.x<-.5){ float sh_=sunShadow(); c=vec3(0.);
+            #ifdef DUST
+              pa_=mix(pa_,vec3(.30,.245,.18),du*.8);
+            #endif
+            #ifdef WRECK
+              if(bare_>.5) pa_=alb;
+            #endif
+            if(bare_>.004) c+=bare_*coat(pa_,N,Vd,vC.a,sh_,step(.45,fract(vE.w*7.3))*.7*smoothstep(.95,.5,min(pa_.r,min(pa_.g,pa_.b)))); if(bare_<.996) c+=(1.-bare_)*lit(alb,N,Vd,ro,me,vC.a,sh_); } else
+        #endif
+        #if defined(VEH) && defined(STREET) && !defined(HULL)
           if(vK.x<-.5&&me<.3) c=coat(alb,N,Vd,vC.a,sunShadow()*1.,step(.45,fract(vE.w*7.3))*.7*smoothstep(.95,.5,min(alb.r,min(alb.g,alb.b)))*(1.-smoothstep(.2,.5,ro))); else
         #endif
-        c=lit(alb,N,Vd,ro,me,vC.a,sunShadow()); c+=vE.rgb+gEmit;
+        c=lit(alb,N,Vd,ro,me,ao_,sunShadow()); c+=ev_+gEmit;
         c=fog(c,-Vd,dist);
         #ifdef COCK
           gl_FragColor=vec4(c,${ALPHA_BIKE});
@@ -335,8 +434,8 @@ export function uberMaterial(o = {}) {
 export function depthMaterial(o = {}) {
   return new T.ShaderMaterial({
     name: 'depth', colorWrite: false, side: o.side ?? T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 4,
-    uniforms: o.map ? { map: o.map, uTime: U.uTime } : {},
-    vertexShader: /* glsl */`varying vec2 vU; ${o.head || ''} void main(){ vec4 p=vec4(position,1.); vU=uv; ${o.body || ''}
+    uniforms: o.map ? { map: o.map, uTime: U.uTime } : o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)) } : {},
+    vertexShader: /* glsl */`varying vec2 vU; ${o.head || ''} ${o.hull ? 'attribute vec4 iD;' + HULLV : ''} void main(){ ${o.hull ? 'hull_(iD.w); vI=vH=vec4(0.); vL=vLd=vec3(0.);' : ''} vec4 p=vec4(position,1.); vU=uv; ${o.body || ''}
       #ifdef USE_INSTANCING
         p=instanceMatrix*p;
       #endif

@@ -1,6 +1,7 @@
 // Fetches every picture and mesh the ride needs, reporting progress as bytes arrive.
 import { T, U, tex, texArray, half } from './gfx.js';
 import { DEV } from './device.js';
+import { bank } from './mobil.js';
 
 const DIR = new URL('../assets/', import.meta.url).href;
 // file: rough size in KB, so the bar moves honestly even when the server sends no length
@@ -24,5 +25,5 @@ export async function prepare(raw, step = async () => {}) {
   U.tDet.value = texArray(raw['detail.jpg']); await step(); U.tDetN.value = texArray(raw['detail_n.jpg']); await step(); U.tMacro.value = U.tNoi.value = tex(raw['macro.jpg']);
   a.ground = { asphalt: tex(raw['asphalt.jpg'], S), asphaltN: tex(raw['asphalt_n.jpg']), dirt: tex(raw['dirt.jpg'], S), dirtN: tex(raw['dirt_n.jpg']), grass: tex(raw['grass.jpg'], S) }; a.clouds = tex(raw['clouds.jpg']); a.dial = tex(raw['dial.webp'], C);
   const V = l => l.map(r => new T.Vector4(...r)); a.decals = tex(await half(raw['decals.webp']), C); await step(); a.decalRects = V(raw['decals.json'].list); a.decalSets = raw['decals.json'].sets; a.signs = tex(await half(raw['signs.webp']), C); await step(); a.signRects = V(raw['signs.json'].list); a.signSets = raw['signs.json'].sets;
-  a.foliage = tex(await half(raw['foliage.webp']), { clamp: true, aniso: 4 }); await step(); a.foliageN = raw['foliage_n.webp'] ? tex(raw['foliage_n.webp'], { clamp: true }) : null; await step(); a.bikes = raw['bikes.json']; a.bsd = raw['bsd.json']; a.people = raw['people.json']; a.land = raw['bsdland.webp']; a.cockpit = raw['cockpit.json']; return a;
+  a.foliage = tex(await half(raw['foliage.webp']), { clamp: true, aniso: 4 }); await step(); a.foliageN = raw['foliage_n.webp'] ? tex(raw['foliage_n.webp'], { clamp: true }) : null; await step(); a.bikes = raw['bikes.json']; a.bsd = raw['bsd.json']; a.people = raw['people.json']; a.land = raw['bsdland.webp']; a.cockpit = raw['cockpit.json']; a.mobil = await bank(a.decalRects, step); return a;
 }
