@@ -1,4 +1,5 @@
 // Road deck, shoulders, median and the land either side: one shader, painted from (distance, offset) so markings stay sharp.
+import { DEV } from './device.js';
 import { T, U, V3, L_BACK, VERT_LIB, FRAG_LIB, clamp, lerp, smooth } from './gfx.js';
 import { HALF, concreteAt } from './lane.js';
 import { TUN } from './bsdmap.js';
@@ -13,7 +14,7 @@ export const SHOULDER = 5.25;
 export const LAND = { tLand: { value: null }, uLand: { value: new T.Vector4(0, 0, 0, 0) } }; // red asphalt, green water, blue paving (half: bare soil); x0, z0, 1/w, 1/h
 export function groundMaterial(t) {
   return new T.ShaderMaterial({
-    name: 'ground', uniforms: { ...U, ...LAND, tAsp: { value: t.asphalt }, tAspN: { value: t.asphaltN }, tDirt: { value: t.dirt }, tDirtN: { value: t.dirtN }, tGrass: { value: t.grass } },
+    name: 'ground', defines: DEV.safe ? { STREET: 1 } : {}, uniforms: { ...U, ...LAND, tAsp: { value: t.asphalt }, tAspN: { value: t.asphaltN }, tDirt: { value: t.dirt }, tDirtN: { value: t.dirtN }, tGrass: { value: t.grass } },
     vertexShader: VERT_LIB + /* glsl */`
       attribute vec3 aS; attribute vec4 aB,aD,aE; attribute vec4 aG; varying vec3 vN,vS; varying vec4 vB,vD,vE; varying vec4 vG;
       void main(){ vec4 p=modelMatrix*vec4(position,1.); vN=normal; vS=aS; if(aS.z>3.5) vS=vec3(aS.xy+vec2(modelMatrix[3].z,modelMatrix[3].x),2.); vB=aB; vD=aD; vE=aE; vG=aG; sun_coords(p.xyz,normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
@@ -32,15 +33,15 @@ export function groundMaterial(t) {
         c=mix(c,mix(vec3(.17,.105,.055),vec3(.10,.105,.035),mb.r)*(.55+1.1*dt.r),vD.z*smoothstep(2.8,6.,o+n));
         if(vG.x>1.5){ // city verge: gutter stone, a bed for the hedge, a footpath, then lawn. Kind 0 grey slabs, 1 stamped terracotta, 2 lawn only, 3 bare earth, 4 red pavers set back, 5 paved throughout
           float ty=floor(vG.x-1.5); bool bata=ty>.5&&ty<1.5,open=ty>1.5&&ty<3.5,back=ty>3.5&&ty<4.5,full=ty>4.5; float p0=open?99.:back?2.5:full?.3:1.35,p1=open?98.:bata?4.25:back?4.5:full?7.5:3.35,l0=open||back?.26:p1;
-          vec3 lw=texture2D(tGrass,uv).rgb*mix(vec3(.80,.98,.62),vec3(1.30,1.10,.72),smoothstep(.45,.85,mac.r+.2*mb.r)); lw=mix(lw,dt*.9,smoothstep(.70,.95,mb.r+mac.r*.25)*.5); if(dist>60.) lw=mix(lw,vec3(.10,.125,.038)*(.6+1.*mb.r),smoothstep(60.,170.,dist)*.6);
+          vec3 lt=texture2D(tGrass,uv).rgb; lt=mix(vec3(.112,.118,.040),lt,.66); vec3 lw=lt*mix(vec3(1.22,1.38,1.12),vec3(1.96,1.62,1.42),smoothstep(.38,.92,mac.r+.2*mb.r)*.85); lw=mix(lw,dt*vec3(.72,.60,.46),smoothstep(.74,1.0,mb.r+mac.r*.25)*.42); if(dist>60.) lw=mix(lw,vec3(.10,.125,.038)*(.6+1.*mb.r),smoothstep(60.,170.,dist)*.6);
           if(ty>2.5&&ty<3.5) lw=mix(lw,mix(dt*vec3(.74,.62,.52),vec3(.24,.17,.10)*(.5+.9*mb.r),lf*.8),.62+.34*smoothstep(.30,.62,mac.b+mb.r*.35));
-          float w=max(fwidth(s),.004),wo=max(fwidth(o),.002); float jt=max((1.-smoothstep(.010,.010+w,abs(fract(s/1.2+.5)-.5)*1.2))*clamp(1.-w*2.,0.,1.),0.); vec3 sl=mix(vec3(.40,.385,.350),vec3(.50,.485,.45),hash(vec2(floor(s/1.2),2.))*.6+mac.r*.4)*(.80+.40*mb.r); sl*=1.-.5*jt;
+          float w=max(fwidth(s),.004),wo=max(fwidth(o),.002); float jt=max((1.-smoothstep(.010,.010+w,abs(fract(s/1.2+.5)-.5)*1.2))*clamp(1.-w*2.,0.,1.),0.); float sg=hash(vec2(floor(s/1.2),2.)); vec3 sl=mix(vec3(.205,.195,.174),vec3(.290,.278,.252),sg*.55+mac.r*.45)*(.76+.46*mb.r); sl*=1.-.55*jt; sl*=1.-.34*smoothstep(.52,.86,mb.r*.55+mac.b*.9+sg*.15); sl=mix(sl,vec3(.085,.095,.045)*(.6+mb.r),.5*smoothstep(.30,.0,min(o-p0,p1-o))*smoothstep(.35,.7,mb.r)); sl*=.93+.14*dt.r/.5;
           if(bata||back||full){ float k=bata?.46:back?.21:.40; vec2 q=vec2(s/(k*2.),o/k); q.x+=.5*mod(floor(q.y),2.); vec2 f=abs(fract(q)-.5); float fq=clamp(1.-(fwidth(q.x)+fwidth(q.y))*1.6,0.,1.),h=mix(.5,hash(floor(q)),fq),j=smoothstep(.455,.49,max(f.x*1.02,f.y))*fq;
             sl=(bata?mix(vec3(.165,.075,.052),vec3(.285,.140,.095),h*.7+mac.r*.3):back?mix(vec3(.24,.105,.070),vec3(.36,.175,.120),h):mix(vec3(.29,.275,.25),vec3(.39,.37,.34),h))*(.74+.5*mb.r)*(1.-.45*j);
             if(bata){ float b=max(max(1.-smoothstep(.20,.20+wo,o-p0),1.-smoothstep(.20,.20+wo,p1-o)),(1.-smoothstep(.13,.13+w,abs(fract(s/6.)-.5)*6.))*clamp(1.-w*1.5,0.,1.)); sl=mix(sl,vec3(.43,.395,.34)*(.74+.4*mb.r),b); } }
-          vec3 kb=vec3(.40,.375,.335)*(.62+.6*mb.r); vec3 bed=dt*vec3(.62,.55,.50);
+          vec3 kb=vec3(.285,.268,.238)*(.62+.6*mb.r)*(.9+.2*hash(vec2(floor(s/1.),5.)))*(1.-.5*clamp(1.-smoothstep(.006,.006+w,abs(fract(s)-.5)),0.,1.)*clamp(1.-w*2.,0.,1.)); vec3 bed=dt*vec3(.46,.37,.31);
           c=kb; c=mix(c,bed,clamp((o-.26)/wo+.5,0.,1.)); float sw=clamp((o-p0)/wo+.5,0.,1.)*clamp((p1-o)/wo+.5,0.,1.); c=mix(c,lw,clamp((o-l0)/wo+.5,0.,1.)); c=mix(c,sl,sw); nn*=1.-.85*max(sw,1.-smoothstep(.2,.3,o)); ro=mix(.95,.85,sw);
-          if(uLand.z>0.){ vec3 lc=texture2D(tLand,(vW.xz-uLand.xy)*uLand.zw).rgb; float as_=smoothstep(.36,.60,lc.r+(mb.r-.5)*.08),wt=smoothstep(.42,.60,lc.g),pv=smoothstep(.60,.82,lc.b),bs=smoothstep(.22,.42,lc.b)*(1.-pv)*smoothstep(3.3,4.4,o);
+          if(uLand.z>0.){ vec3 lc=texture2D(tLand,(vW.xz-uLand.xy)*uLand.zw).rgb; float dp=max(smoothstep(.15,.5,vD.w),smoothstep(vB.y-.8,vB.y+.3,o+(mb.r-.5)*1.2)); lc.rb*=dp; float as_=smoothstep(.36,.60,lc.r+(mb.r-.5)*.08),wt=smoothstep(.42,.60,lc.g),pv=smoothstep(.60,.82,lc.b),bs=smoothstep(.22,.42,lc.b)*(1.-pv)*smoothstep(3.3,4.4,o);
             vec3 so_=mix(dt*vec3(1.05,.92,.80),lw,smoothstep(.45,.75,mac.r+mb.r*.3)*.6); c=mix(c,so_,bs); vec2 pb=vW.xz/.6; vec2 pj=abs(fract(pb)-.5); float pw=clamp(1.-fwidth(pb.x)*2.5,0.,1.); vec3 pc=mix(vec3(.30,.285,.262),vec3(.37,.352,.322),hash(floor(pb))*pw+mac.r*.5*(1.-.5*pw))*(.80+.36*mb.r); pc*=1.-.45*pw*smoothstep(.455,.49,max(pj.x,pj.y)); c=mix(c,pc,pv*smoothstep(3.2,3.6,o)); 
             vec3 sa=mix(texture2D(tAsp,vW.xz/3.,7.).rgb,texture2D(tAsp,vW.xz/3.).rgb,.5)*vec3(1.04,.985,.88)*(.80+.36*mac.r); c=mix(c,sa,as_); ro=mix(ro,.88,max(as_,pv)); nn*=1.-.7*max(as_,pv); c=mix(c,vec3(.035,.050,.036),wt); wat=wt; ro=mix(ro,.05,wt); } }
         else if(vG.x>.01&&o<3.2){ // hardened shoulder, pale and dusty, cast in bays
@@ -51,14 +52,14 @@ export function groundMaterial(t) {
           vec2 b=vec2(s/.42,(o-1.5)/.42); b.x+=.5*mod(floor(b.y),2.); vec2 id=floor(b); float w=fwidth(b.y)+fwidth(b.x); vec2 f=abs(fract(b)-.5); float j=smoothstep(.47,.49,max(f.x,f.y))*clamp(1.-w*3.,0.,1.);
           float hz=hash(id); vec3 pv=mix(vec3(.30,.275,.25),vec3(.35,.20,.15),step(.62,hash(vec2(floor(o/1.26),3.))))*(.72+.4*mix(hz,.5,clamp(w*2.,0.,1.))+.3*(mac.r-.5)); pv*=1.-.6*j; pv=mix(pv,dt*.7,smoothstep(.45,.9,mb.r)*.5);
           float e=smoothstep(1.5,1.56,o)*vB.z; float kb=smoothstep(1.86,1.80,o); pv=mix(pv,mix(vec3(.46),vec3(.035),step(.5,fract(s/2.)))*(.6+.5*mb.r),kb); c=mix(c,pv,e); nn*=1.-.85*e; ro=mix(ro,.82,e); }
-        if(vB.y>.01&&o>8.){ // rice plots or fish ponds behind earth bunds
+        if(vG.x<1.5&&vB.y>.01&&o>8.){ // rice plots or fish ponds behind earth bunds
           vec2 sz=vec2(40.,24.); vec2 q=vec2(s,o-9.)/sz; q.y+=.18*sin(s*.0131+1.); vec2 id=floor(q),f=fract(q); vec2 e=min(f,1.-f)*sz; float bund=smoothstep(.75,.3,min(e.x,e.y)+(mb.r-.5)*.7);
           float h=hash(mod(id,vec2(24.,97.))+3.),h2=hash(mod(id,vec2(24.,97.))+9.);
           float fl=step(h,vB.w); vec3 rice=mix(vec3(.065,.135,.018),vec3(.125,.190,.028),h2); rice=mix(rice,vec3(.36,.27,.07),smoothstep(.70,.95,h2+vG.y*.3)); float tex=dot(texture2D(tGrass,uv).rgb,vec3(.33))*7.; rice*=(.52+.62*clamp(tex,0.,1.6))*(.8+.4*mac.r);
           float row=sin(o*21.)*.5+.5; rice*=mix(1.,.72+.42*row,clamp(1.-fwidth(o*21.)*.5,0.,1.));
           float sprout=fl*step(.45,h2)*(1.-smoothstep(.2,.9,vB.w)); vec3 pond=mix(vec3(.045,.042,.030),vec3(.06,.105,.02),sprout*.55*clamp(tex,0.,1.));
           float k=vB.y*smoothstep(8.6,9.6,o+n*.3); c=mix(c,mix(gr*.9,mix(rice,pond,fl),1.-bund),k); wat=fl*(1.-bund)*k*(1.-sprout*.35); nn*=1.-wat; }
-        if(vD.w>.01&&vS.z<2.5&&vS.z>1.5){ float bh=smoothstep(9.,15.,o+n*2.)*vD.w; c=mix(c,vec3(.43,.36,.255)*(.7+.5*dt.r),bh); float sh=smoothstep(26.,31.,o+n*2.)*vD.w; c=mix(c,c*.5,sh); ro=mix(ro,.35,sh); }
+        if(vG.x<1.5&&vD.w>.01&&vS.z<2.5&&vS.z>1.5){ float bh=smoothstep(9.,15.,o+n*2.)*vD.w; c=mix(c,vec3(.43,.36,.255)*(.7+.5*dt.r),bh); float sh=smoothstep(26.,31.,o+n*2.)*vD.w; c=mix(c,c*.5,sh); ro=mix(ro,.35,sh); }
       }
       void main(){
         if(abs(vG.w-4.4)>.03&&abs(vW.x+725.)<150.&&abs(vW.z-125.)<30.){ float u=(vW.x+725.)/160.; float z=vW.x<-725.?${path(TUN.zw)}:${path(TUN.ze)}; if(abs(vW.z-z)<${gl(CUT.w)}&&(vW.x>${gl(CUT.a[0])}&&vW.x<${gl(CUT.a[1])}||vW.x>${gl(CUT.b[0])}&&vW.x<${gl(CUT.b[1])})) discard; }
@@ -68,14 +69,14 @@ export function groundMaterial(t) {
         float nl=hw>5.?two?4.:3.:2.,ax2=abs(mod(d+hw-.475,(hw*2.-.95)/nl)-(hw-.475)/nl); vec3 c=vec3(.2); float ro=.9,wat=0.,ao=1.; vec2 nn=vec2(0.);
         if(zone>1.5) land(s,d,mac,mb,dist,c,ro,nn,wat);
         else if(zone>.5){ // kerb and median
-          float bl=step(.5,fract(s/2.)); vec3 kb=mix(vec3(.50,.495,.465),vec3(.03),bl); if(city) kb=vec3(.40,.375,.335); kb=mix(kb,vec3(.21,.18,.145),smoothstep(.42,.75,mb.r+mac.r*.3)*(city?.4:.85)); kb*=.72+.4*mb.r; ao=mix(.55,1.,smoothstep(0.,.16,d));
+          float bl=step(.5,fract(s/2.)); vec3 kb=mix(vec3(.50,.495,.465),vec3(.03),bl); if(city) kb=vec3(.285,.268,.238); kb=mix(kb,vec3(.21,.18,.145),smoothstep(.42,.75,mb.r+mac.r*.3)*(city?.4:.85)); kb*=.72+.4*mb.r; ao=mix(.55,1.,smoothstep(0.,.16,d));
           vec3 l; float r2; vec2 n2; float w2; land(s,d+6.,mac,mb,dist,l,r2,n2,w2); if(!city) l=mix(l,texture2D(tDirt,vec2(d,s)*.25).rgb*.62,smoothstep(.35,.7,mac.r));
           float in_=smoothstep(.36,.40,d); c=mix(kb,l,in_); ro=.86; nn=n2*in_; }
         else {
           vec3 me=mac,mf=mb; if(two&&d>0.){ me=texture2D(tMacro,vec2(-d,s)/32.).rgb; mf=texture2D(tMacro,vec2(-d,s)/7.5+.37).rgb; } // mirrored, so the edge meets the far shoulder
           float hd=city?1.6:vG.x*.8; float n=((me.r-.5)*1.15+(mf.r-.5)*.75)*(1.-hd*.75); float edge=city?clamp(so/max(fwidth(so),.002)+.5,0.,1.):smoothstep(-.10,.42-.34*hd,so+n*.62);
           if(edge<.999){ vec2 uv=vec2(d,s)/3.; vec3 as=mix(texture2D(tAsp,uv,7.).rgb,texture2D(tAsp,uv).rgb,city?.55:1.); vec3 an=texture2D(tAspN,uv).xyz; float x=abs(d),fr=vE.z; float lw=(hw*2.-.95)/nl; float ax=abs(mod(d+hw-.475,lw)-lw*.5);
-            as*=mix(1.05,.86,fr)*(city?vec3(1.13,1.035,.845):vec3(1.03,.985,.985)); as*=mix(.80+.40*mac.r,.93+.14*mac.r,fr); float tr=pad?.25:exp(-sq((ax-.80)/.30)); as*=1.-.15*tr; as*=1.-(pad?.05:.18)*exp(-sq(ax/.30))*(.35+mb.r); as+=vec3(.022,.021,.020)*smoothstep(.58,.80,texture2D(tMacro,vec2(d*.42,s*.030)).r)*(.4+as.r*6.)*fr; // pale scuffs drawn out by traffic
+            as*=mix(1.05,.86,fr)*(city?vec3(1.06,1.02,.945):vec3(1.03,.985,.985)); as*=mix(.80+.40*mac.r,.93+.14*mac.r,fr); float tr=pad?.25:exp(-sq((ax-.80)/.30)); as*=1.-.15*tr; as*=1.-(pad?.05:.18)*exp(-sq(ax/.30))*(.35+mb.r); as+=vec3(.022,.021,.020)*smoothstep(.58,.80,texture2D(tMacro,vec2(d*.42,s*.030)).r)*(.4+as.r*6.)*fr; // pale scuffs drawn out by traffic
             float pt=mac.b*step(x,hw)*(1.-.75*fr); as=mix(as,as*mix(.52,.90,fr)+.004,pt*.8); as*=1.-.62*mac.g*(1.-.7*pt)*(1.-.85*fr);
             ro=mix(.90,an.z,mix(.7,.30,fr))-.06*tr-.02*fr; nn=(an.xy*2.-1.)*(1.-.35*tr)*.9;
             if(vE.y>.5){ // rigid pavement: bays of five metres, tar in the joints
@@ -89,13 +90,13 @@ export function groundMaterial(t) {
           }
           if(edge>.001){ vec3 l; float r2; vec2 n2; float w2; land(s,so,me,mf,dist,l,r2,n2,w2); c=mix(c,l,edge); ro=mix(ro,r2,edge); nn=mix(nn,n2,edge); ao*=1.-.21*edge*(1.-edge)*4.; }
         }
-        float pudl=0.,wet=uWet*(1.-smoothstep(3.,8.,so)*.5); if(wet>.001){ float pud=smoothstep(.55,.66,mac.r*.75+mb.r*.32+(zone<.5?.12*exp(-sq((ax2-.8)/.35)):0.))*wet; pudl=pud; c*=1.-.58*wet; ro=mix(ro,mix(.34,.045,pud),wet); nn*=1.-.93*pud-.3*wet*(1.-pud); if(pud>.01){ vec2 rp=vW.xz*3.; float t=uTime*2.; vec2 id=floor(rp); float ph=fract(t+hash(id)); float rr=length(fract(rp)-.5); nn+=normalize(fract(rp)-.5+1e-4)*sin((rr-ph*.6)*42.)*smoothstep(.12,.0,abs(rr-ph*.6))*(1.-ph)*.10*pud*step(dist,24.); } }
+        float pudl=0.,wet=uWet*(1.-smoothstep(3.,8.,so)*.5); if(wet>.001){ float pud=smoothstep(.53,.72,mac.r*.75+mb.r*.32+(zone<.5?.12*exp(-sq((ax2-.8)/.35)):0.))*wet; pudl=pud; c*=1.-.58*wet; ro=mix(ro,mix(.34,.045,pud),wet); nn*=1.-.93*pud-.3*wet*(1.-pud); if(pud>.01){ vec2 rp=vW.xz*3.; float t=uTime*2.; vec2 id=floor(rp); float ph=fract(t+hash(id)); float rr=length(fract(rp)-.5); nn+=normalize(fract(rp)-.5+1e-4)*sin((rr-ph*.6)*42.)*smoothstep(.12,.0,abs(rr-ph*.6))*(1.-ph)*.10*pud*step(dist,24.); } }
         nn*=smoothstep(70.,16.,dist)*.55;
         if(wat>.01){ float t=uTime; vec2 q=vW.xz; nn=mix(nn,vec2(sin(q.x*1.7+t*1.1)+sin(q.y*2.3-t*.9+q.x),cos(q.y*1.9+t)+sin(q.x*2.9-t*1.3))*.012,wat); ro=mix(ro,.045,wat); }
-        N=normalize(N-R*nn.x-F*nn.y);
+        if(city&&zone<.5&&!pad&&so>0.&&so<.052){ N=normalize(R*(d<0.?1.:-1.)+vec3(0.,.35,0.)); c*=.82; } N=normalize(N-R*nn.x-F*nn.y);
         vec3 o=lit(c,N,Vd,ro,0.,ao,sunShadow());
         if(uNight>.001&&vG.z>.02&&dist>55.){ float x=zone>1.5?(two?(zone>2.5?d+.4:d+8.2):d+6.9):two?d-3.9:d-2.7,q=s-40.*floor(s/40.+.5),r2=q*q+x*x+79.; o+=c*uLampC*vG.z*smoothstep(55.,85.,dist)*smoothstep(.12,.75,8.9*inversesqrt(r2))*8.9*inversesqrt(r2)/(r2+34.); }
-        float mir=wet>.001?wet*clamp(.40+.60*pudl,0.,1.)*(zone<.5?1.:.55)*(1.-smoothstep(.0,.6,1.-N.y)*.0):0.; mir=max(mir,wat*.9); gl_FragColor=vec4(fog(o,-Vd,dist),1.-mir*.97*smoothstep(130.,70.,dist));
+        float mir=wet>.001?wet*clamp(.40+.60*pudl,0.,1.)*(zone<.5?(city?smoothstep(.10,-.02,so):1.):(city?0.:.55)):0.; mir=max(mir,wat*.9); gl_FragColor=vec4(fog(o,-Vd,dist),1.-mir*.97*smoothstep(130.,70.,dist));
       }`,
   });
 }
@@ -116,14 +117,14 @@ const OUT = [SHOULDER, 6.6, 8.2, 10, 13, 18, 26, 38, 56, 85, 140, 260];
 // o: { len, lim(s, side) } for pieces that are not a full tile or must stop short of a crossing road
 export function buildGround(path, s0, origin, o = {}) { // o.gaps: [[distance, half length]] openings in the median
   const LEN = o.len || CHUNK, n0 = Math.max(3, Math.round(LEN / 5)), at = Array.from({ length: n0 + 1 }, (_, i) => s0 + LEN * i / n0), gapAt = v => o.gaps?.find(g => Math.abs(v - g[0]) < g[1]); for (const g of o.gaps || []) for (const e of [-g[1] - .02, -g[1] + .02, g[1] - .02, g[1] + .02]) if (g[0] + e > s0 + .01 && g[0] + e < s0 + LEN - .01) at.push(g[0] + e); for (const [q, k] of o.noses || []) for (const t of [.1, .32, .7, 1.2, 1.75, 2.3]) if (q + k * t > s0 + .01 && q + k * t < s0 + LEN - .01) at.push(q + k * t); if (o.split) for (const e of [o.split[0] - .02, o.split[0] + .02, o.split[1] - .02, o.split[1] + .02]) if (e > s0 + .01 && e < s0 + LEN - .01) at.push(e); for (const g of o.cuts || []) for (const e of [g.f0 - .02, g.f0 + .02, g.f1 - .02, g.f1 + .02]) if (e > s0 + .01 && e < s0 + LEN - .01) at.push(e); at.sort((a, b) => a - b); const rows = at.length - 1, p = [], n = [], S = [], B = [], D = [], E = [], Gg = [], ix = [], base = Math.floor(s0 / WRAP) * WRAP, L = {}, P = {};
-  let nv = 0, conc = 0, solid = 0, H = HALF, cl = 0, cr = 0, opn = 0, spl = 0; const strips = []; // each strip: list of rows of vertex ids
-  const KD = o.kinds || [0, 0, 0], add = (id, r, x, y, z, nx, ny, nz, s, d, zone, th) => { (strips[id] ??= [])[r] ??= []; strips[id][r].push(nv++); p.push(x, y, z); n.push(nx, ny, nz); S.push(s, d, zone); B.push(L.grass, L.paddy, L.pave, L.wet); D.push(Math.cos(th), Math.sin(th), L.wood, L.sea); const wo = id === 0 && cl || id === 2 && cr, go = (id === 0 || id === 2) && opn; E.push(L.dual + (L.uni ? .2 : 0), conc, L.fresh, wo ? go ? 4 : 2 : go || id === 0 && spl ? 3 : solid); Gg.push(L.hard > 1.5 ? L.hard + KD[id === 1 ? 1 : id === 0 || id === 3 ? 0 : 2] : L.hard, L.dry, L.lamp, H); };
+  let nv = 0, conc = 0, solid = 0, H = HALF, cl = 0, cr = 0, opn = 0, spl = 0, mL = 0, mR = 0; const strips = []; // each strip: list of rows of vertex ids
+  const KD = o.kinds || [0, 0, 0], add = (id, r, x, y, z, nx, ny, nz, s, d, zone, th) => { (strips[id] ??= [])[r] ??= []; strips[id][r].push(nv++); p.push(x, y, z); n.push(nx, ny, nz); S.push(s, d, zone); const lf = id === 0 || id === 3, cy_ = L.city > .5; B.push(L.grass, cy_ ? (o.deeps ? o.deeps[lf ? 0 : 1] : 0) : L.paddy, L.pave, L.wet); D.push(Math.cos(th), Math.sin(th), L.wood, cy_ ? (id === 1 ? 1 : (lf ? mL : mR) ? 1 : 0) : L.sea); const wo = id === 0 && cl || id === 2 && cr, go = (id === 0 || id === 2) && opn; E.push(L.dual + (L.uni ? .2 : 0), conc, L.fresh, wo ? go ? 4 : 2 : go || id === 0 && spl ? 3 : solid); Gg.push(L.hard > 1.5 ? L.hard + KD[id === 1 ? 1 : id === 0 || id === 3 ? 0 : 2] : L.hard, L.dry, L.lamp, H); };
   for (let r = 0; r <= rows; r++) {
     const s = at[r], open = gapAt(s); path.at(s, P); path.look(s, L); H = L.hw || HALF; const cy = L.city > .5, c = Math.cos(P.th), sn = Math.sin(P.th), ss = s - base, u = L.dual, m = L.med * u, W = H * u, dB = H + 2 * m + W; conc = concreteAt(s0 + LEN / 2, L.conc); solid = Math.abs(P.k) > 1 / 520 || Math.sin(Math.floor((s0 + 1) / 300) * 12.9898) * 43758.5453 % 1 > .30 ? 1 : 0;
     const put = (id, d, h, slope, coord, zone) => { const g = P.g, nx = -slope * c - g * sn, nz = -slope * sn + g * c, l = Math.hypot(nx, 1, nz); add(id, r, P.x + c * d - origin.x, P.y + h - origin.y, P.z + sn * d - origin.z, nx / l, 1 / l, nz / l, ss, coord, zone, P.th); };
     const wob = Math.sin(s * .37) * .025 + Math.sin(s * .91) * .015;
     opn = open ? 1 : 0; spl = o.split && s > o.split[0] && s < o.split[1] ? 1 : 0; const cut = q => cy && o.cuts?.some(g => g.side === q && s > g.f0 && s < g.f1); cl = cut(-1); cr = cut(1);
-    const ml = cy && o.mouth?.(s, -1), mr = cy && o.mouth?.(s, 1), CC = [[SHOULDER, -.2], [2.6, -.2], [.05, -.10], [0, -.03]], CV = [[SHOULDER, .13], [2.6, .13], [.05, .13], [0, -.03]], CM = [[SHOULDER, .02], [2.6, -.02], [.05, -.03], [0, -.03]], DK = [[.32, .05], [.05, .05], [0, -.03]], V = o.deck ? DK : cl ? CC : cy ? ml ? CM : CV : [[SHOULDER, -.10], [2.6, -.075 + wob], [.35, -.055 + wob * .5], [0, -.03]]; // verge, from the outside in
+    const ml = mL = cy && o.mouth?.(s, -1), mr = mR = cy && o.mouth?.(s, 1), CC = [[SHOULDER, -.2], [2.6, -.2], [.05, -.10], [0, -.03]], CV = [[SHOULDER, .13], [2.6, .13], [.05, .13], [0, -.03]], CM = [[SHOULDER, .02], [2.6, -.02], [.05, -.03], [0, -.03]], DK = [[.32, .05], [.05, .05], [0, -.03]], V = o.deck ? DK : cl ? CC : cy ? ml ? CM : CV : [[SHOULDER, -.10], [2.6, -.075 + wob], [.35, -.055 + wob * .5], [0, -.03]]; // verge, from the outside in
     for (const [d, h] of [...V.map(([a, b]) => [-H - a, b]), [0, 0], [H, -.03]]) put(0, d, h, 0, d, 0);
     const a = H, b = H + 2 * m, z = smooth(.25, .7, u), hh = h => lerp(-.09, h, z), rc = Math.min(m, 2.2), tip = m > .3 && !open ? (o.noses || []).reduce((w, [q, k]) => { const t = (s - q) * k; return t > -.001 && t < rc ? Math.max(w, rc - Math.sqrt(Math.max(0, rc * rc - (rc - t) ** 2))) : w; }, 0) : 0, c0 = Math.min(a + tip, (a + b) / 2 - .24), c1 = Math.max(b - tip, (a + b) / 2 + .24); // the ends of a median are rounded, asphalt fills the corners
     const kb = [[a, -.03, 0, -9, .25], [c0, -.03, 0, -9, .25], [c0, -.03, 0, -9, 1], [c0, hh(.16), .19, -9, 1], [c0 + .05 * z, hh(.19), .25, -.4, 1], [c0 + .2 * z, hh(.19), .40, 0, 1], [(a + b) / 2, hh(.25), .40 + (c1 - c0) / 2, 0, 1], [c1 - .2 * z, hh(.19), .40, 0, 1], [c1 - .05 * z, hh(.19), .25, .4, 1], [c1, hh(.16), .19, 9, 1], [c1, -.03, 0, 9, 1], [c1, -.03, 0, 9, .25], [b, -.03, 0, 9, .25]];

@@ -14,23 +14,24 @@ import { Rain, Wind } from './fx.js';
 const TIERS = [
   { plain: 1, dpr: 1, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .55 },
   { dpr: .85, taa: 1, sharp: .55, msaa: 0, sh0: 1024, sh1: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 4, farEvery: 2, reach: 0, cars: .62 },
-  { dpr: 1.1, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .75 },
-  { dpr: 1.35, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1024, blur: 8, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .7, cars: .9 },
-  { dpr: 1.7, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .4, msaa: 0, sh0: 2048, sh1: 2048, sh2: 1536, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
-  { dpr: 2.0, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .35, msaa: 0, sh0: 2048, sh1: 3072, sh2: 2048, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
+  { dpr: 1.1, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 0, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .3, cars: .75 },
+  { dpr: 1.35, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 0, blur: 8, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .7, cars: .9 },
+  { dpr: 1.7, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .4, msaa: 0, sh0: 2048, sh1: 2048, sh2: 0, blur: 10, bloom: true, mirW: 512, mirEvery: 2, farEvery: 1, reach: 1, cars: 1 },
+  { dpr: 2.0, taa: 1, ao: 12, ssr: 1, rays: 1, sharp: .35, msaa: 0, sh0: 2048, sh1: 3072, sh2: 0, blur: 14, bloom: true, mirW: 512, mirEvery: 1, farEvery: 1, reach: 1, cars: 1 },
 ];
 // on Android: nothing its drivers are known to trip over. The first two are the plain picture: one pass, no shadow maps
 const PHONE = [
   { plain: 1, dpr: .85, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
   { plain: 1, dpr: 1.15, sharp: 0, msaa: 0, blur: 6, reach: -.45, cars: .6 },
-  { dpr: 1.15, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 1024, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .2, cars: .75 },
-  { dpr: 1.45, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1024, blur: 6, bloom: true, mirW: 320, mirEvery: 2, farEvery: 2, reach: .5, cars: .9 },
-  { dpr: 1.8, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 1536, blur: 6, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .8, cars: 1 },
+  { dpr: 1.15, taa: 1, ao: 8, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 1536, sh2: 0, blur: 6, bloom: true, mirW: 256, mirEvery: 3, farEvery: 2, reach: .2, cars: .75 },
+  { dpr: 1.45, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .5, msaa: 0, sh0: 1024, sh1: 2048, sh2: 0, blur: 6, bloom: true, mirW: 320, mirEvery: 2, farEvery: 2, reach: .5, cars: .9 },
+  { dpr: 1.8, taa: 1, ao: 8, ssr: 1, rays: 1, sharp: .45, msaa: 0, sh0: 1024, sh1: 2048, sh2: 0, blur: 6, bloom: true, mirW: 384, mirEvery: 2, farEvery: 1, reach: .8, cars: 1 },
 ];
 // safe drawing (DEV.safe): straight to the screen, nothing rewritten, fewer and simpler things. Edges stay jagged, so a few more dots
 const SAFE = [
   { plain: 1, dpr: 1.1, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
   { plain: 1, dpr: 1.5, sharp: 0, msaa: 0, blur: 6, reach: -.5, cars: .6 },
+  { plain: 1, dpr: 2, sharp: 0, msaa: 0, blur: 6, reach: -.2, cars: .85 },
 ];
 export const HOURS = { pagi: 7.3, siang: 10.6, sore: 15.8, malam: 19.6 };
 
@@ -45,10 +46,10 @@ export class Game {
   add(p) { this.parts.push(p); return p; }
 
   // how rich the picture may get: 'auto' goes by the frame rate, the others stay put
-  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv ? 1 : DEV.frail && DEV.ram > 7 ? 4 : 3 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = n; this.setTier(DEV.lv > 1 ? 0 : 1); return; } this.setTier(mode === 'ringan' ? (DEV.android ? 2 : 1) : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
+  gfx(mode = 'auto') { const n = this.T.length - 1, small = Math.min(screen.width, screen.height) < 700, au = DEV.android ? DEV.lv > 1 ? 0 : DEV.lv ? 1 : DEV.frail && DEV.ram > 7 ? 4 : 3 : small ? 3 : 4; this.mode_ = mode; this.top = DEV.android ? au : n; this.fps.cap = n; this.fps.rest = 0; this.fps.hold = 4; if (DEV.safe) { this.top = DEV.lv > 1 ? 0 : DEV.lv || !DEV.copy ? 1 : 2; this.setTier(this.top); return; } this.setTier(mode === 'ringan' ? (DEV.android ? 2 : 1) : mode === 'sedang' ? 3 : mode === 'tinggi' ? n : au); }
   // the picture went while this was on. On Android straight to the plain one: a second time costs the player two minutes
   lighter() { const t = DEV.android ? this.tier > 1 ? 1 : 0 : Math.max(0, this.tier - 1); this.mode_ = 'auto'; this.top = Math.min(this.top, t); this.tier = -1; this.setTier(t); this.fps.hold = 6; }
-  setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = q.msaa > 0 ? { A2C: 1 } : {}; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
+  setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = { ...(m.defines.LEAFN ? { LEAFN: 1 } : {}), ...(q.msaa > 0 ? { A2C: 1 } : {}) }; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
   size() { const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight), q = this.T[this.tier], d = Math.min(q.dpr, Math.max(1, window.devicePixelRatio || 1) * (q.dpr < 1 ? .8 : 1)), a = w / h, k = smooth(.55, 1.55, a), big = Math.min(1, Math.sqrt(2.6e6 / (w * h * d * d))); this.g.resize(w, h, d * big); const c = this.g.cam; c.aspect = a; c.fov = lerp(98, 63, k); c.updateProjectionMatrix(); this.view.pitch = -lerp(13, 12.5, k) * Math.PI / 180; this.g.fov0 = c.fov; this.hpx = h * d * big; this.kit.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / (h * d * big); this.g.cut = true; }
 
   // put the bike somewhere in town. o.at: [road, direction, metres]

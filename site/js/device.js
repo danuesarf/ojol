@@ -2,26 +2,28 @@
 // the maker shipped, and one hiccup there takes the picture away or closes the app. So the game asks for less on Android, stays clear of
 // the calls those drivers are known to trip over, and remembers when it went wrong.
 const ua = navigator.userAgent || '', get = k => { try { return JSON.parse(localStorage.getItem('ojol.' + k)); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem('ojol.' + k) : localStorage.setItem('ojol.' + k, JSON.stringify(v)); } catch { } };
-export const BUILD = '23 Des g';
+export const BUILD = '23 Des h';
 // Asked for the desktop version of a site, a phone calls itself a Linux computer. What gives it away then: fingers, a small screen, and a graphics chip only phones have
 const POCKET = /maleoon|mali-|immortalis|adreno|powervr|xclipse/i, linux = /Linux/i.test(ua) && !/Android|CrOS/i.test(ua) && navigator.maxTouchPoints > 0;
-export const DEV = { android: (/Android|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua) && !/Windows NT|iPhone|iPad/i.test(ua)) || (linux && (Math.min(screen.width, screen.height) < 600 || POCKET.test(get('gpu') || ''))), ram: navigator.deviceMemory || 8, chrome: +(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1] || 0), lv: 0, lite: false, gpu: '', gl: null, frail: false, meek: false, safe: false, copy: false };
+export const DEV = { android: (/Android|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua) && !/Windows NT|iPhone|iPad/i.test(ua)) || (linux && (Math.min(screen.width, screen.height) < 600 || POCKET.test(get('gpu') || ''))), ram: navigator.deviceMemory || 8, chrome: +(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1] || 0), lv: 0, lite: false, gpu: '', gl: null, frail: false, meek: false, safe: false, copy: false, aa: false };
 
 // ---- the picture is asked for before anything else: without it there is no point in fetching a town, and the chip's name decides how much to ask of it
 export const glAttrs = { alpha: false, depth: DEV.android || linux, stencil: false, antialias: false, powerPreference: 'high-performance' };
 const nameOf = gl => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return String((x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '').replace(/^ANGLE \((.*)\)$/, '$1').replace(/, OpenGL.*$/, '').slice(0, 60); };
 export function openGL(canvas) {
-  let why = ''; const on = e => { why = e.statusMessage || ''; }; canvas.addEventListener('webglcontextcreationerror', on); let gl = null; try { gl = canvas.getContext('webgl2', { ...glAttrs, alpha: true }); } catch (e) { why = String(e?.message || e); } canvas.removeEventListener('webglcontextcreationerror', on); DEV.gpu = get('gpu') || '';
+  let why = ''; const on = e => { why = e.statusMessage || ''; }; canvas.addEventListener('webglcontextcreationerror', on); let gl = null; const aa = !(guard.log.lv > 0) && /maleoon/i.test(get('gpu') || '') && !/sedang|tinggi/.test(get('gfx') || ''); // smooth edges come with the canvas itself there, no extra pass
+  try { gl = canvas.getContext('webgl2', { ...glAttrs, alpha: true, antialias: aa }); } catch (e) { why = String(e?.message || e); } canvas.removeEventListener('webglcontextcreationerror', on); DEV.gpu = get('gpu') || '';
   if (!gl) throw Object.assign(new Error('WebGL ' + (why || 'tidak bisa dibuka')), { gl: true, held: /block|context loss/i.test(why) || (guard.log.n > 0 && !!DEV.gpu) }); DEV.gl = gl; DEV.gpu = nameOf(gl); set('gpu', DEV.gpu);
   if (linux && POCKET.test(DEV.gpu)) DEV.android = true;
   // Huawei's own chips let go of any 3D picture after a few thousand times of showing it
   DEV.frail = DEV.android && /maleoon/i.test(DEV.gpu); guard.fit();
   // The safe way of drawing is for them, for any phone whose picture has gone before, and for every Android that is not known to be strong, unless a richer one was asked for by hand
   DEV.caps = { v: gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS), t: gl.getParameter(gl.MAX_TEXTURE_SIZE), x: String(gl.getParameter(gl.VERSION)).slice(0, 60) };
-  const strong = /Adreno.{0,8}\b(6[5-9]\d|7[3-9]\d|8\d\d)\b|Mali-G(7[1-9]\d|9\d\d)|Immortalis|Xclipse 9/i.test(DEV.gpu) && DEV.ram >= 6; DEV.meek = DEV.android && (DEV.lv > 0 || !(strong || DEV.frail)); DEV.safe = DEV.meek && !/sedang|tinggi/.test(get('gfx') || '');
+  const strong = /Adreno.{0,8}\b(6[5-9]\d|7[3-9]\d|8\d\d)\b|Mali-G(7[1-9]\d|9\d\d)|Immortalis|Xclipse 9/i.test(DEV.gpu) && DEV.ram >= 6; DEV.meek = DEV.android && (DEV.lv > 0 || !strong); DEV.safe = DEV.meek && !/sedang|tinggi/.test(get('gfx') || ''); DEV.aa = DEV.safe && !!gl.getContextAttributes()?.antialias;
   // Two logs from a Maleoon phone: dead after 5214 and 5916 pictures shown, whatever was in them, fresh graphics in between or not. So it seems to be the showing itself.
   // There the picture is drawn out of sight, read back and painted onto an ordinary canvas: the browser never has to pass a 3D picture to the screen
-  // It held (23 Dec): so that chip gets the full picture again, shown the same way. One loss, and it is back to safe drawing
+  // It held (23 Dec). The full picture, shown the same way, still went after 7923 (some 27 passes and 60 rewritten buffers each). So that chip draws in one pass, rewriting nothing,
+  // and puts what it saves into sharpness: smooth edges, more dots, and shade painted ahead of time instead of shadow maps
   DEV.copy = !canvas.isConnected && (DEV.frail || (DEV.safe && DEV.lv > 1)); return gl;
 }
 
@@ -30,14 +32,14 @@ export function canGL() { try { return !!document.createElement('canvas').getCon
 // ---- the last ride: a note is kept while it runs and thrown away on leaving. A note still there a moment later means it was cut off
 const FRESH = 75; let t0 = Date.now(), off = false, note = null, shown = -1e9, healed = false;
 export const guard = {
-  prev: null, ev: '', log: (() => { const j = get('jaga') || { lv: 0, n: 0 }; if (!(j.v >= 11)) { j.v = 11; j.lv = 0; j.n = 0; delete j.min; delete j.max; delete j.ok; } return j; })(), // counted by an older game: the drawing has changed since, so start at the plain picture and not below it
+  prev: null, ev: '', log: (() => { const j = get('jaga') || { lv: 0, n: 0 }; if (!(j.v >= 12)) { j.v = 12; j.lv = 0; j.n = 0; delete j.min; delete j.max; delete j.ok; } return j; })(), // counted by an older game: the drawing has changed since, so start at the plain picture and not below it
   did(k) { this.ev = k; },
   open() {
     const p = get('hidup'), j = this.log; if (DEV.android && p && (Date.now() - p.t) / 1000 < FRESH) { this.prev = p; j.n++; j.why = 'mati mendadak'; j.at = p.s; j.sec = p.sec; j.g = p.g; j.ev = p.ev; this.harder(p.safe); if (p.safe && p.live > 20) j.min = Math.min(j.min || 999, p.live); set('gfx', 'auto'); set('jaga', j); }
     this.fit(); t0 = Date.now(); this.beat('muat');
   },
   // one step down. Whoever fell while drawing the safe way already goes straight to the last rung: half the load, and the graphics started afresh on purpose now and then
-  harder(safe) { const j = this.log; j.lv = safe ? 2 : Math.min(2, (j.lv || 0) + 1); j.ok = 0; },
+  harder(safe) { const j = this.log, soft = /maleoon/i.test(get('gpu') || ''); j.ok = 0; if (soft && !safe) { set('gfx', 'auto'); return; } j.lv = safe && !soft ? 2 : Math.min(2, (j.lv || 0) + 1); }, // on that chip the full picture is only ever there by the player's own choice: losing it means back to the light one
   fit() { DEV.lv = DEV.android ? this.log.lv || 0 : 0; DEV.lite = DEV.android && (DEV.ram <= 4 || DEV.lv > 0); },
   beat(s = note?.s, x) { if (off) return; note = { t: Date.now(), s, sec: Math.round((Date.now() - t0) / 1000), ...x }; set('hidup', note); if (!healed && note.sec > 600 && this.log.lv > 0) { healed = true; const j = this.log; if (j.lv > 1 || (j.lv === 1 && !DEV.frail && j.n < 2)) j.lv--; set('jaga', j); } }, // ten good minutes: next time a notch richer again
   note(err) { this.log.err = err; set('jaga', this.log); },

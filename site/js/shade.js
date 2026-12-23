@@ -1,0 +1,31 @@
+// The shade of everything that stands still, seen from above: painted on one small sheet every so many metres and read as a picture. It puts tree shade
+// on the road for phones that cannot afford shadow maps, and takes over beyond the reach of those everywhere else.
+import { T, U, clamp, rng } from './gfx.js';
+
+const N = 512, M = 230, PX = N / M; // dots, metres
+// crowns by storey: [radius, height, density]
+const CROWN = { trembesi: [[5.7, 7.5, .82]], ketapang: [[2.8, 2.9, .75], [2.3, 4.7, .75], [1.5, 6.4, .8]], pinus: [[2.1, 3.6, .55], [1.6, 6.2, .6], [.9, 8.8, .7]], mango: [[2.5, 4, .95]], broad: [[2.5, 5.2, .92]], glodokan: [[.8, 2.6, .9], [.8, 5, .9], [.6, 7.4, .9]], kelapa: [[3.0, 7.6, .6]], palem: [[2.6, 8.2, .6]], kipas: [[1.3, 9.2, .85]], kamboja: [[1.7, 3, .8]], pisang: [[1.7, 2.4, .7]] };
+const HOUSE = { rumahBSD: [8.3, 9.6, 6.6], rumahTropis: [8.6, 10.2, 7.3], rumahKlasik: [8.8, 10.2, 7.2], rukoBSD: [16.6, 11, 11.4], rumahA: [8.6, 7.6, 4.2], rumahB: [8.6, 7.6, 4.2], pos: [7.4, 6.4, 3.4] }, WALL = { tembokCluster: 2.3, pagarHidup: 1.9, tembokTinggi: 4.8, pagarSeng: 2.3, pagarCetak: 2.3, pagarMural: 2.2, tembokBatako: 1.8, pangkas: .5 };
+
+export class Shade {
+  constructor(tall) {
+    this.tall = tall.map(b => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of b.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { ...b, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2 }; });
+    const c = this.c = document.createElement('canvas'); c.width = c.height = N; this.g = c.getContext('2d', { willReadFrequently: true }); this.d = new Uint8Array(N * N * 2); const t = this.t = new T.DataTexture(this.d, N, N, T.RGFormat, T.UnsignedByteType); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; U.tShade.value = t; this.at = [1e9, 1e9]; this.sun = [0, 1, 0]; this.job = null;
+    const r = rng(91); this.sp = Array.from({ length: 5 }, (_, k) => { const s = document.createElement('canvas'); s.width = s.height = 96; const g = s.getContext('2d'); g.translate(48, 48); if (k === 4) { g.strokeStyle = 'rgba(255,0,0,.8)'; g.lineCap = 'round'; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + r() * .2, l = 34 + r() * 12; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * l * .7, Math.sin(a) * l * .7); g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke(); } return s; }
+      for (let i = 0; i < 30; i++) { const a = i * 2.39996 + r(), q = Math.sqrt((i + .4) / 30) * 35, w = 7 + r() * 6; g.fillStyle = `rgba(255,0,0,${.42 + r() * .4})`; g.beginPath(); g.ellipse(Math.cos(a) * q, Math.sin(a) * q, w, w * (.6 + r() * .4), r() * 3, 0, 7); g.fill(); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 46; i++) { const a = r() * 6.283, q = Math.sqrt(r()) * 42; g.fillStyle = `rgba(0,0,0,${.35 + r() * .5})`; g.beginPath(); g.arc(Math.cos(a) * q, Math.sin(a) * q, 1.2 + r() * 2.8, 0, 7); g.fill(); } return s; });
+  }
+  due(x, z, th) { const S = U.uSunDir.value, cx = x + Math.sin(th) * 42, cz = z - Math.cos(th) * 42; if (Math.hypot(cx - this.at[0], cz - this.at[1]) < 34 && S.x * this.sun[0] + S.y * this.sun[1] + S.z * this.sun[2] > .9992) return null; return [cx, cz]; }
+  // draws in slices, so no picture has to wait for it. what: every item standing about, list by list
+  *paint(lists, [cx, cz]) {
+    const g = this.g, S = U.uSunDir.value, sx = S.x, sy = S.y, sz = S.z, ly = Math.max(sy, .16), kx = -sx / ly, kz = -sz / ly; cx = Math.round(cx * PX) / PX; cz = Math.round(cz * PX) / PX; const X = v => (v - cx) * PX + N / 2, Z = v => (v - cz) * PX + N / 2, H = M / 2; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.globalCompositeOperation = 'lighter'; let n = 0;
+    // a flat shape pulled up to a height, and the ground its shade covers
+    const pull = (p, h, col) => { const ox = kx * h * PX, oz = kz * h * PX, q = p.map(([x, z]) => [X(x), Z(z)]); g.fillStyle = col; g.beginPath(); q.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x, z)); g.closePath(); g.fill(); g.beginPath(); q.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x + ox, z + oz)); g.closePath(); g.fill(); q.forEach(([x, z], i) => { const [u, v] = q[(i + 1) % q.length]; g.beginPath(); g.moveTo(x, z); g.lineTo(u, v); g.lineTo(u + ox, v + oz); g.lineTo(x + ox, z + oz); g.closePath(); g.fill(); }); };
+    for (const b of this.tall) { const L = b.h * Math.hypot(kx, kz); if (Math.hypot(b.x - cx, b.z - cz) > b.r + L + H * 1.42) continue; pull(b.p, b.h, '#0f0'); if (!(++n % 6)) yield; }
+    for (const it of lists) { for (const e of it) { const dx = Math.abs(e.x - cx), dz = Math.abs(e.z - cz); if (dx > H + 16 || dz > H + 16) continue; const C = CROWN[e.t];
+        if (C) { const s = Math.abs(e.sx); for (const [i, [r, y, a]] of C.entries()) { const w = r * s * PX * 2.1, h = y * Math.abs(e.sy), px = X(e.x + kx * h), pz = Z(e.z + kz * h); g.save(); g.translate(px, pz); g.rotate(e.r + i * 1.3); g.globalAlpha = a; g.drawImage(this.sp[/kelapa|palem|pisang/.test(e.t) ? 4 : (e.seed * 97 + i | 0) % 4], -w / 2, -w / 2, w, w); g.restore(); } g.globalAlpha = 1; const h = C[0][1] * .8 * Math.abs(e.sy); g.strokeStyle = 'rgba(255,0,0,.75)'; g.lineWidth = Math.max(.8, .42 * s * PX); g.beginPath(); g.moveTo(X(e.x), Z(e.z)); g.lineTo(X(e.x + kx * h), Z(e.z + kz * h)); g.stroke(); n++; }
+        else if (HOUSE[e.t] || WALL[e.t]) { const [w, d, h] = HOUSE[e.t] || [4, .3, WALL[e.t]], c = Math.cos(e.r), s = Math.sin(e.r), a = w * Math.abs(e.sx) / 2, b = d * Math.abs(e.sz) / 2; pull([[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]) => [e.x + c * u + s * v, e.z - s * u + c * v]), h * Math.abs(e.sy), '#0f0'); n++; } else continue; if (!(n % 40)) yield; } }
+    yield; const k = 4, h = N / k, o = this.d; for (let j = 0; j < k; j++) { const a = g.getImageData(0, j * h, N, h).data, b = j * h * N * 2; for (let i = 0, m = N * h; i < m; i++) { o[b + i * 2] = a[i * 4]; o[b + i * 2 + 1] = a[i * 4 + 1]; } if (j < k - 1) yield; }
+    this.t.needsUpdate = true; U.uShd.value.set(cx, cz, 1 / M, 1); this.at = [cx, cz]; this.sun = [sx, sy, sz];
+  }
+}
+void clamp;

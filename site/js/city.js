@@ -8,9 +8,10 @@ import { Geo, M, applyAO, pieces } from './geo.js';
 import { NODES, ROADS, UTURN, STOPS } from './bsdmap.js';
 import { DS, wrap, dense, even, Line, Route, turnLine, padGeometry, slab, bow, zebra, arrow } from './net.js';
 import { laneMids } from './lane.js';
-import { makeBlocks } from './blocks.js';
+import { makeBlocks, outlines } from './blocks.js';
+import { Shade } from './shade.js';
 import { lettering } from './letters.js';
-import { tileItems, cellItems, bucket, extras, lookOf } from './verge.js';
+import { tileItems, cellItems, bucket, extras, lookOf, deepOf } from './verge.js';
 import { makeCrossings } from './crossings.js';
 import { depth, underpass } from './underpass.js';
 
@@ -38,8 +39,8 @@ export class City {
   constructor(gfx, A, kit) {
     this.g = gfx; this.kit = kit; this.origin = V3(); this.tiles = new Map(); this.group = new T.Group(); gfx.scene.add(this.group); this.fillAt = V3(0, -1e9, 0); this.fillTh = 9; this.data = A.bsd; this.reach = 1; this.foot = []; this.stills = []; this.seen_ = V3(1e9); this.todo = []; this.shops = A.signSets.shop;
     this.mask(A); this.roads(); this.atlas = lettering(this); const S = { atlas: { value: A.signs }, rects: { value: A.signRects }, nrect: A.signRects.length }, C = { atlas: { value: this.atlas.t }, rects: { value: this.atlas.rects }, nrect: this.atlas.rects.length }, mk = o => uberMaterial({ vehicle: true, prop: true, ...o }), mats = this.mats = { a: mk({ name: 'city', ...S }), b: mk({ name: 'cityText', ...C }), at: mk({ name: 'tower', tall: true, ...S }), bt: mk({ name: 'mark', tall: true, ...C }) }; this.word = this.atlas.word;
-    this.sets_ = { ...kit.sets_ }; for (const k in BSD) { const g = BSD[k]().build(); applyAO(g, A.ao?.[k]); const m = mats[(LETTERED.has(k) ? 'b' : 'a') + (TALL.has(k) ? 't' : '')], cap = /pagar|relM|tembokT/.test(k) ? 420 : /spanduk|bangku|patok|panji/.test(k) ? 110 : /rumah|mobil/.test(k) ? 260 : /ruko|lampuT/.test(k) ? 150 : 64; const ring = DYN.has(k) ? 'live' : 'still'; this.sets_[k] = { near: new Batch(gfx, g, m, L_WORLD, VA, cap, kit.dep, ring), back: new Batch(gfx, g, m, L_BACK, VA, cap >> 1, null, ring) }; const lo = LOW[k]?.().build(); if (lo) this.sets_[k].far = new Batch(gfx, lo, m, L_WORLD, VA, /rumah/.test(k) ? 1800 : 500, null, ring); this.sets_[k].near.less(lo || spare(g, /pagar|tembok/.test(k) ? .3 : 0), TALL.has(k) ? 60 : 36); }
-    this.pads(); this.toll(kit.dep); underpass(this, kit.dep); this.terrain(); this.tileList(); this.extra = extras(this); this.crossings = makeCrossings(this); this.cells = bucket(this, CELL); const b = this.blocks = makeBlocks(gfx, A.bsd, this.word, this.atlas); for (const m of b.mesh) this.still(m, kit.dep, 190, 330, 1e5);
+    this.sets_ = { ...kit.sets_ }; for (const k in BSD) { const g = BSD[k]().build(); applyAO(g, A.ao?.[k]); const m = mats[(LETTERED.has(k) ? 'b' : 'a') + (TALL.has(k) ? 't' : '')], cap = /pagar|relM|tembok/.test(k) ? 420 : /spanduk|bangku|patok|panji/.test(k) ? 110 : /rumah|mobil/.test(k) ? 260 : /ruko|lampuT/.test(k) ? 150 : 64; const ring = DYN.has(k) ? 'live' : 'still'; this.sets_[k] = { near: new Batch(gfx, g, m, L_WORLD, VA, cap, kit.dep, ring), back: new Batch(gfx, g, m, L_BACK, VA, cap >> 1, null, ring) }; const lo = LOW[k]?.().build(); if (lo) this.sets_[k].far = new Batch(gfx, lo, m, L_WORLD, VA, /rumah/.test(k) ? 1800 : 500, null, ring); this.sets_[k].near.less(lo || spare(g, /pagar|tembok/.test(k) ? .3 : 0), TALL.has(k) ? 60 : 36); }
+    this.pads(); this.toll(kit.dep); underpass(this, kit.dep); this.terrain(); this.tileList(); this.extra = extras(this); this.crossings = makeCrossings(this); this.cells = bucket(this, CELL); const b = this.blocks = makeBlocks(gfx, A.bsd, this.word, this.atlas); for (const m of b.mesh) this.still(m, kit.dep, 190, 330, 1e5); this.shade = new Shade(outlines(A.bsd));
   }
 
   // something that never moves: throws a shadow, shows in the mirrors and in the view only when nearer than so many metres
@@ -118,7 +119,7 @@ export class City {
   build(p, bare) {
     const e = p.e, l = e.fwd, total = 2 * e.half, o = V3(), q = {}, s1 = p.s0 + p.len, K = lookOf(p); l.pos(p.s0, 0, 0, o);
     const lim = (s, side) => { l.at(s, q); for (let k = 5.5; k < 40;) { const d = side < 0 ? -e.hw - k : (e.two ? e.hw : total - e.hw) + k, r = this.room(q.x + Math.cos(q.th) * d, q.z + Math.sin(q.th) * d, e.id); if (r < 5.2) return k - 2; k += Math.max(2, r - 5.2); } return 60; }, tot = e.two ? 2 * e.hw : total;
-    const mesh = new T.Mesh(buildGround(l, p.s0, o, { len: p.len, lim, gaps: e.gaps.map(g => [g.f, g.hl, g.mrg ? .03 : 0]).filter(g => g[0] + g[1] > p.s0 - 1 && g[0] - g[1] < s1 + 1), cuts: e.cuts, split: e.split, noses: e.two ? [] : [[l.a, 1], [l.b, -1], ...e.gaps.flatMap(g => g.mrg ? [[g.f + g.hl, 1]] : [[g.f - g.hl, -1], [g.f + g.hl, 1]])], mouth: (s, side) => this.mouth(l, s, side, tot), kinds: [K.side[0].path || 0, K.mid.soil ? 3 : 2, K.side[1].path || 0], banks: K.side.map(q => q.bank || 0) }), this.kit.groundMat); mesh.position.copy(o); mesh.geometry.computeBoundingSphere(); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; this.group.add(mesh); return { p, it: bare ? [] : tileItems(this, p), mesh };
+    const mesh = new T.Mesh(buildGround(l, p.s0, o, { len: p.len, lim, gaps: e.gaps.map(g => [g.f, g.hl, g.mrg ? .03 : 0]).filter(g => g[0] + g[1] > p.s0 - 1 && g[0] - g[1] < s1 + 1), cuts: e.cuts, split: e.split, noses: e.two ? [] : [[l.a, 1], [l.b, -1], ...e.gaps.flatMap(g => g.mrg ? [[g.f + g.hl, 1]] : [[g.f - g.hl, -1], [g.f + g.hl, 1]])], mouth: (s, side) => this.mouth(l, s, side, tot), kinds: [K.side[0].path || 0, K.mid.soil ? 3 : 2, K.side[1].path || 0], banks: K.side.map(q => q.bank || 0), deeps: K.side.map(deepOf) }), this.kit.groundMat); mesh.position.copy(o); mesh.geometry.computeBoundingSphere(); mesh.updateMatrixWorld(); mesh.matrixAutoUpdate = false; this.group.add(mesh); return { p, it: bare ? [] : tileItems(this, p), mesh };
   }
 
   // ---- riding: enter somewhere, look ahead, choose
@@ -157,9 +158,12 @@ export class City {
     else if (this.half) this.finish();
     else if (this.todo.length) { const p = this.todo.shift(), t = this.build(p, 1); this.tiles.set(p.id, t); this.half = t; }
     if (!this.job && !this.half && !this.todo.length && (all || this.stale || Math.hypot(this.fillAt.x - x, this.fillAt.z - z) > 22 || Math.abs(wrap(o.th - this.fillTh)) > .30)) { this.stale = 0; this.fillAt.set(x, 0, z); this.fillTh = o.th; this.sift(x, z); this.job = this.filling(x, z, o.th, reach); if (all) { while (!this.job.next().done); this.job = null; } }
+    { const S = this.shade, go = q => S.paint([...[...this.tiles.values()].filter(t => t.it.length && Math.hypot(t.p.x - q[0], t.p.z - q[1]) < 230).map(t => t.it), ...this.about(q[0], q[1], 125)], q); if (all) { const q = S.due(x, z, o.th); if (q) for (const _ of go(q)); S.job = null; } else if (S.job) { while (S.job && spare()) if (S.job.next().done) S.job = null; } else if (!this.job && !this.half && !this.todo.length) { const q = S.due(x, z, o.th); if (q) S.job = go(q); } }
     const gx = Math.round(x / 64) * 64, gz = Math.round(z / 64) * 64, m = this.sheetMesh; if (m.position.x !== gx || m.position.z !== gz) { m.position.set(gx, 0, gz); m.updateMatrixWorld(); }
     U.uSink.value.set(...(this.g.q.plain ? [reach - 70, reach + 5] : [690, 800])); const f = this.kit.far; f.position.set(x, -7.5, z); f.userData.u.uSea.value = 0; let b = null, bd = 260; for (const c of [...this.cross, this.dark]) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; b = c; } } if (b?.lid) { U.uShA.value.set(b.x, b.z, b.c, b.n); U.uShB.value.set(b.gap, 20, -.35, .66); } else if (b) { U.uShA.value.set(b.x, b.z, Math.cos(b.tt - Math.PI / 2), Math.sin(b.tt - Math.PI / 2)); U.uShB.value.set(b.gap, TOLL_W, TOLL_H - .4, .62); } else U.uShB.value.w = 0; this.lamps(x, z, o.th);
   }
+  // what stands in the squares round a spot
+  about(x, z, R) { const out = [], a = Math.floor((x - R) / CELL), b = Math.floor((x + R) / CELL), c = Math.floor((z - R) / CELL), d = Math.floor((z + R) / CELL); for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cells.get(i + ',' + j); if (q?.it) out.push(q.it); } return out; }
   finish() { const t = this.half; this.half = null; t.it = tileItems(this, t.p); this.stale = 1; }
   *filling(x, z, th, reach) {
     const all = Object.entries(this.sets_).filter(q => !DYN.has(q[0])), fx = Math.sin(th), fz = -Math.cos(th), S = this.sets_, M4 = this.m4 ??= new T.Matrix4(), q = this.q4 ??= new T.Quaternion(), P = this.p3 ??= V3(), S3 = this.s3 ??= V3(), UP = this.up ??= V3(0, 1, 0), mt = [0, 0, 0, 0], ic = [0, 0, 0, 0], ia = [0, 0, 0, 0], ib = [0, 0, 0, 0], near = DEV.safe ? 88 : 74 + 44 * this.reach, thin = DEV.safe ? 49 : near - 36; U.uMor.value.set(thin * .33, thin, 55, 76); for (const [, b] of all) { b.near.begin(); b.far?.begin(); b.back.begin(); }

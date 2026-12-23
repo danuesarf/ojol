@@ -29,6 +29,8 @@ export const U = {
   uNight: v(0), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
   tDet: v(null), tDetN: v(null), tMacro: v(null), uFlap: v(0), // how hard the wind pulls at sleeves and trousers
   uMor: v(new T.Vector4(16, 49, 55, 76)), // between these distances plants thin out, and grass sinks away
+  tShade: v(null), tNoi: v(null), uShd: v(new T.Vector4(0, 0, 1 / 230, 0)), // shade of trees and buildings from above: its middle, one over its width, whether there is one yet
+  uDith: v(new T.Vector2(0, 0)), // where leaves cover a dot in part: this picture's own pattern, and whether pictures are blended over time at all
   uSink: v(new T.Vector2(690, 800)), // from here to there scenery comes up out of the ground
   uDir: v(new T.Vector4(0, 1, 0, 0)), // the plain picture for frail graphics chips: on, exposure
   uScr: v(new T.Vector4(1, 1, 0, 1)), uScq: v(new T.Vector4()), // safe drawing, straight to the screen: one over its size, fade, exposure / where the head was hit, how badly, the pulse
@@ -48,7 +50,7 @@ void sun_coords(vec3 p, vec3 n){ vW=p; vS0=(uShM0*vec4(p+n*uShP.z,1.)).xyz; vS1=
 export const FRAG_LIB = /* glsl */`
 uniform vec3 uSunDir,uSunCol,uZen,uMid,uGnd,uAmbU,uAmbH,uAmbD,uAmbS,uFogC,uFogS; uniform vec4 uFogP;
 #ifndef SAFE
-uniform highp sampler2DShadow uSh0; uniform highp sampler2DShadow uSh1; uniform highp sampler2DShadow uSh2; uniform mat4 uShM2; uniform vec4 uShP,uShF; varying vec3 vS0; varying vec3 vS1;
+uniform highp sampler2DShadow uSh0; uniform highp sampler2DShadow uSh1; uniform vec4 uShP; varying vec3 vS0; varying vec3 vS1;
 #endif
 uniform vec4 uHead,uHeadD; uniform vec3 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uWet,uTime; uniform vec4 uShA,uShB,uDir;
 varying vec3 vW;
@@ -70,15 +72,22 @@ vec3 street(vec3 r,float ro){
   return o; }
 #endif
 vec3 ambient(vec3 n){ float u=n.y*.5+.5; vec3 a=mix(mix(uAmbD,uAmbH,smoothstep(0.,.55,u)),uAmbU,smoothstep(.4,1.,u)); return a+uAmbS*sq(max(dot(n,uSunDir)*.5+.5,0.)); }
+uniform sampler2D tShade,tNoi; uniform vec4 uShd;
+// shade of trees and buildings off the painted sheet, with ragged edges as leaves make them
+float shade_(vec3 p){ if(uShd.w<.5) return 1.; vec2 q=(p.xz-uSunDir.xz/max(uSunDir.y,.16)*p.y-uShd.xy)*uShd.z+.5,e=abs(q-.5); float m=max(e.x,e.y); if(m>.498) return 1.; vec2 s=texture2D(tShade,q).rg; float n=texture2D(tNoi,p.xz*.29).r*.62+texture2D(tNoi,p.xz*.97+.3).r*.38,up=smoothstep(7.,3.,p.y),t=smoothstep(.26,.60,s.r+(n-.5)*.80)*up;
+#ifndef PROP
+  t=max(t,smoothstep(.36,.64,s.g)*up);
+#endif
+  return 1.-t*.93*smoothstep(.498,.44,m); }
 #ifdef SAFE
-float sunShadow(){ return 1.; }
+float sunShadow(){ return shade_(vW); }
 #else
 float shTap(highp sampler2DShadow m,vec3 c,float t){ c.z=min(c.z,.9999);
   return (texture(m,c+vec3(-t*.95,-t*.35,0.))+texture(m,c+vec3(t*.35,-t*.95,0.))+texture(m,c+vec3(t*.95,t*.35,0.))+texture(m,c+vec3(-t*.35,t*.95,0.)))*.25; }
 float shNear(vec3 c){ c.z=min(c.z,.9999); float a=6.2831*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec2 r=vec2(cos(a),sin(a))*uShP.x*2.1; vec2 q=vec2(-r.y,r.x)*.62;
   return (texture(uSh0,c+vec3(r,0.))+texture(uSh0,c+vec3(-r,0.))+texture(uSh0,c+vec3(q,0.))+texture(uSh0,c+vec3(-q,0.))+texture(uSh0,c+vec3((r+q)*.42,0.))+texture(uSh0,c-vec3((r+q)*.42,0.)))/6.; }
 float sunShadow(){ if(uDir.x>.5) return 1.;
-  vec2 p=abs(vS1.xy-.5); float e=smoothstep(.42,.49,max(p.x,p.y)),s=e<1.?shTap(uSh1,vS1,uShP.y):1.; if(e>0.){ float f=1.; if(uShF.x>.5){ vec3 c=(uShM2*vec4(vW+uSunDir*uShF.z,1.)).xyz; vec2 q=abs(c.xy-.5); f=mix(shTap(uSh2,c,uShF.y),1.,smoothstep(.45,.5,max(q.x,q.y))); } s=mix(s,f,e); }
+  vec2 p=abs(vS1.xy-.5); float e=smoothstep(.42,.49,max(p.x,p.y)),s=e<1.?shTap(uSh1,vS1,uShP.y):1.; if(e>0.){ s=mix(s,shade_(vW),e); }
   vec2 q=abs(vS0.xy-.5); float w=smoothstep(.44,.495,max(q.x,q.y)); if(w<1.) s*=mix(shNear(vS0),1.,w);
   return s; }
 #endif
@@ -546,7 +555,7 @@ export class Gfx {
     if (this.frame % Q.mirEvery === 0 || this.cut) { r.setRenderTarget(this.mir); r.clear(true, true, false); r.render(this.scene, this.mirCam); }
     // the view. With smoothing over time every picture is drawn a little aside from the last
     const W = this.W, H = this.H, D = this.main.depthTexture, pe = cam.projectionMatrix.elements, B = this.blendM.uniforms, seed = this.frame % 64; this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let jx = 0, jy = 0; if (this.hist) { const k = this.tick++ % 8 + 1, hal = (i, b) => { let f = 1, q = 0; while (i > 0) { f /= b; q += f * (i % b); i = Math.floor(i / b); } return q; }; jx = hal(k, 2) - .5; jy = hal(k, 3) - .5; pe[8] -= 2 * jx / W; pe[9] -= 2 * jy / H; }
-    r.setRenderTarget(this.main); r.clear(true, true, false); r.render(this.scene, cam); this.pj.value.set(1 / pe[0], 1 / pe[5], pe[14], pe[10]);
+    U_.uDith.value.set(seed, this.hist ? 1 : 0); r.setRenderTarget(this.main); r.clear(true, true, false); r.render(this.scene, cam); U_.uDith.value.y = 0; this.pj.value.set(1 / pe[0], 1 / pe[5], pe[14], pe[10]);
     const vpj = this.vpj ??= new T.Matrix4(); vpj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (jx || jy) { pe[8] += 2 * jx / W; pe[9] += 2 * jy / H; }
     if (this.cut) { this.prevVP.copy(this.vp); this.prevBike.copy(this.bike); } const inv = P.uInv.value.copy(vpj).invert(), bd = P.uBikeD.value.copy(this.bike).invert().premultiply(this.prevBike); let C = this.main.texture;
     // where things meet: contact shadows. And the wet street as a mirror

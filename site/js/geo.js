@@ -3,8 +3,8 @@
 import * as T from '../vendor/three.min.js';
 
 // detail-texture layers and how many tiles fit in a metre
-export const LAYER = { paint: 0, wood: 1, tarp: 2, zinc: 3, fabric: 4, leather: 5, plaster: 6, tile: 7, concrete: 8, tread: 9, block: 10 };
-const TILES = [.42, 1.05, .45, 1.0, 2.6, 5.0, .26, .46, .42, 1.0, .5];
+export const LAYER = { paint: 0, wood: 1, tarp: 2, zinc: 3, fabric: 4, leather: 5, plaster: 6, tile: 7, concrete: 8, tread: 9, block: 10, wall: 11, flat: 12 };
+const TILES = [.42, 1.05, .45, 1.0, 2.6, 5.0, .26, .46, .42, 1.0, .5, .333, .333];
 
 const srgb = h => { const f = x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
 // c: hex colour, r rough, m metal, l layer, t tint slot (1 trim, 2 body, 3 mix), k light kind, d decal slot, w free number

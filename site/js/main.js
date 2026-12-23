@@ -164,7 +164,7 @@ function phoneSpot() { const h = $('hp'), q = hp.up ? null : game.phoneRect?.();
 // a fast screen asks for 120 pictures a second. Sixty is plenty here, and half the heat. On the very last rung, thirty
 let raw = 16.7, rawT = 0, tick = 0, oops = 0, noteT = 0;
 function loop(t) {
-  requestAnimationFrame(loop); const d = t - rawT; rawT = t; if (d > 0 && d < 40) raw += (d - raw) * .08; if (gone || state === 'dead') { last = 0; return; } const every = DEV.safe ? Math.max(1, Math.ceil((DEV.lv > 1 ? 30 : (DEV.frail || DEV.lv) && !guard.log.ok ? 22 : 14) / raw - .12)) : (raw < 9.6 ? 2 : 1) * (DEV.android && game.tier === 0 ? 2 : 1); game.beat = every * raw; if (++tick % every) return;
+  requestAnimationFrame(loop); const d = t - rawT; rawT = t; if (d > 0 && d < 40) raw += (d - raw) * .08; if (gone || state === 'dead') { last = 0; return; } const every = DEV.safe ? Math.max(1, Math.ceil((DEV.lv > 1 ? 30 : (DEV.frail || DEV.lv) && !DEV.copy && !guard.log.ok ? 22 : 14) / raw - .12)) : (raw < 9.6 ? 2 : 1) * (DEV.android && game.tier === 0 ? 2 : 1); game.beat = every * raw; if (++tick % every) return;
   if (t - noteT > 2000) { noteT = t; guard.beat(state, { g: game.tier + 1, ev: guard.ev, safe: DEV.safe ? 1 : 0, live: Math.round(alive()) }); if (state === 'ride') guard.lived(alive()); keep(); if (state !== 'pause') jot(); } if (tired()) { renew(); return; }
   if (!last) { last = t; return; } const ms = t - last; last = t; if (state === 'pause') return; life += Math.min(ms, 200); const dt = Math.min(ms, 120) / 1000;
   try { if (state === 'ride') { readInput(dt); hud(dt); } game.frame(dt); game.pace(ms); oops = 0; } catch (e) { trip(e); if (++oops > 90) fail(e); }

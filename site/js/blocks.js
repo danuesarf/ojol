@@ -44,6 +44,9 @@ function halls(g, b, word) {
   });
 }
 
+// outline and height of every one of them, for the shade they throw
+export const outlines = data => [...data.blocks.map(b => ({ p: ring(b.p), h: b.kind === 'ice' ? 18 : b.kind === 'mall' ? 22 : (b.fl || 1) * (FH[b.kind] || 3.5) })), ...data.towers.map(t => ({ p: rect(t.x, t.z, t.w, t.d, t.a), h: (t.base || 0) * (t.kind === 'glass' ? 3.9 : 3.5) + (t.fl || 1) * (FH[t.kind] || 3.5) }))].filter(b => b.p.length > 2);
+
 // data: assets/bsd.json, word: lettering ids, atlas: the sheet those live on
 export function makeBlocks(gfx, data, word, atlas) {
   const mat = uberMaterial({ name: 'blocks', prop: true, tall: true, side: T.DoubleSide, atlas: { value: atlas.t }, rects: { value: atlas.rects }, nrect: atlas.rects.length }), G = new Map(), CELL = 520, r = rng(9), at = (x, z) => { const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); return G.get(k) || G.set(k, new Geo(11)).get(k); };
