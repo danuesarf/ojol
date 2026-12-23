@@ -25,6 +25,7 @@ export const U = {
   uLampP: v(Array.from({ length: NLAMP }, () => V3(0, -999, 0))), uLampC: v(V3()),
   uNight: v(0), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
   tDet: v(null), tDetN: v(null), tMacro: v(null), uFlap: v(0), // how hard the wind pulls at sleeves and trousers
+  uMor: v(new T.Vector4(16, 49, 55, 76)), // between these distances plants thin out, and grass sinks away
   uSink: v(new T.Vector2(690, 800)), // from here to there scenery comes up out of the ground
   uDir: v(new T.Vector4(0, 1, 0, 0)), // the plain picture for frail graphics chips: on, exposure
   uScr: v(new T.Vector4(1, 1, 0, 1)), uScq: v(new T.Vector4()), // safe drawing, straight to the screen: one over its size, fade, exposure / where the head was hit, how badly, the pulse
