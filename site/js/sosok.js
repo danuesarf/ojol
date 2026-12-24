@@ -1,22 +1,30 @@
-// The rider as others see him: a figure of its own with twenty-two joints. The walking comes from Stride (vendor/langkah.js, MIT), fetched the first time it is wanted.
-import { T, L_WORLD, uberMaterial, depthMaterial } from './gfx.js';
+// The rider as others see him: a figure of its own with twenty-two joints, in a jacket cut, sewn and painted by tools/orang/ojolku.py. The walking comes from Stride (vendor/langkah.js, MIT), fetched the first time it is wanted.
+import { T, L_WORLD, uberMaterial, depthMaterial, tex } from './gfx.js';
+import { DEV } from './device.js';
 import { Batch, VA } from './kit.js';
-import { unpack, merge } from './bikes.js';
 
 const DIR = new URL('../assets/', import.meta.url).href, C0 = [0, 0, 0, 0], NO = [-1, -1, -1, -1], ID = new T.Matrix4();
-let get = null; // both halves, fetched once
-export const ambil = () => get ??= Promise.all([fetch(DIR + 'ojol.json').then(r => { if (!r.ok) throw new Error('ojol ' + r.status); return r.json(); }), fetch(DIR + 'langkah.json').then(r => { if (!r.ok) throw new Error('langkah ' + r.status); return r.json(); }), import('../vendor/langkah.js')]).catch(e => { get = null; throw e; });
+let get = null; // all of it, fetched once
+export const bytes = s => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
+export const pic = async (f, small) => { const b = await (await fetch(DIR + f)).blob(), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; try { const i = await createImageBitmap(b, o); return small ? await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: 'medium', ...o }) : i; } catch { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } };
+const json = f => fetch(DIR + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); });
+export const ambil = () => get ??= Promise.all([json('ojolku.json'), json('langkah.json'), import('../vendor/langkah.js'), pic('ojolku_a.webp', DEV.safe || DEV.lite), pic('ojolku_r.webp', DEV.lite && DEV.ram <= 4)]).catch(e => { get = null; throw e; });
 export const NJ = 22;
 // joints as the skeleton counts them, seen from behind: left is -x here
 export const JN = { hip: 0, sp0: 1, sp1: 2, sp2: 3, neck: 4, head: 5, colL: 6, armL: 7, foreL: 8, handL: 9, upL: 10, legL: 11, footL: 12, toeL: 13, colR: 14, armR: 15, foreR: 16, handR: 17, upR: 18, legR: 19, footR: 20, toeR: 21 };
 export const UP = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 0, 18, 19, 20];
 
-const geo = k => { const u = unpack(k), bytes = s => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }, b = bytes(k.b), X = u.attr.aX[0]; for (let i = 0; i < u.n; i++) X[i * 4 + 3] = b[i]; const g = merge([u]); g.setAttribute('aJ', new T.BufferAttribute(bytes(k.j), 4, false)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.3); return g; };
+// a figure as tools/orang packs it: places and normals, the sheet, three joints a corner, what it is made of and how loose it hangs. Two levels of detail out of the same corners
+export function bentuk(k) {
+  const P = new Uint16Array(bytes(k.p).buffer), Q = new Int8Array(bytes(k.q).buffer), U = new Uint16Array(bytes(k.u).buffer), Jn = bytes(k.j), Wt = bytes(k.w), X = bytes(k.x), F = k.f ? bytes(k.f) : null, n = k.n, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), aC = new Uint8Array(n * 4).fill(255), aM = new Uint8Array(n * 4), aX = new Uint8Array(n * 4), aJ = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { pos[i * 3 + c] = k.lo[c] + P[i * 3 + c] / 65535 * (k.hi[c] - k.lo[c]); nor[i * 4 + c] = Q[i * 3 + c]; } aM[i * 4] = X[i * 2 + 1]; if (F) aM[i * 4 + 3] = F[i]; aX[i * 4] = X[i * 2]; aX[i * 4 + 3] = Jn[i * 3]; aJ[i * 4] = Jn[i * 3 + 1]; aJ[i * 4 + 1] = Jn[i * 3 + 2]; aJ[i * 4 + 2] = Wt[i * 2]; aJ[i * 4 + 3] = Wt[i * 2 + 1]; }
+  const at = { position: new T.BufferAttribute(pos, 3), normal: new T.BufferAttribute(nor, 4, true), uv: new T.BufferAttribute(U, 2, true), aC: new T.BufferAttribute(aC, 4, true), aM: new T.BufferAttribute(aM, 4), aX: new T.BufferAttribute(aX, 4), aJ: new T.BufferAttribute(aJ, 4) }; return [k.i, k.l].map(I => { const g = new T.BufferGeometry(); for (const a in at) g.setAttribute(a, at[a]); g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(I).buffer), 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.4); return g; });
+}
 // how he walks: loose in the hips, the shoulders rolling against them, his weight over one shoe and then the other. As big as a tired rider's walk, a little over what a gait lab measures
 export const GAYA = { sway: .75, walkRoll: .62, twist: .2, fluidity: .5, relax: .6, swagger: .3, expression: .6 };
 export class Sosok {
-  constructor(gfx, [mesh, motion, lib]) {
-    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v }), dep = depthMaterial({ rig: this.v }); this.b = new Batch(gfx, geo(mesh.near), mat, L_WORLD, VA, 1, dep); this.b.R = 1e4;
+  constructor(gfx, [mesh, motion, lib, ia, ir]) {
+    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v, orang: { a: tex(ia, { srgb: true, clamp: true, aniso: 8 }), r: tex(ir, { clamp: true, aniso: 4 }), topeng: 1 } }), dep = depthMaterial({ rig: this.v }); this.b = new Batch(gfx, bentuk(mesh)[DEV.lite && DEV.ram <= 4 ? 1 : 0], mat, L_WORLD, VA, 1, dep); this.b.R = 1e4;
     this.S = lib.buat(motion, { handling: .55, style: GAYA }); this.lib = lib; this.raw = new Float32Array(NJ * 12); this.rest = this.S.rest.map(([x, y, z]) => new T.Vector3(-x, y, -z)); this.A = [.1, .5, .15, .3]; this.B = [.05, .3, .1, .5]; this.m = new T.Matrix4(); this.still();
   }
   // joints where they stand in the mould

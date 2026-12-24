@@ -257,7 +257,7 @@ export const RIG = /* glsl */`
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
     uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
@@ -295,6 +295,9 @@ export function uberMaterial(o = {}) {
           { int b_=int(aX.w/16.+.001),q_=0; float w_=(aX.w-float(b_)*16.)/15.; if(b_>9) b_=0; if(b_>2&&b_-(b_/2)*2==1) q_=b_-1; vec4 p0=p,n0=vec4(n,0.); p.xyz=bn_(b_*3,p0); n=bn_(b_*3,n0); if(w_>.01){ p.xyz=mix(p.xyz,bn_(q_*3,p0),w_); n=mix(n,bn_(q_*3,n0),w_); } }
         #endif
         #ifdef RIG
+          #ifdef TOPENG
+            if(uFlap>.01&&aM.w>.5) p.xyz+=n*(aM.w/255.*uFlap*(.0040+.0085*(sin(position.y*37.+position.x*19.-uTime*31.)*.6+sin(position.y*59.-position.x*31.+position.z*23.-uTime*47.)*.4)));
+          #endif
           rig_(p,n);
         #endif
         #ifdef BODY
@@ -417,7 +420,13 @@ export function uberMaterial(o = {}) {
           #endif
         }
         #ifdef ORANG
-        else { alb*=texture(tOA,vUv.xy).rgb; vec3 tr=texture(tOR,vUv.xy).xyz; ao_*=.62+.38*sqrt(tr.z); if(dist<26.){ vec2 nx=(tr.xy*2.-1.)*smoothstep(26.,12.,dist); vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1),tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-20)); N=normalize(N*sqrt(max(.04,1.-dot(nx,nx)))+(tt*nx.x+bb*nx.y)*im); } }
+        else {
+          #ifdef TOPENG
+            vec4 cl_=texture(tOA,vUv.xy); alb=cl_.rgb*mix(vec3(1.),alb,clamp(cl_.a*2.-1.,0.,1.));
+          #else
+            alb*=texture(tOA,vUv.xy).rgb;
+          #endif
+          vec3 tr=texture(tOR,vUv.xy).xyz; ao_*=.62+.38*sqrt(tr.z); if(dist<26.){ vec2 nx=(tr.xy*2.-1.)*smoothstep(26.,12.,dist); vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1),tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-20)); N=normalize(N*sqrt(max(.04,1.-dot(nx,nx)))+(tt*nx.x+bb*nx.y)*im); } }
         #else
         #ifdef HULL
         else if(vM.z>21.5&&vM.z<22.5){ bare_=skin_(alb,ro,me,gEmit,kaca_); }

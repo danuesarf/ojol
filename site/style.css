@@ -219,12 +219,12 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 .bulat{position:absolute;bottom:calc(26px + var(--b));width:62px;height:62px;border-radius:50%;color:#fff;display:grid;align-content:center;justify-items:center;gap:0;background:radial-gradient(circle at 38% 28%,#5c6368,#23282b 46%,#0b0d0e);box-shadow:0 6px 14px rgba(0,0,0,.36),inset 0 0 0 2px rgba(255,255,255,.24)}
 .bulat[hidden]{display:none}.bulat svg{width:29px;height:29px;stroke-width:4.2;margin-top:1px}.bulat b{font-size:12.5px;font-weight:800;line-height:1;margin-top:1px}
 .bulat:active{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}
-#turun{right:calc(16px + var(--r))}#turun .n,#turun.naik .t{display:none}#turun.naik .n{display:inline}
+#turun{right:calc(16px + var(--r))}#turun .n,#turun .p,#turun.naik .t,#turun.panggil .t{display:none}#turun.naik .n,#turun.panggil .n,#turun.panggil .p{display:inline}#turun.panggil .n{transform:translate(0,7px) scale(.86);transform-origin:50% 60%}#turun.datang .p{animation:siul .5s steps(2) infinite}@keyframes siul{50%{opacity:.25}}
 #turun.perlu{color:var(--ink);background:radial-gradient(circle at 38% 28%,#ffe08a,#f5bb14 52%,#c98a00);box-shadow:0 0 0 3px rgba(255,214,102,.5),0 0 22px 6px rgba(255,190,40,.6);animation:halo 1.3s ease-in-out infinite}
 #saku{left:calc(16px + var(--l))}#saku.call{animation:ring .5s linear infinite;color:var(--ink);background:radial-gradient(circle at 38% 28%,#ffe08a,#f5bb14 52%,#c98a00)}
 .safe #turun.perlu,.safe #saku.call{animation:none}
 .kaki #horn,.kaki #hp,.kaki #pedal,.kaki #gas,.kaki #gasG,.kaki #trk,.kaki #trkB,.kaki #ticks,.kaki .mun{display:none}.kaki .ch.r,.kaki .chb.r{opacity:1!important;stroke-dasharray:none}.kaki .ch.r{stroke:rgba(255,255,255,.92)}
-.hp #turun,.hp #saku,.hp #guling,.hp #lompat,.auto #turun:not(.naik){display:none}
+.hp #turun,.hp #saku,.hp #guling,.hp #lompat,.auto #turun:not(.naik):not(.panggil){display:none}
 #guling,#lompat{touch-action:none}#guling.tahan,#lompat.tahan{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}:root:not(.touch) #guling,:root:not(.touch) #lompat{display:none}
 .touch .kaki #deck{left:calc(var(--l) - 24px);right:auto;margin-left:0}
 .touch .kaki #guling{right:calc(18px + var(--r));bottom:calc(30px + var(--b));width:80px;height:80px}.touch .kaki #guling svg{width:36px;height:36px}.touch .kaki #guling b{font-size:13.5px}
