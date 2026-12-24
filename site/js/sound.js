@@ -85,6 +85,8 @@ export class Sound {
   near(pan, big) { this.burst(big ? .75 : .45, big ? 260 : 520, big ? 120 : 240, big ? .8 : .45, { src: 'pink', soft: 1, pan }); }
   // the ride itself: a pole going by, a seam under the wheels, a shoe on the asphalt, the engine choking, a gust against the visor
   swish(pan, k) { this.burst(.16 + .10 * (1 - k), 1500 + 900 * k, 420, .42 * k * k + .05 * k, { src: 'pink', soft: 1, pan: pan * .8, q: .7 }); }
+  // a tape wound forward: up it goes, over every cut, and down again
+  laju(k) { if (k === 'naik') { this.burst(1.7, 240, 2900, .85, { src: 'pink', soft: 1, q: .6 }); this.tone([523, 784], .05, { f: 1400, q: .7, g: .09, type: 'triangle' }); this.tone([784, 1175], .07, { f: 1900, q: .7, g: .09, type: 'triangle', at: .07 }); } else if (k === 'potong') { this.burst(.42, 3400, 700, .62, { src: 'pink', soft: 1, q: .6 }); this.burst(.30, 160, 60, .45, { type: 'lowpass', src: 'brown' }); } else this.burst(1.5, 2600, 220, .80, { src: 'pink', q: .6 }); return 1; }
   thunk(k) { this.burst(.07, 170, 60, .95 * k, { type: 'lowpass', src: 'brown' }); this.burst(.045, 900, 380, .20 * k, { q: 1.3 }); if (k > .55) this.burst(.05, 2700, 1900, .06 * k, { q: 4, at: .02 }); }
   step(pan) { this.burst(.11, 1250, 520, .13, { q: .9, src: 'pink', pan: pan * .5 }); this.burst(.05, 240, 110, .22, { type: 'lowpass', src: 'brown', pan: pan * .4 }); }
   choke() { for (const [at, g] of [[0, .9], [.09, .5], [.17, .8], [.31, .6], [.44, .35]]) { this.burst(.06, 320, 90, g, { type: 'lowpass', src: 'white', at }); this.burst(.04, 1300, 700, .16 * g, { q: 2, at }); } }

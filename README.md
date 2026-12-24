@@ -1,6 +1,6 @@
 # Ojol BSD
 
-Simulator ojek online di BSD City, skala 1:1, langsung di browser: https://ojol.danusarf.com
+Simulator ojek online di BSD City, Gading Serpong, dan Alam Sutera, skala 1:1, langsung di browser: https://ojol.danusarf.com
 
 Three.js, tanpa framework. Kode game ada di `site/` dan jalan apa adanya, tanpa kompilasi. Pemain lain lewat server kecil di `server/` (Cloudflare Worker dan Durable Objects).
 

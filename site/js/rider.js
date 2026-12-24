@@ -132,7 +132,7 @@ export class Rider {
     // he looks where the bend goes, and his eyes stay calmer than the bars when it only weaves a little
     this.hy = damp(this.hy || 0, clamp(this.yawRate * .26, -.24, .24), 6, dt); this.ease = damp(this.ease || 0, this.psi * .22 * (1 - smooth(.08, .26, Math.abs(this.psi))), 7, dt);
     C.rotation.set(view.pitch + pitch * .85 + bump * .9 + jy * 1.3 - this.dive * .004 - this.nod + J(.0046) + (view.look?.y || 0), -th + this.ease - this.hy + J(.0036) + Math.sin(t * 1.7) * .004 * sp + (view.look?.x || 0), -roll * (c ? .8 : .55) - this.shim * .022 + J(.0048) + Math.sin(t * 53) * .004 * sh, 'YXZ');
-    if (gfx.fov0) { this.wide = damp(this.wide || 0, smooth(4, 23, V) * .115 + clamp(this.acc || 0, -4, 2.3) * .006, 3, dt); C.fov = gfx.fov0 * (1 + this.wide * q); C.updateProjectionMatrix(); } C.updateMatrixWorld();
+    if (gfx.fov0) { this.wide = damp(this.wide || 0, smooth(4, 23, V) * .115 + clamp(this.acc || 0, -4, 2.3) * .006, 3, dt); C.fov = gfx.fov0 * (1 + this.wide * q + (this.laju || 0)); C.updateProjectionMatrix(); } C.updateMatrixWorld();
     const m = gfx.mirCam; m.position.copy((this.mp ??= V3()).set(0, 1.28, -.3).applyMatrix4(r.matrixWorld)); m.rotation.set(-pitch * .6 - .015, -th + Math.PI, roll * .8, 'YXZ'); m.updateMatrixWorld(); gfx.bike.copy(r.matrixWorld); gfx.fwd.set(Math.sin(th), 0, -Math.cos(th));
   }
 }

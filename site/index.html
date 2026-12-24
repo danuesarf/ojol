@@ -11,6 +11,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="Jalan di BSD City dan sekitarnya dilihat dari atas motor bebek"></canvas>
+<div id="laju" aria-hidden="true"><div></div><div></div></div>
 <div id="pad"></div>
 
 <header id="gantry">
@@ -72,7 +73,7 @@
     <div id="lcd">
       <div id="stt"><b id="jam"></b><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M1 11V9M5 11V7M9 11V4M13 11V1"/><path class="dim" d="M9 4v0M13 1v0"/><rect x="21" y="2.500" width="10" height="7" rx="1"/><path class="low" d="M23 6h.1"/></svg><span>9%</span></div>
       <header><strong>narik</strong><button id="onoff" type="button" role="switch" aria-checked="true"><span>Cari penumpang</span><i></i></button></header>
-      <div id="petaB"><canvas id="mapC" aria-label="Peta jalan dan landmark"></canvas><button id="mapT" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="kcl" d="M10 4v6H4M14 20v-6h6"/><path class="bsr" d="M14 4h6v6M10 20H4v-6"/></svg><span></span></button><button id="mapM" type="button" hidden aria-label="Balik ke posisi kamu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button><small>&copy; OpenStreetMap</small><div id="mapS" hidden><p><b></b><span></span></p><button type="button">Arahkan</button></div><button id="ring" type="button" hidden><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+      <div id="petaB"><canvas id="mapC" aria-label="Peta jalan dan landmark"></canvas><button id="mapT" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="kcl" d="M10 4v6H4M14 20v-6h6"/><path class="bsr" d="M14 4h6v6M10 20H4v-6"/></svg><span></span></button><button id="mapM" type="button" hidden aria-label="Balik ke posisi kamu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button><small>&copy; OpenStreetMap</small><div id="mapS" hidden><p><b></b><span></span></p><button type="button">Arahkan</button><button class="cepat" type="button"></button></div><button id="ring" type="button" hidden><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
       <div id="isi" aria-live="polite"></div>
       <nav><button id="nB" type="button" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12Z"/></svg></button><button id="nH" type="button" aria-label="Taruh HP"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/></svg></button><button id="nR" type="button" aria-label="Ganti peta atau aplikasi"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button></nav>
     </div>
