@@ -256,8 +256,8 @@ export const RIG = /* glsl */`
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body) || o.cockpit ? { STREET: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
-    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}) },
+    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
       ${o.hull ? HULLV : ''}
@@ -323,7 +323,9 @@ export function uberMaterial(o = {}) {
         #endif
         #ifdef VEH
           if(aX.x>2.5)
-            #ifdef BODY
+            #ifdef ORANG
+              c*=aX.x>3.5?mix(vec3(.96,.91,.86),vec3(1.26,1.29,1.32),iC.z):iD.rgb; // 4: skin, no two people the same brown
+            #elif defined(BODY)
               c*=iD.rgb;
             #else
               c*=mix(iA.rgb,iB.rgb,.5);
@@ -390,6 +392,9 @@ export function uberMaterial(o = {}) {
     fragmentShader: FRAG_LIB + /* glsl */`
       precision highp sampler2DArray;
       uniform sampler2DArray tDet,tDetN; uniform sampler2D tAtlas,tMacro; uniform float uNrm;
+      #ifdef ORANG
+        uniform sampler2D tOA,tOR;
+      #endif
       varying vec3 vN; varying vec4 vC; varying vec4 vM; varying vec4 vE; varying vec3 vUv; varying vec2 vK;
       #ifdef COCK
         varying vec3 vO,vOn; uniform mat4 modelMatrix;
@@ -410,6 +415,9 @@ export function uberMaterial(o = {}) {
             else if(uNight>.02&&uHead.w>.001){ vec3 h_=vW-uHead.xyz; float l_=length(h_); gEmit=pt.rgb*pt.a*(uNight*.34*smoothstep(.80,.97,dot(h_/l_,uHeadD.xyz))*smoothstep(190.,60.,l_)*smoothstep(.15,.6,abs(dot(N,Vd)))); }
           #endif
         }
+        #ifdef ORANG
+        else { alb*=texture(tOA,vUv.xy).rgb; vec3 tr=texture(tOR,vUv.xy).xyz; ao_*=.62+.38*sqrt(tr.z); if(dist<26.){ vec2 nx=(tr.xy*2.-1.)*smoothstep(26.,12.,dist); vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1),tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-20)); N=normalize(N*sqrt(max(.04,1.-dot(nx,nx)))+(tt*nx.x+bb*nx.y)*im); } }
+        #else
         #ifdef HULL
         else if(vM.z>21.5&&vM.z<22.5){ bare_=skin_(alb,ro,me,gEmit,kaca_); }
         #endif
@@ -447,6 +455,7 @@ export function uberMaterial(o = {}) {
             vec3 tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-14));
             N=normalize(N+(tt*nx.x+bb*nx.y)*im*smoothstep(45.,18.,dist)); }
         }
+        #endif
         #ifdef WRECK
           kz_=vM.z;
           #ifdef HULL

@@ -2,7 +2,7 @@
 // the maker shipped, and one hiccup there takes the picture away or closes the app. So the game asks for less on Android, stays clear of
 // the calls those drivers are known to trip over, and remembers when it went wrong.
 const ua = navigator.userAgent || '', get = k => { try { return JSON.parse(localStorage.getItem('ojol.' + k)); } catch { return null; } }, set = (k, v) => { try { v === null ? localStorage.removeItem('ojol.' + k) : localStorage.setItem('ojol.' + k, JSON.stringify(v)); } catch { } };
-export const BUILD = '24 Des j';
+export const BUILD = '24 Des k';
 // Asked for the desktop version of a site, a phone calls itself a Linux computer. What gives it away then: fingers, a small screen, and a graphics chip only phones have
 const POCKET = /maleoon|mali-|immortalis|adreno|powervr|xclipse/i, linux = /Linux/i.test(ua) && !/Android|CrOS/i.test(ua) && navigator.maxTouchPoints > 0;
 export const DEV = { android: (/Android|HarmonyOS|OpenHarmony|ArkWeb/i.test(ua) && !/Windows NT|iPhone|iPad/i.test(ua)) || (linux && (Math.min(screen.width, screen.height) < 600 || POCKET.test(get('gpu') || ''))), ram: navigator.deviceMemory || 8, chrome: +(/Chrom(?:e|ium)\/(\d+)/.exec(ua)?.[1] || 0), lv: 0, lite: false, gpu: '', gl: null, frail: false, meek: false, safe: false, copy: false, aa: false };
@@ -42,7 +42,7 @@ export const guard = {
   // one step down. Whoever fell while drawing the safe way already goes straight to the last rung: half the load, and the graphics started afresh on purpose now and then
   harder(safe) { const j = this.log, soft = /maleoon/i.test(get('gpu') || ''); j.ok = 0; if (soft && (!safe || /sedang|tinggi/.test(get('gfx') || ''))) { set('gfx', 'auto'); return; } j.lv = safe && !soft ? 2 : Math.min(2, (j.lv || 0) + 1); }, // on that chip more dots than usual are the player's own choice: losing the picture means back to what it was before
   fit() { DEV.lv = DEV.android ? this.log.lv || 0 : 0; DEV.lite = DEV.android && (DEV.ram <= 4 || DEV.lv > 0); },
-  beat(s = note?.s, x) { if (off) return; note = { t: Date.now(), s, sec: Math.round((Date.now() - t0) / 1000), ...x }; set('hidup', note); if (!healed && note.sec > 600 && this.log.lv > 0) { healed = true; const j = this.log; if (j.lv > 1 || (j.lv === 1 && !DEV.frail && j.n < 2)) j.lv--; set('jaga', j); } }, // ten good minutes: next time a notch richer again
+  beat(s = note?.s, x) { if (off) return; note = { t: Date.now(), s, sec: Math.round((Date.now() - t0) / 1000), ...x }; set('hidup', note); if (!healed && note.sec > 600 && this.log.lv > 0) { healed = true; const j = this.log; if (DEV.frail && j.n > 2) { set('jaga', j); return; } /* that chip has let go often enough at the richer one (log of 24 Dec: 3 of 5 rides, none of 3 at the last rung) */ if (j.lv > 1 || (j.lv === 1 && !DEV.frail && j.n < 2)) j.lv--; set('jaga', j); } }, // ten good minutes: next time a notch richer again
   note(err) { this.log.err = err; set('jaga', this.log); },
   // just back from another app? Then the phone took the memory for that, and the game is not to blame
   get waking() { return document.hidden || performance.now() - shown < 5000; },

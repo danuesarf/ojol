@@ -66,6 +66,6 @@ export const BLEND = /* glsl */`
 export const MIX = /* glsl */`
   uniform sampler2D tC,tD,tA,tW; uniform vec2 uOn,uARes; uniform vec4 uPj; varying vec2 vUv; float lin(float d){ return uPj.z/(d*2.-1.+uPj.w); }
   void main(){ vec4 c=texture2D(tC,vUv);
-    if(uOn.x>.5){ float l=min(lin(texture2D(tD,vUv).r),120.); vec2 p=vUv*uARes-.5,i=floor(p),f=p-i; float s=0.,w=0.; for(int k=0;k<4;k++){ vec2 o=vec2(float(k&1),float(k>>1)); vec3 a=texture2D(tA,(i+o+.5)/uARes).rgb; float z=(a.g*255.+a.b)/255.*120.,g=(o.x>.5?f.x:1.-f.x)*(o.y>.5?f.y:1.-f.y); g=(g+.02)/(.05+abs(z-l)/(.3+l*.08)); s+=a.r*g; w+=g; } s/=w; float lum=dot(c.rgb,vec3(.3,.59,.11)); s=mix(s,1.,.45*smoothstep(.35,1.6,lum)); c.rgb*=mix(vec3(s),vec3(1.),vec3(.10,.05,.03)*(1.-s)); }
+    if(uOn.x>.5){ float l=min(lin(texture2D(tD,vUv).r),120.); vec2 p=vUv*uARes-.5,i=floor(p),f=p-i; float s=0.,w=0.; for(int k=0;k<4;k++){ vec2 o=vec2(float(k&1),float(k>>1)); vec3 a=texture2D(tA,(i+o+.5)/uARes).rgb; float z=(a.g*255.+a.b)/255.*120.,g=(o.x>.5?f.x:1.-f.x)*(o.y>.5?f.y:1.-f.y); g=(g+.02)/(.05+abs(z-l)/(.3+l*.08)); s+=a.r*g; w+=g; } s/=w; { float n=smoothstep(1.3,1.9,l)*smoothstep(15.,7.,l); s=mix(s,.46+.54*s,n); } /* somebody at arm's length: a fold in his shirt is no coal cellar */ float lum=dot(c.rgb,vec3(.3,.59,.11)); s=mix(s,1.,.45*smoothstep(.35,1.6,lum)); c.rgb*=mix(vec3(s),vec3(1.),vec3(.10,.05,.03)*(1.-s)); }
     if(uOn.y>.5&&c.a<1.) c.rgb=max(c.rgb+texture2D(tW,vUv).rgb,0.);
     gl_FragColor=c; }`;

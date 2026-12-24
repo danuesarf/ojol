@@ -37,7 +37,7 @@ const PHONE = [
 ];
 // safe drawing (DEV.safe): straight to the screen, nothing rewritten, fewer and simpler things. Edges stay jagged, so a few more dots
 const SAFE = [
-  { plain: 1, dpr: 1.1, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
+  { plain: 1, dpr: 1.35, sharp: 0, msaa: 0, blur: 6, reach: -.75, cars: .42 },
   { plain: 1, dpr: 1.5, sharp: 0, msaa: 0, blur: 6, reach: -.5, cars: .6 },
   { plain: 1, dpr: 2, sharp: 0, msaa: 0, blur: 6, reach: -.2, cars: .85 },
   { plain: 1, dpr: 2.4, sharp: 0, msaa: 0, blur: 6, reach: 0, cars: .95 },
@@ -59,7 +59,7 @@ export class Game {
   // the picture went while this was on. On Android straight to the plain one: a second time costs the player two minutes
   lighter() { const t = DEV.android ? this.tier > 1 ? 1 : 0 : Math.max(0, this.tier - 1); this.mode_ = 'auto'; this.top = Math.min(this.top, t); this.tier = -1; this.setTier(t); this.fps.hold = 6; }
   setTier(i) { i = clamp(i, 0, this.T.length - 1); if (i === this.tier) return; this.tier = i; const q = this.T[i], m0 = this.g.q.msaa; this.g.setQuality(q); if (!DEV.safe && ((q.msaa > 0) !== (m0 > 0) || this.a2c === undefined)) { const m = this.kit.plantMat; m.alphaToCoverage = q.msaa > 0; m.defines = { ...(m.defines.LEAFN ? { LEAFN: 1 } : {}), ...(q.msaa > 0 ? { A2C: 1 } : {}) }; m.needsUpdate = true; this.a2c = q.msaa > 0; } this.city.reach = q.reach; this.city.fillAt.x += 1e5; this.traffic.density = q.cars; this.traffic.fine = DEV.safe ? .3 : q.plain ? .5 : lerp(.75, 1.25, (i - 1) / (this.T.length - 2)); this.size(); }
-  size() { const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight), q = this.T[this.tier], d = Math.min(q.dpr, Math.max(1, window.devicePixelRatio || 1) * (q.dpr < 1 ? .8 : 1)), a = w / h, k = smooth(.55, 1.55, a), most = DEV.safe ? [.36, .66, 1.15, 1.65][this.tier] * (DEV.frail ? 1 : 1.7) : 2.6, big = Math.min(1, Math.sqrt(most * 1e6 / (w * h * d * d))); /* a page laid out for a desktop has four times the dots on the same small screen */ this.g.resize(w, h, d * big); const c = this.g.cam; c.aspect = a; c.fov = lerp(98, 63, k); c.updateProjectionMatrix(); this.view.pitch = -lerp(13, 12.5, k) * Math.PI / 180; this.g.fov0 = c.fov; this.hpx = h * d * big; this.kit.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / (h * d * big); this.g.cut = true; }
+  size() { const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight), q = this.T[this.tier], d = Math.min(q.dpr, Math.max(1, window.devicePixelRatio || 1) * (q.dpr < 1 ? .8 : 1)), a = w / h, k = smooth(.55, 1.55, a), most = DEV.safe ? [.44, .66, 1.15, 1.65][this.tier] * (DEV.frail ? 1 : 1.7) : 2.6, big = Math.min(1, Math.sqrt(most * 1e6 / (w * h * d * d))); /* a page laid out for a desktop has four times the dots on the same small screen */ this.g.resize(w, h, d * big); const c = this.g.cam; c.aspect = a; c.fov = lerp(98, 63, k); c.updateProjectionMatrix(); this.view.pitch = -lerp(13, 12.5, k) * Math.PI / 180; this.g.fov0 = c.fov; this.hpx = h * d * big; this.kit.uPx.value = 2 * Math.tan(c.fov * Math.PI / 360) / (h * d * big); this.g.cut = true; }
 
   // put the bike somewhere in town. o.at: [road, direction, metres]
   go(o = {}) {
