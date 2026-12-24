@@ -299,6 +299,9 @@ export function uberMaterial(o = {}) {
         #ifdef USE_INSTANCING
           p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
         #endif
+        #ifndef USE_INSTANCING
+          vec4 ey_=modelViewMatrix*p; // nine kilometres from the middle of the map a float is too coarse for what is an arm's length away: this goes straight to the camera
+        #endif
         p=modelMatrix*p; n=normalize(mat3(modelMatrix)*n);
         vec3 c=aC.rgb*aC.rgb; float sp=0.; vec3 e=vec3(0.); float kd=floor(aX.y+.5); vK=vec2(0.);
         #if defined(VEH) && defined(STREET)
@@ -368,7 +371,11 @@ export function uberMaterial(o = {}) {
           p.y-=sink(p.xyz);
         #endif
         sun_coords(p.xyz,n);
-        gl_Position=projectionMatrix*viewMatrix*p;
+        #if defined(USE_INSTANCING) || defined(PROP)
+          gl_Position=projectionMatrix*viewMatrix*p;
+        #else
+          gl_Position=projectionMatrix*ey_;
+        #endif
       }`,
     fragmentShader: FRAG_LIB + /* glsl */`
       precision highp sampler2DArray;
@@ -671,6 +678,11 @@ export class Gfx {
   patch(t, x, y, w, h) {
     const r = this.r, p = r.properties.get(t), gl = r.getContext(); if (!p.__webglTexture || p.__version !== t.version || gl.isContextLost()) { t.needsUpdate = true; return; } const d = t.image.getContext('2d').getImageData(x, y, w, h); r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  }
+  // the same for a sheet worked out number by number: columns x on, w wide, rows y on, h high, out of one that is n dots wide
+  strip(t, x, y, w, h, n) {
+    const r = this.r, p = r.properties.get(t), gl = r.getContext(), a = t.image.data; if (!p.__webglTexture || p.__version !== t.version || gl.isContextLost()) { t.needsUpdate = true; return; } let d; if (w === n) d = a.subarray(y * n * 4, (y + h) * n * 4); else { d = this.strip_?.length === w * h * 4 ? this.strip_ : this.strip_ = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) d.set(a.subarray(((y + j) * n + x) * 4, ((y + j) * n + x + w) * 4), j * w * 4); }
+    r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d);
   }
   // after the picture was lost: everything drawn into has to be made again
   again() { this.mips?.reset(); this.easel?.reset(); this.W = this.H = 0; this.near.size = this.far.size = 0; this.cut = true; this.r.setRenderTarget(null); }

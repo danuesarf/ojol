@@ -73,7 +73,7 @@ export class Loose {
 export const spare = (g, cell) => { if (!DEV.safe || !g.attributes.aX) return null; const n = g.attributes.position.count; if (n < 90) return null; const r = (g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere)).radius, o = thin(g, cell || (r < 1.6 ? .09 : r < 6 ? .13 : .22)); return o.attributes.position.count < n * .8 ? o : null; };
 export const VA = ['iA', 'iB', 'iC', 'iD'];
 
-const USE = ['lampu1', 'lampu2', 'rumahA', 'rumahB', 'warung', 'gerobak', 'tenda', 'umbul', 'tembokBatako', 'masjid', 'tiang'], SMALL = new Set(['rumput', 'ilalang']), GREEN = ['mango', 'broad', 'trembesi', 'rumpun', 'kiara', 'jangkung', 'mahoni', 'tekoma', 'cemara', 'glodokan', 'kelapa', 'pisang', 'semak', 'kembang', 'pangkas', 'pinus', 'rumput', 'ilalang', 'soka', 'lili', 'paris', 'kana', 'palem', 'kipas', 'ketapang', 'kamboja', 'pagarHidup'];
+const USE = ['lampu1', 'lampu2', 'rumahA', 'rumahB', 'warung', 'gerobak', 'tenda', 'umbul', 'tembokBatako', 'masjid', 'tiang'], SMALL = new Set(['rumput', 'ilalang']), GREEN = ['mango', 'broad', 'trembesi', 'rumpun', 'kiara', 'jangkung', 'mahoni', 'tekoma', 'cemara', 'glodokan', 'kelapa', 'pisang', 'semak', 'kembang', 'pangkas', 'pinus', 'rumput', 'ilalang', 'soka', 'lili', 'paris', 'kana', 'palem', 'kipas', 'ketapang', 'kamboja', 'pagarHidup', 'kurma', 'bambu'];
 export class Kit {
   constructor(gfx, A) {
     this.g = gfx; this.groundMat = groundMaterial(A.ground); this.far = farPlane(); gfx.scene.add(this.far); this.uPx = { value: .001 }; this.sets_ = {}; // name -> { near, far, back }

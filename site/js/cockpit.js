@@ -14,7 +14,7 @@ const PH = [-.176, 1.094, -.486], PS = 1.34; // the phone and its clamp: where, 
 const col = h => new T.Color(h).convertSRGBToLinear();
 const COATS = { baru: [38, 126, 66], balap: [150, 32, 27], bapak: [36, 60, 118], kos: [178, 124, 26], preman: [31, 32, 35], gabut: [186, 180, 160] }; // the jacket, by who one was before
 
-const flat = (frag, uniforms, extra = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader: VERT_LIB + 'varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vec4 p=modelMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); sun_coords(p.xyz,vN); gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: FRAG_LIB + 'varying vec2 vUv; varying vec3 vN; ' + frag, ...extra });
+const flat = (frag, uniforms, extra = {}) => new T.ShaderMaterial({ uniforms: { ...U, ...uniforms }, vertexShader: VERT_LIB + 'varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vec4 p=modelMatrix*vec4(position,1.); vN=normalize(mat3(modelMatrix)*normal); sun_coords(p.xyz,vN); gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.)); }', fragmentShader: FRAG_LIB + 'varying vec2 vUv; varying vec3 vN; ' + frag, ...extra });
 const over = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
 
 export class Cockpit {

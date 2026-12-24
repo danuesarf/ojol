@@ -11,6 +11,7 @@ import { Cockpit } from './cockpit.js';
 import { Rain, Wind } from './fx.js';
 import { wrap } from './net.js';
 import { clock, hourAt, rainAt } from './clock.js';
+import { putarJarum } from './bundaran.js';
 
 // from kindest to richest. taa: edges smoothed over time, ao: contact shadows, ssr: wet streets that mirror, rays: beams of sun, sh2: shadows far off
 const TIERS = [
@@ -61,7 +62,7 @@ export class Game {
   go(o = {}) {
     this.wreck?.reset();
     const menu = o.mode === 'menu', W = this.city, R = this.rider; this.mode = o.mode || 'ride'; if (o.hour !== undefined) { this.hour = o.hour; this.shared = false; } else if (!o.keep) this.shared = true; if (this.shared) { this.hour = hourAt(clock.now()); this.rainT = this.wet = rainAt(clock.now()); } if (o.rain !== undefined) { this.rainT = o.rain; if (o.snap !== false) this.wet = o.rain; } /* no hour given: the one everybody has */ if (!o.keep) this.stats = { pass: 0, near: 0 };
-    W.fillAt.y = -1e9; const s = W.enter(...(o.at || ['grandU', -1, 420])), L = W.path.look(s, {}); R.free = false; W.roam.R = R; R.reset(s, L.uni ? -4.9 : L.dual < .5 ? -1.95 : L.hw > 5 ? -3.3 : -1.95, o.v ?? (menu ? 10 : 0)); R.where(); this.traffic.hour = this.hour; this.traffic.reset(R, menu ? 26 : 20); W.update(R); for (const p of this.parts) p.reset?.(R, this); this.skyT = 9; this.g.cut = true; this.fade = 1; this.fadeT = 0;
+    W.fillAt.y = -1e9; const s = W.enter(...(o.at || ['grandU', -1, 420])), L = W.path.look(s, {}); R.free = false; W.roam.R = R; R.reset(s, L.uni ? 2.25 - L.hw : L.dual < .5 ? -1.95 : L.hw > 5 ? -3.3 : -1.95, o.v ?? (menu ? 10 : 0)); R.where(); this.traffic.hour = this.hour; this.traffic.reset(R, menu ? 26 : 20); W.update(R); for (const p of this.parts) p.reset?.(R, this); this.skyT = 9; this.g.cut = true; this.fade = 1; this.fadeT = 0;
   }
 
   // the next turn on the way ahead. Nothing here is a choice to be made: he goes where he steers
@@ -72,10 +73,10 @@ export class Game {
 
   frame(dt) {
     dt = clamp(dt, 1 / 240, 1 / 18); if (this.mode === 'pause') return; const K = this.wreck, rdt = dt; if (K?.on) dt = K.time(dt); else if (this.kopi) { this.sip = Math.max(-14, (this.sip ?? -14) - dt); if (this.sip <= -14 && this.warn > .75 && this.rider.v > 6 && this.mode === 'ride' && !this.autopilot) { this.sip = 1.15; this.hooks.event?.({ type: 'kopi' }); } if (this.sip > 0) dt *= .42; } this.t += dt; const R = this.rider, Tf = this.traffic, menu = this.mode === 'menu', H = this.hooks, ev = this.ev; ev.length = 0;
-    const manual = !menu && !this.autopilot, inp = manual ? this.inp : R.auto(dt), n = Math.max(1, Math.ceil(dt / .009)); if (!manual && !menu && Math.abs(this.inp.steer) + this.inp.brake + this.inp.gas > .4) H.takeover?.(); if (!manual && !menu && Math.abs(R.d) > (R.L.hw || 4) + 7) this.respawn(); if (manual) R.loose(); else if (R.free) { R.free = false; if (R.wrong || R.line && R.d > R.line.edge.hw + .5) this.respawn(); }
+    const manual = !menu && !this.autopilot, inp = manual ? this.inp : R.auto(dt), n = Math.max(1, Math.ceil(dt / .009)); if (!manual && !menu && Math.abs(this.inp.steer) + this.inp.brake + this.inp.gas > .4) H.takeover?.(); if (!manual && !menu) { const q = this.macet ??= { x: 0, z: 0, t: 0 }; if (Math.hypot(R.x - q.x, R.z - q.z) > .5) { q.x = R.x; q.z = R.z; q.t = 0; } else if (R.v > .3 && !R.crash) q.t += dt; /* the wheel turns and he stays where he is: wedged against a kerb */ if (Math.abs(R.d) > (R.L.hw || 4) + 7 || q.t > 3) { q.t = 0; this.respawn(); } } if (manual) R.loose(); else if (R.free) { R.free = false; if (R.wrong || R.line && R.d > R.line.edge.hw + .5) this.respawn(); }
     if (K?.on) { R.v = 0; R.crash ??= { t: 0, v0: 0, side: 1 }; } else for (let i = 0; i < n; i++) R.step(dt / n, inp, this.wet, ev); if (!K?.on) R.where(); this.look(); if (manual) this.against(dt, ev);
     // --- the others
-    this.sig.step(dt, R); Tf.hour = this.hour; Tf.step(dt, R); for (const p of this.parts) p.step?.(dt, R, this); R.tow = 0;
+    this.sig.step(dt, R); Tf.hour = this.hour; putarJarum(this.city, R, this.hour); Tf.step(dt, R); for (const p of this.parts) p.step?.(dt, R, this); R.tow = 0;
     for (const v of Tf.list) { if (v.rdir !== 1) continue; if (v.side === undefined || Math.abs(v.rs) > 200) v.side = Math.sign(v.rs); if (v.side > 0 && v.rs < -v.len / 2 - 1 && !R.crash) { v.side = -1; if (!menu) { this.stats.pass++; ev.push({ type: 'pass', v }); } } else if (v.side < 0 && v.rs > v.len / 2 + 1) v.side = 1; }
     if (!R.crash && !menu) this.touch(ev); if (this.brong && (this.loud = (this.loud || 0) - dt) < 0 && R.v > 3) { this.loud = 2.2; this.part(20, 1); } this.lights(ev, menu); if (!menu) this.alarm(dt);
     if (!menu && !R.crash) this.slip(dt, ev);
@@ -132,7 +133,7 @@ export class Game {
     }
     if (!end) { if (into < .7) { const q = wrap((c > 0 ? v.th : v.th + Math.PI) + side * .06 - R.hd); if (q * side > 0) R.hd += clamp(q, -.045, .045); } R.push = side * .8; } R.v *= .988; if (first) { const k = Math.min(1, .25 + Math.abs(R.v - v.v * c) * .14); R.wob = Math.max(R.wob, k); R.shake = Math.max(R.shake, .8 * k); } tell('rub'); // along the side
   }
-  respawn() { this.wreck?.over(); const R = this.rider, w = this.city.path.look(R.s, {}); R.free = false; R.reset(R.s + 3, w.uni ? -5.6 : w.dual < .5 ? -2.6 : w.hw > 5 ? -4.2 : -2.9, 0); R.ghost = 2.6; R.where(); this.traffic.co?.near(R.x, R.z, 16); this.traffic.list = this.traffic.list.filter(v => v.toll || v.ext || Math.hypot(v.x - R.x, v.z - R.z) > 16); this.fadeT = 0; this.g.cut = true; this.hooks.event?.({ type: 'up' }); }
+  respawn() { this.wreck?.over(); const R = this.rider, w = this.city.path.look(R.s, {}); R.free = false; R.reset(R.s + 3, w.uni ? 1.55 - w.hw : w.dual < .5 ? -2.6 : w.hw > 5 ? -4.2 : -2.9, 0); R.ghost = 2.6; R.where(); this.traffic.co?.near(R.x, R.z, 16); this.traffic.list = this.traffic.list.filter(v => v.toll || v.ext || Math.hypot(v.x - R.x, v.z - R.z) > 16); this.fadeT = 0; this.g.cut = true; this.hooks.event?.({ type: 'up' }); }
 
   // where the phone sits on the glass: css pixels, turned with the bars
   phoneRect() { const g = this.ck.phoneG, c = this.g.cam, w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = this.v1, at = (x, y) => { v.set(x, y, .018).applyMatrix4(g.matrixWorld).project(c); return [(v.x * .5 + .5) * w, (.5 - v.y * .5) * h]; }, a = at(-.074, .038), b = at(.074, .038), d = at(-.074, -.038), e = at(.074, -.038), W = Math.hypot(b[0] - a[0], b[1] - a[1]), H = Math.hypot(d[0] - a[0], d[1] - a[1]), cx = (a[0] + b[0] + d[0] + e[0]) / 4, cy = (a[1] + b[1] + d[1] + e[1]) / 4; return { x: cx - W / 2, y: cy - H / 2, w: W, h: H, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; }

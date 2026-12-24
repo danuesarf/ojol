@@ -2,10 +2,10 @@
 import { lerp, smooth } from './gfx.js';
 export const LANE = 3.75, HALF = 4.25, hwOf = L => L.hw || HALF; // lane width, half of one carriageway
 export const rightEdge = L => hwOf(L) * (1 + 2 * L.dual) + 2 * L.med * L.dual; // outer asphalt edge on the right
-// lanes going our way. uni: a one-way street with four of them
-export const lanesOf = L => L.uni ? 4 : L.dual < .5 ? 1 : hwOf(L) > 5 ? 3 : 2;
+// lanes going our way. uni: a one-way street with four of them, or three
+export const lanesOf = L => L.uni ? L.uni === 3 ? 3 : 4 : L.dual < .5 ? 1 : hwOf(L) > 5 ? 3 : 2;
 // middle of each of them, metres right of the carriageway's own middle
-export const laneMids = L => L.uni ? [-5, -1.67, 1.67, 5] : L.dual < .5 ? [-hwOf(L) * .46] : hwOf(L) > 5 ? [-3.45, -.05, 3.35] : [-1.95, 1.92];
+export const laneMids = L => L.uni === 3 ? [-3.55, 0, 3.55] : L.uni ? [-5, -1.67, 1.67, 5] : L.dual < .5 ? [-hwOf(L) * .46] : hwOf(L) > 5 ? [-3.45, -.05, 3.35] : [-1.95, 1.92];
 // where the opposing traffic runs, as an offset from our centre line. n: 0 their slow lane (far side), up to their fast lane
 export function oncoming(L, n) { const h = hwOf(L), mid = h + 2 * L.med * L.dual + L.dual * h; if (h > 5) return mid + [3.4, 0, -3.4][n] || mid; return lerp(1.82, mid + (n ? -1.875 : 1.875), smooth(.15, .95, L.dual)); }
 export const concreteAt = (s, share) => { const k = Math.floor(s / 260), h = Math.abs(Math.sin(k * 127.1 + 3.3) * 43758.5453) % 1; return h < share ? 1 : 0; };

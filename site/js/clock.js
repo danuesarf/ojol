@@ -1,6 +1,6 @@
 // One city for everybody. The hour, the weather, what is going on in town and which orders hang in the air all follow from the clock on the wall,
 // so every phone arrives at the same BSD without anybody having to send it. The server uses this very file.
-export const DAY = 2500, LIGHT = .76, HOLD = 36, OPEN = 31, CROWD = 30, FULL = 64; // seconds a day lasts here, the share of it that is daylight / how often a place may come up with an order, and how long it stays open / riders a room always has, and the most it takes
+export const DAY = 2500, LIGHT = .76, HOLD = 36, OPEN = 31, CROWD = 42, FULL = 64; // seconds a day lasts here, the share of it that is daylight / how often a place may come up with an order, and how long it stays open / riders a room always has, and the most it takes
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // the same throw of the dice everywhere, for up to three whole numbers. 0 up to 1
 export function dice(a, b = 0, c = 0) { let h = Math.imul(a ^ 0x5bd1e995, 0x9E3779B1) ^ Math.imul(b + 0x7f4a7c15 | 0, 0x85EBCA77) ^ Math.imul(c + 0x2545F491 | 0, 0xC2B2AE3D); h = Math.imul(h ^ h >>> 15, 0x2C1B3C6D); h = Math.imul(h ^ h >>> 12, 0x297A2D39); return ((h ^ h >>> 15) >>> 0) / 4294967296; }
@@ -20,12 +20,14 @@ const SPAN = 300, HAPPEN = [
   { k: 'kampus', n: 'Ujian selesai', d: 'Anak kampus minta diantar, ongkosnya naik 80%', kind: 'kampus', r: 0, mul: 1.8 },
   { k: 'paket', n: 'Harbolnas', d: 'Semua kiriman barang ongkosnya naik 70%', type: 'paket', mul: 1.7 },
   { k: 'berkah', n: 'Jumat berkah', d: 'Tip semua orang dua kali lipat', tip: 2 },
-  { k: 'ramai', n: 'Order lagi gacor', d: 'Order lebih banyak di seluruh BSD', more: 1.8 },
+  { k: 'ramai', n: 'Order lagi gacor', d: 'Order lebih banyak di mana-mana', more: 1.8 },
+  { k: 'sms', n: 'Midnight sale Summarecon', d: 'Order dari Summarecon Mall dan sekitarnya bayar dua kali lipat', near: 'Summarecon Mall Serpong', r: 750, mul: 2 },
+  { k: 'sutera', n: 'Alam Sutera lagi ramai', d: 'Order dari Living World dan sekitarnya naik 90%', near: 'Living World', r: 900, mul: 1.9 },
 ];
 export function eventAt(t) { const k = Math.floor(t / SPAN), u = t - k * SPAN; if (dice(k, 21) > .72 || u < 25 || u > 265) return null; const e = HAPPEN[Math.floor(dice(k, 22) * HAPPEN.length)]; return { ...e, id: k, left: 265 - u, t: u - 25 }; }
 
 // ---- orders. Every place has its own beat; whether something comes of it, and what, is in the dice. id: the beat and the place in one number
-export const orderId = (p, k) => k * 256 + p, orderOf = id => ({ p: id % 256, k: Math.floor(id / 256) });
+export const orderId = (p, k) => k * 512 + p, orderOf = id => ({ p: id % 512, k: Math.floor(id / 512) });
 const beat = p => dice(p, 31) * HOLD;
 export const slotAt = (p, t) => Math.floor((t + beat(p)) / HOLD), slotStart = (p, k) => k * HOLD - beat(p);
 export const comes = (p, k, want) => dice(k, p, 41) < want; // want: how busy a place is, 0..1
