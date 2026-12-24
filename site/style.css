@@ -236,14 +236,17 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 .laga #turun,.laga #saku,.laga #guling,.laga #lompat,.laga #cicil,.laga #nav,.laga #lamp{display:none!important}
 #laga{position:absolute;inset:0;pointer-events:none;overflow:hidden}#laga[hidden]{display:none}#laga button{pointer-events:auto;touch-action:none}:root:not(.touch) #laga button,.tanya #laga button,.hp #laga button{display:none}
 #laga .bulat svg{fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}#laga .bulat.tahan{transform:translateY(2px) scale(.94);color:var(--ink);background:var(--yellow)}
-.lg-pukul{right:calc(16px + var(--r));bottom:calc(26px + var(--b));width:88px!important;height:88px!important}#laga .lg-pukul svg{width:42px;height:42px}.lg-pukul b{font-size:14px!important}
-.lg-tendang{right:calc(112px + var(--r));bottom:calc(16px + var(--b));width:68px!important;height:68px!important}.lg-tangkis{right:calc(98px + var(--r));bottom:calc(92px + var(--b));width:72px!important;height:72px!important}.lg-hindar{right:calc(20px + var(--r));bottom:calc(124px + var(--b));width:70px!important;height:70px!important}
-#lgAku{--h:1;--s:1;--m:1;position:absolute;left:50%;bottom:calc(214px + var(--b));width:min(46vw,210px);margin-left:max(-23vw,-105px);height:15px}:root:not(.touch) #lgAku{bottom:calc(30px + var(--b));width:300px;margin-left:-150px}
-#lgAku i,#lgAku u,.lgM i,.lgM u{position:absolute;left:0;right:0;border-radius:3px;background:rgba(8,10,12,.62);box-shadow:0 0 0 1.5px rgba(8,10,12,.62);overflow:hidden}#lgAku i{top:0;height:8px}#lgAku u{top:12px;height:4px;left:12%;right:12%}
+.lg-pukul{right:calc(18px + var(--r));bottom:calc(30px + var(--b));width:84px!important;height:84px!important}#laga .lg-pukul svg{width:40px;height:40px}.lg-pukul b{font-size:14px!important}
+.lg-tendang{right:calc(114px + var(--r));bottom:calc(18px + var(--b));width:66px!important;height:66px!important}.lg-tangkis{right:calc(100px + var(--r));bottom:calc(97px + var(--b));width:68px!important;height:68px!important}.lg-hindar{right:calc(20px + var(--r));bottom:calc(127px + var(--b));width:68px!important;height:68px!important}
+#laga .bulat i{position:absolute;inset:-3px;border-radius:50%;border:3px solid var(--yellow);opacity:0;pointer-events:none}
+#laga .lg-pukul.habis{color:var(--ink);background:var(--yellow);box-shadow:0 0 0 3px rgba(255,190,40,.35),0 0 22px 6px rgba(255,170,20,.55);animation:lgHabis .5s ease-in-out infinite alternate}@keyframes lgHabis{to{box-shadow:0 0 0 7px rgba(255,190,40,.22),0 0 30px 10px rgba(255,170,20,.70)}}
+.lg-ambil{right:calc(23px + var(--r));bottom:calc(207px + var(--b));width:62px!important;height:62px!important;visibility:hidden;opacity:0;transition:opacity .12s}#laga .lg-ambil.ada{visibility:visible;opacity:1}#laga .lg-ambil svg{width:28px;height:28px}.lg-ambil .l,.lg-ambil.lempar .a{display:none}.lg-ambil.lempar .l{display:inline}
+#lgAku{--h:1;--s:1;--m:1;position:absolute;left:calc(16px + var(--l));top:calc(22px + var(--t));width:min(54vw,240px);height:17px}:root:not(.touch) #lgAku{left:50%;top:auto;bottom:calc(30px + var(--b));width:300px;margin-left:-150px}
+#lgAku i,#lgAku u,.lgM i,.lgM u{position:absolute;left:0;right:0;border-radius:3px;background:rgba(8,10,12,.62);box-shadow:0 0 0 1.5px rgba(8,10,12,.62);overflow:hidden}#lgAku i{top:0;height:9px}#lgAku u{top:13px;height:4px;right:22%}:root:not(.touch) #lgAku u{left:12%;right:12%}
 #lgAku i::before,.lgM i::before{content:"";position:absolute;inset:0;background:#ffe9b0;transform-origin:0 50%;transform:scaleX(var(--s))}#lgAku i::after,.lgM i::after{content:"";position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(var(--h));background:#5fd35a}.lgM i::after{background:#f04a35}
 #lgAku u::after{content:"";position:absolute;inset:0;transform:scaleX(var(--m));background:#cfd8dd}#lgAku.lemah u::after{background:#ffb02a}#lgAku.gawat i::after{background:#ff4a30;animation:need .4s ease-in-out infinite alternate}
 .lgM{--h:1;--s:1;--m:0;position:absolute;left:0;top:0;width:62px;height:11px;margin:-11px 0 0 -31px;opacity:0;will-change:transform}.lgM i{top:0;height:5px}.lgM u{top:8px;height:3px}.lgM u::after{content:"";position:absolute;inset:0;transform:scaleX(var(--m));background:#ffc53a}.lgM:not(.sasaran){filter:opacity(.55)}.lgM.merah::after{content:"!";position:absolute;left:50%;bottom:15px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#e3170a;color:#fff;font:800 20px/27px Overpass,Arial,sans-serif;text-align:center;box-shadow:0 0 14px 4px rgba(255,40,20,.7)}
-#lgKom{position:absolute;left:50%;bottom:calc(236px + var(--b));transform:translateX(-50%);color:#fff;font-weight:800;font-size:17px;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6)}:root:not(.touch) #lgKom{bottom:calc(54px + var(--b))}#lgKom.pop{animation:pop .12s ease-out}
+#lgKom{position:absolute;left:calc(26px + var(--l));bottom:calc(208px + var(--b));display:flex;align-items:baseline;gap:5px;color:#fff;font-weight:800;font-size:14px;line-height:1;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.6);opacity:0;transition:opacity .18s}#lgKom b{font-size:38px;transform:skewX(-7deg);transform-origin:0 100%}#lgKom.ada{opacity:1}#lgKom.panas b{color:var(--yellow)}:root:not(.touch) #lgKom{left:50%;margin-left:-150px;bottom:calc(56px + var(--b))}
 .lgT{position:absolute;left:0;top:0;margin:0;width:200px;margin-left:-100px;text-align:center;font-weight:800;font-size:17px;color:#fff;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.7)}.lgT.emas{color:#ffd34d}.lgT.biru{color:#a8dcff}
 #lgAjar{position:absolute;left:50%;top:calc(60px + var(--t));transform:translateX(-50%);width:max-content;max-width:min(88%,440px);margin:0;padding:7px 14px 5px;border-radius:10px;background:var(--yellow);color:var(--ink);font-weight:800;font-size:15.5px;line-height:1.25;text-align:center;text-wrap:balance}#lgAjar[hidden]{display:none}
 #lgPilih{position:absolute;left:50%;bottom:calc(22px + var(--b));transform:translateX(-50%);width:min(92%,440px);padding:14px 14px 13px;border-radius:16px;background:rgba(14,17,19,.88);color:#fff;display:grid;gap:4px;text-align:center;z-index:4;animation:pop .16s ease-out}#lgPilih[hidden]{display:none}#lgPilih strong{font-size:19px;line-height:1.2}#lgPilih span{font-size:15px;line-height:1.35;opacity:.86;text-wrap:balance}#lgPilih div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#lgPilih button{flex:1 1 40%;min-height:46px;margin:0}#lgPilih .plain{color:var(--ink);background:#e7e5da}#lgPilih .go{font-size:21px;min-height:52px}
@@ -370,3 +373,23 @@ body.wreck #hud,body.wreck #toast,body.wreck #awas{visibility:hidden}
 .adegan #deck,.adegan #horn,.adegan #hp,.adegan #coach,.adegan #turun,.adegan #saku,.adegan #guling,.adegan #lompat,.adegan #nav,.adegan #lamp{visibility:hidden}
 #cicil.tagih{animation:none}
 .meja #turun,.meja #saku,.meja #guling,.meja #lompat,.meja #laga{visibility:hidden}
+
+/* the end of a fight, as a film: two bars, the inside of a helmet, and what one sees for a twelfth of a second when a knee arrives */
+#lgSinema{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;contain:strict}
+#lgSinema[hidden]{display:none}
+#lgSinema i{position:absolute;left:0;right:0;height:9vh;background:#050607;transition:transform .22s cubic-bezier(.2,.9,.3,1)}
+#lgSinema s{position:absolute;inset:0;background:#f4f7ee;opacity:0}
+#lgSinema .a{top:0;transform:translateY(-101%)}#lgSinema .b{bottom:0;transform:translateY(101%)}
+#lgSinema.main .a,#lgSinema.main .b{transform:none}
+#lgSinema svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;stroke:none;fill:none}
+#lgSinema .k{fill:url(#lgB)}#lgSinema .v{fill:url(#lgV)}#lgSinema .g{fill:rgba(236,250,242,.13)}#lgSinema .c{stroke:rgba(240,250,246,.20);stroke-width:1px;vector-effect:non-scaling-stroke}
+#lgSinema .t{stroke:#0b0d0e;stroke-width:11px;vector-effect:non-scaling-stroke}#lgSinema .s{stroke:rgba(150,170,164,.34);stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linecap:round}
+#lgSinema .u{fill:url(#lgU);opacity:0}#lgSinema.dalam .u{animation:lgUap .62s ease-out .10s 1}
+#lgSinema.dalam .dlm{opacity:1;animation:lgMasuk .30s cubic-bezier(.16,.9,.3,1)}
+#lgSinema.tarik .dlm{animation:lgTarik .16s ease-in forwards}#lgSinema.lutut .dlm{animation:none;transform:translateY(5%) scale(1.22)}#lgSinema.lutut .u{animation:none}
+@keyframes lgUap{0%{opacity:0}35%{opacity:.62}100%{opacity:0}}
+@keyframes lgMasuk{0%{transform:translateY(-46%) scale(2.3)}38%{transform:translateY(3%) scale(.97)}62%{transform:translateY(-1.5%) scale(1.02)}100%{transform:none}}
+@keyframes lgTarik{to{transform:translateY(20%) scale(1.5)}}
+#lgSinema.k1{background:#050505}#lgSinema.k1 .kil{opacity:1;fill:#fff}#lgSinema.k2{background:#fff}#lgSinema.k2 .kil{opacity:1;fill:#0a0a0a}
+body.sinema #hud{opacity:0;pointer-events:none;transition:opacity .10s}
+@media (prefers-reduced-motion:reduce){#lgSinema.k1,#lgSinema.k2{background:none}#lgSinema.k1 .kil,#lgSinema.k2 .kil{opacity:0}}

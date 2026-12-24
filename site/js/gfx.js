@@ -257,8 +257,8 @@ export const RIG = /* glsl */`
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.orang?.pudar ? { PUDAR: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
-    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r), ...(o.orang.topeng ? { uLuka: v(0) } : {}), ...(o.orang.pudar ? { uPudar: v(0) } : {}) } : {}) },
+    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.orang?.pudar ? { PUDAR: 1 } : {}), ...(o.orang?.kilau ? { KILAU: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r), ...(o.orang.topeng ? { uLuka: v(0) } : {}), ...(o.orang.pudar ? { uPudar: v(0) } : {}), ...(o.orang.kilau ? { uKilau: o.orang.kilau } : {}) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
       ${o.hull ? HULLV : ''}
@@ -410,6 +410,9 @@ export function uberMaterial(o = {}) {
       #endif
       #ifdef PUDAR
         uniform float uPudar;
+        #endif
+        #ifdef KILAU
+        uniform vec4 uKilau;
       #endif
       varying vec3 vN; varying vec4 vC; varying vec4 vM; varying vec4 vE; varying vec3 vUv; varying vec2 vK;
       #ifdef COCK
@@ -515,6 +518,9 @@ export function uberMaterial(o = {}) {
           if(vK.x<-.5&&me<.3) c=coat(alb,N,Vd,vC.a,sunShadow()*1.,step(.45,fract(vE.w*7.3))*.7*smoothstep(.95,.5,min(alb.r,min(alb.g,alb.b)))*(1.-smoothstep(.2,.5,ro))); else
         #endif
         c=lit(alb,N,Vd,ro,me,ao_,sunShadow()); c+=ev_+gEmit;
+        #ifdef KILAU
+          c+=uKilau.rgb*mix(pow(1.-min(1.,abs(dot(N,Vd))),3.),1.,uKilau.a); /* a light round the edge of him, or all over him */
+        #endif
         c=fog(c,-Vd,dist);
         #ifdef COCK
           gl_FragColor=vec4(c,${ALPHA_BIKE});
@@ -729,9 +735,11 @@ export class Gfx {
   // the same for whatever joins in later than the rest: its shader built, and shown to the chip once where that matters, before anybody needs to see it
   async late(L) {
     const r = this.r, gl = r.getContext(); for (const m of L) (DEV.safe ? adoptSafe : adopt)(m.material); const one = async (m, t) => { if (gl.isContextLost()) return; let p; r.setRenderTarget(t); try { p = r.compileAsync(m, this.cam, this.scene); } catch { } r.setRenderTarget(null); try { await Promise.race([p, new Promise(f => setTimeout(f, 6000))]); } catch { } };
-    for (const m of L) await one(m, DEV.safe ? null : this.main); if (DEV.safe) { const box = new T.Scene(); for (const o of L) { if (gl.isContextLost()) return; const g = o.geometry, n = g.instanceCount, m = new T.Mesh(g, o.material); m.frustumCulled = false; m.scale.setScalar(1e-6); m.position.set(0, -500, 0); m.layers.mask = this.cam.layers.mask; if (g.isInstancedBufferGeometry) g.instanceCount = 1; box.add(m); r.autoClear = false; try { r.render(box, this.cam); } catch (e) { console.warn(e); } box.remove(m); if (g.isInstancedBufferGeometry) g.instanceCount = n; await new Promise(f => setTimeout(f, 5)); } return; }
+    for (const m of L) await one(m, DEV.safe ? null : this.main); if (DEV.safe) { for (const o of L) { if (gl.isContextLost()) return; await new Promise(f => { const q = { o, f }; (this.antre ??= []).push(q); setTimeout(() => { const i = this.antre.indexOf(q); if (i >= 0) { this.antre.splice(i, 1); this.sekali(o); f(); } }, 600); }); } return; }
     for (const c of this.casters) if (L.includes(c.mesh) && c.mesh.material !== c.mat) { const m = c.mesh.material; c.mesh.material = c.mat; const p = one(c.mesh, this.near.rt); c.mesh.material = m; await p; }
   }
+  // One model, too small to be seen. Always as the last thing of a picture that has just been drawn: on its own it would push an empty canvas onto the screen until the next picture is there
+  sekali(o) { const r = this.r, box = this.box_ ??= new T.Scene(), g = o.geometry, n = g.instanceCount, m = new T.Mesh(g, o.material); m.frustumCulled = false; m.scale.setScalar(1e-6); m.position.set(0, -500, 0); m.layers.mask = this.cam.layers.mask; if (g.isInstancedBufferGeometry) g.instanceCount = 1; box.add(m); r.autoClear = false; try { r.render(box, this.cam); } catch (e) { console.warn(e); } box.remove(m); if (g.isInstancedBufferGeometry) g.instanceCount = n; }
   // only the piece of a drawn sheet that is new goes to the chip, not the whole of it
   patch(t, x, y, w, h) {
     const r = this.r, p = r.properties.get(t), gl = r.getContext(); if (!p.__webglTexture || p.__version !== t.version || gl.isContextLost()) { t.needsUpdate = true; return; } const d = t.image.getContext('2d').getImageData(x, y, w, h); r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
@@ -751,7 +759,7 @@ export class Gfx {
   look() { const e = this.vp.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse).elements, F = this.fr ??= new Float32Array(23), put = (i, s, k) => { const x = e[3] + s * e[k], y = e[7] + s * e[4 + k], z = e[11] + s * e[8 + k], w = e[15] + s * e[12 + k], l = Math.hypot(x, y, z) || 1; F[i] = x / l; F[i + 1] = y / l; F[i + 2] = z / l; F[i + 3] = w / l; }; put(0, 1, 0); put(4, -1, 0); put(8, 1, 1); put(12, -1, 1); put(16, 1, 2); { const w = this.cam.matrixWorld.elements; F[20] = w[12]; F[21] = w[13]; F[22] = w[14]; } const S = this.sacks ??= { a: new Float32Array(131072), b: new Float32Array(65536), n: 0, v: 0, c: 0 }; S.n = S.v = S.c = 0; for (const b of this.loose) b.sift(F, S); }
   safe() {
     const r = this.r, P = this.post, t = U.uScq.value; U.uScr.value.set(1 / this.W, 1 / this.H, P.uFade.value, P.uExpo.value * 1.03); t.set(P.uHurtC.value.x, P.uHurtC.value.y, P.uHurt.value, P.uPulse.value); this.scene.updateMatrixWorld(); this.cam.updateMatrixWorld(); this.look();
-    r.setRenderTarget(null); r.clear(true, true, false); r.render(this.scene, this.cam); this.easel?.show(this.W, this.H, this.cut); this.prevVP.copy(this.vp); this.prevBike.copy(this.bike); this.cut = false; this.frame++;
+    r.setRenderTarget(null); r.clear(true, true, false); r.render(this.scene, this.cam); for (let i = 0; i < 2 && this.antre?.length; i++) { const q = this.antre.shift(); this.sekali(q.o); q.f(); } this.easel?.show(this.W, this.H, this.cut); this.prevVP.copy(this.vp); this.prevBike.copy(this.bike); this.cut = false; this.frame++;
   }
   render(dt) {
     if (DEV.safe) { this.r.info.reset(); this.safe(); return; }

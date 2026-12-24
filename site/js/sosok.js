@@ -26,7 +26,7 @@ export function bentuk(k) {
 export const GAYA = { sway: .75, walkRoll: .62, twist: .2, fluidity: .5, relax: .6, swagger: .3, expression: .6 };
 export class Sosok {
   constructor(gfx, [mesh, motion, lib, ia, ir]) {
-    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v, orang: { a: tex(ia, { srgb: true, clamp: true, aniso: 8 }), r: tex(ir, { clamp: true, aniso: 4 }), topeng: 1 } }), dep = depthMaterial({ rig: this.v }); { const G = bentuk(mesh), n = DEV.lite && DEV.ram <= 4 ? 1 : 0; this.B2 = [G[n], ...(G.kepal ? [G.kepal[n]] : [])].map(g => { const b = new Batch(gfx, g, mat, L_WORLD, VA, 1, dep); b.R = 1e4; return b; }); this.b = this.B2[0]; }
+    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v, orang: { ...(this.o = { a: tex(ia, { srgb: true, clamp: true, aniso: 8 }), r: tex(ir, { clamp: true, aniso: 4 }), topeng: 1 }), kilau: this.kl = { value: new T.Vector4() } } }), dep = depthMaterial({ rig: this.v }); { const G = bentuk(mesh), n = DEV.lite && DEV.ram <= 4 ? 1 : 0; this.B2 = [G[n], ...(G.kepal ? [G.kepal[n]] : [])].map(g => { const b = new Batch(gfx, g, mat, L_WORLD, VA, 1, dep); b.R = 1e4; return b; }); this.b = this.B2[0]; }
     this.S = lib.buat(motion, { handling: .55, style: GAYA }); this.lib = lib; this.raw = new Float32Array(NJ * 12); this.rest = this.S.rest.map(([x, y, z]) => new T.Vector3(-x, y, -z)); this.A = [.1, .5, .15, .3]; this.B = [.05, .3, .1, .5]; this.m = new T.Matrix4(); this.still();
   }
   // joints where they stand in the mould

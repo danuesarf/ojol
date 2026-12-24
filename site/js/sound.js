@@ -117,6 +117,21 @@ export class Sound {
   blok(k, pan = 0) { this.satu('tahan', 2, .55 * Math.min(1.3, .5 + .5 * k), { rate: .92 + Math.random() * .16, pan }); }
   ayun(k, pan = 0) { this.satu(k > .95 ? 'desauB' : 'desau', 3, .16 + .15 * Math.min(1.5, k), { rate: .92 + Math.random() * .18, pan }); }
   erang(k, siapa = 0, pan = 0) { const c = this.ctx; if (!c || c.currentTime < (this.erT || 0)) return; this.erT = c.currentTime + .18; this.play(`erang${siapa}${k > .85 ? 2 : k > .6 ? 1 : 0}`, .26 + .22 * k, { rate: .95 + Math.random() * .1, pan, at: .015 }); }
+  // a thing in somebody's hand (besi, kayu, plastik): on somebody, against another one, on the ground, picked up, in two
+  senjata(b, k, pan = 0, atas = .5) { this.satu('kena' + b, b === 'plastik' ? 2 : 3, .55 + .32 * k, { rate: (1.06 - .10 * k) * (.95 + Math.random() * .1), pan }); if (k > 1.3) this.satu('hitB', 4, .5, { rate: .95, pan }); void atas; }
+  // the helmet: into somebody, out of his hand, and he himself after it
+  helm(k, pan = 0) { this.satu('helm', 3, .62 + .24 * k, { rate: (1.08 - .10 * k) * (.95 + Math.random() * .1), pan }); if (k > 1.42) { this.satu('helmB', 2, .72, { rate: .96, pan }); this.satu('hitB', 4, .42, { rate: .82, pan }); } }
+  lempar() { this.play('putaran', .55, { rate: 1 + Math.random() * .1 }); }
+  // with a helmet over one's ears: everything far away, and one's own breath
+  bekap(on) { const c = this.ctx; if (!c || !this.veil) return; const t = c.currentTime, f = this.veil.frequency; f.cancelScheduledValues(t); f.setValueAtTime(Math.max(60, f.value), t); f.exponentialRampToValueAtTime(on ? 430 : 19000, t + (on ? .05 : .09)); if (!on || !this.on) return; for (const [at, d, a, b, g] of [[.05, .24, 900, 1700, .62], [.34, .34, 1300, 520, .74]]) { const s = c.createBufferSource(), q = this.filt('bandpass', a, 1.6), k = c.createGain(); s.buffer = this.b.pink; s.loop = true; q.frequency.setValueAtTime(a, t + at); q.frequency.exponentialRampToValueAtTime(b, t + at + d); k.gain.setValueAtTime(0, t + at); k.gain.linearRampToValueAtTime(g, t + at + d * .4); k.gain.linearRampToValueAtTime(0, t + at + d); s.connect(q); q.connect(k); k.connect(this.out); s.start(t + at, Math.random()); s.stop(t + at + d + .03); } }
+  tarikTali() { this.burst(.13, 1500, 4600, 2.6, { src: 'white', q: 2.0 }); this.burst(.06, 330, 130, 1.6, { type: 'lowpass', src: 'brown', at: .02 }); this.play('clank', .26, { rate: 2.1, at: .015 }); }
+  gawat() { this.tone([1175, 1760], .09, { f: 2600, q: .6, g: .10, type: 'triangle' }); this.tone([1568, 2349], .20, { f: 3000, q: .6, g: .10, type: 'triangle', at: .08 }); }
+  sirna() { this.play('sirna', .62, { rate: .97 + Math.random() * .06 }); }
+  muncul() { this.play('muncul', .78, { rate: .97 + Math.random() * .06 }); }
+  adu(b, c, k, pan = 0) { this.satu('adu' + b, b === 'besi' ? 3 : 2, .5 + .2 * k, { rate: .94 + Math.random() * .12, pan }); if (c && c !== b) this.satu('adu' + c, c === 'besi' ? 3 : 2, .35, { rate: 1.05, pan }); }
+  barang(b, k, pan = 0, kg = 1) { this.satu('jatuh' + b, b === 'besi' ? 3 : 2, .42 * k + .05, { rate: (1.15 - .10 * kg) * (.92 + Math.random() * .16), pan }); }
+  ambil(b, pan = 0) { this.satu('jatuh' + b, b === 'besi' ? 3 : 2, .22, { rate: 1.25, pan }); this.burst(.07, 1500, 800, .10, { src: 'pink', soft: 1, q: .8, pan }); }
+  patah(b, pan = 0) { this.play(b === 'plastik' ? 'patahplastik' : 'patahkayu', .85, { rate: .94 + Math.random() * .12, pan }); }
   jatuhan(k, pan = 0) { this.play('rebah', .8 * k, { rate: .92 + Math.random() * .16, pan }) || this.gedebuk(k); }
   bahaya() { this.ding(1318, .20, 0, 0, .22); this.ding(1864, .17, .045, 0, .30); this.burst(.22, 900, 3400, .20, { src: 'pink', soft: 1, q: .8 }); }
   oleng(pan = 0) { this.burst(.34, 420, 90, 1.2, { type: 'lowpass', src: 'pink', pan }); for (const [f, at] of [[880, 0], [698, .07], [554, .14]]) this.ding(f, .16, at, pan, .30); }
