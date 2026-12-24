@@ -23,6 +23,7 @@ export const U = {
   uFogC: v(V3()), uFogS: v(V3()), uFogP: v(new T.Vector4(.0016, 0, 5, 1)),
   uSh0: v(null), uSh1: v(null), uShM0: v(new T.Matrix4()), uShM1: v(new T.Matrix4()), uShP: v(new T.Vector4(1 / 2048, 1 / 2048, .02, .07)),
   uSh2: v(null), uShM2: v(new T.Matrix4()), uShF: v(new T.Vector4(0, 1 / 1024, .5, 0)), // the wide map for trees and houses far off: on, one dot, push along the normal
+  uLihat: v(new T.Vector4()), // whom the eye follows on foot: leaves between the two make way
   uStr: v(new T.Vector4(0, -1, 12, 1)), uStO: v(new T.Vector4(0, 0, 0, 0)), // the street round the rider: its direction, how far off the trees stand, how leafy / a point in its middle, height of the road, built up
   uHead: v(new T.Vector4(0, 1, 0, 0)), uHeadD: v(new T.Vector4(0, 0, -1, 0)),
   uLampP: v(Array.from({ length: NLAMP }, () => new T.Vector4(0, -999, 0, 0))), uLampC: v(V3()),

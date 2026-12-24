@@ -60,6 +60,7 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 - Data jalan, bangunan, dan lahan: © kontributor OpenStreetMap, lisensi ODbL
 - three.js, lisensi MIT
 - Gerak jalan dan lari orangnya pakai Stride (https://patch.gg/jakey/stride), lisensi MIT
+- Gerak guling dan menghindar: pustaka animasi Mesh2Motion (https://github.com/scottpetrovic/mesh2motion-app), asetnya CC0
 - Badan orang di jalan: mesin tubuh Humanoit (https://github.com/azakhary/humanoit), lisensi MIT, dan Momentum Human Rig (MHR) dari Meta, lisensi Apache 2.0, sudah diubah buat game ini. Lihat `lisensi/`
 - Huruf Overpass, lisensi SIL OFL 1.1
 - Teriakan orang di jalan dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx

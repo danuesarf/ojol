@@ -93,6 +93,13 @@ export class Sound {
   standar(down) { if (down) { this.burst(.03, 3400, 1900, .30, { q: 2.2 }); this.burst(.07, 420, 150, .55, { type: 'lowpass', src: 'brown', at: .05 }); this.play('clank', .16, { at: .04, rate: 1.5 }); this.burst(.22, 700, 160, .22, { type: 'lowpass', src: 'pink', at: .02 }); return; } this.burst(.03, 2600, 3600, .26, { q: 2.4 }); this.play('clank', .10, { at: .03, rate: 1.8 }); for (let i = 0; i < 5; i++) this.burst(.045, 520, 300, .20, { q: 1.6, src: 'pink', at: .14 + i * .062 }); }
   // a sneaker on the ground: hard and dry on the road, duller on paving and grass, and it splashes in the rain. k: how fast he goes
   tapak(pan, k, soft, wet = 0) { const r = .92 + Math.random() * .16; this.burst(.045 + .02 * soft, (soft ? 900 : 1500) * r, (soft ? 420 : 620) * r, (.07 + .13 * k) * (soft ? .8 : 1), { q: .9, src: 'pink', pan: pan * .5 }); this.burst(.05, 210 * r, 90, .12 + .26 * k, { type: 'lowpass', src: 'brown', pan: pan * .4 }); if (wet > .25) this.burst(.09, 3600 * r, 1900, .10 * wet * (.4 + k), { q: .7, src: 'pink', at: .015, pan: pan * .5 }); }
+  // up in the air, down again, over and over
+  lompat() { this.burst(.16, 700, 1500, .16, { src: 'pink', soft: 1, q: .7 }); this.burst(.05, 260, 120, .30, { type: 'lowpass', src: 'brown' }); }
+  guling() { this.burst(.30, 500, 1700, .30, { src: 'pink', soft: 1, q: .6 }); this.burst(.24, 1500, 600, .16, { src: 'pink', soft: 1, q: .7, at: .26 }); }
+  gedebuk(k) { this.burst(.11, 190, 62, 1.1 * k, { type: 'lowpass', src: 'brown' }); this.burst(.07, 900, 380, .22 * k, { q: .9, src: 'pink' }); }
+  engah() { for (let i = 0; i < 2; i++) { this.burst(.34, 900, 1700, .12, { src: 'pink', soft: 1, q: 1.1, at: i * .85 }); this.burst(.30, 1300, 650, .15, { src: 'pink', soft: 1, q: 1.0, at: .40 + i * .85 }); } }
+  // time stretches
+  lambat() { this.burst(.9, 2600, 160, .50, { src: 'pink', soft: 1, q: .5 }); this.tone([98, 147], .55, { f: 300, q: .5, g: .26, type: 'sine' }); this.under?.(420, 0); setTimeout(() => this.surface?.(.55), 850); }
   semak() { this.burst(.20, 3800, 5200, .10, { q: .6, src: 'pink', soft: 1, pan: Math.random() * .8 - .4 }); }
   choke() { for (const [at, g] of [[0, .9], [.09, .5], [.17, .8], [.31, .6], [.44, .35]]) { this.burst(.06, 320, 90, g, { type: 'lowpass', src: 'white', at }); this.burst(.04, 1300, 700, .16 * g, { q: 2, at }); } }
   gust(pan, k) { this.burst(1.1, 420, 760, .75 * k, { src: 'pink', soft: 1, pan: pan * .6, q: .5 }); this.burst(.8, 2600, 3400, .12 * k, { src: 'pink', soft: 1, pan: pan * .7, q: .5, at: .1 }); }

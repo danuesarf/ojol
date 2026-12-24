@@ -224,7 +224,15 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 #saku{left:calc(16px + var(--l))}#saku.call{animation:ring .5s linear infinite;color:var(--ink);background:radial-gradient(circle at 38% 28%,#ffe08a,#f5bb14 52%,#c98a00)}
 .safe #turun.perlu,.safe #saku.call{animation:none}
 .kaki #horn,.kaki #hp,.kaki #pedal,.kaki #gas,.kaki #gasG,.kaki #trk,.kaki #trkB,.kaki #ticks,.kaki .mun{display:none}.kaki .ch.r,.kaki .chb.r{opacity:1!important;stroke-dasharray:none}.kaki .ch.r{stroke:rgba(255,255,255,.92)}
-.hp #turun,.hp #saku,.auto #turun:not(.naik){display:none}
+.hp #turun,.hp #saku,.hp #guling,.hp #lompat,.auto #turun:not(.naik){display:none}
+#guling,#lompat{touch-action:none}#guling.tahan,#lompat.tahan{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}:root:not(.touch) #guling,:root:not(.touch) #lompat{display:none}
+.touch .kaki #deck{left:calc(var(--l) - 24px);right:auto;margin-left:0}
+.touch .kaki #guling{right:calc(18px + var(--r));bottom:calc(30px + var(--b));width:80px;height:80px}.touch .kaki #guling svg{width:36px;height:36px}.touch .kaki #guling b{font-size:13.5px}
+.touch .kaki #lompat{right:calc(108px + var(--r));bottom:calc(22px + var(--b))}
+.touch .kaki #saku{left:auto;right:calc(27px + var(--r));bottom:calc(122px + var(--b))}
+.touch .kaki #turun{right:calc(99px + var(--r));bottom:calc(97px + var(--b))}
+.kaki.lihatTangan #guling,.kaki.lihatTangan #lompat{opacity:.4}
+#napas{position:absolute;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;fill:none;stroke:rgba(10,13,15,.62);stroke-width:7;opacity:0;transition:opacity .25s;pointer-events:none;will-change:transform}#napas.on{opacity:1}#napasA{stroke:#9be24a;stroke-width:4;stroke-linecap:butt;stroke-dasharray:100;transform:rotate(-90deg);transform-origin:50% 50%}#napas.habis #napasA{stroke:#ff5a3c}
 .kunci{cursor:none}
 #sapa{position:absolute;left:calc(14px + var(--l));bottom:calc(100px + var(--b));display:grid;gap:5px;justify-items:start;z-index:3;animation:pop .14s ease-out}#sapa[hidden]{display:none}
 #sapa button{min-height:37px;padding:9px 15px 6px;border-radius:19px;background:rgba(14,17,19,.80);color:#fff;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap}#sapa button.on,#sapa button:hover{background:var(--yellow);color:var(--ink)}#sapa button i{font-style:normal;opacity:.7;margin-right:7px}.touch #sapa button i{display:none}
@@ -320,7 +328,7 @@ button.kartu:active{background:#efeee4}
   :root{--deck:186px}
   .post{left:auto;right:calc(10px + var(--r));bottom:0;transform:none;width:390px}.cap{min-height:56px;padding:4px 8px}.body{gap:8px;padding-top:10px;padding-bottom:calc(10px + var(--b))}.go{min-height:50px;font-size:23px}.hint{display:none}
   #gantry{left:calc(12px + var(--l));transform:none;width:300px}.ride #gantry{transform:translateY(-170%)}#load{top:42%}
-  #deck{left:auto;right:calc(26px + var(--r));margin:0}#turun{right:calc(26px + var(--deck) + 14px + var(--r))}#coach{left:auto;right:calc(26px + var(--r));transform:none}
+  #deck{left:auto;right:calc(26px + var(--r));margin:0}.touch .kaki #deck{left:calc(8px + var(--l))}#turun{right:calc(26px + var(--deck) + 14px + var(--r))}#coach{left:auto;right:calc(26px + var(--r));transform:none}
   #phone{--ph:calc(100vh - 62px);--pw:min(calc(var(--ph)*.62),226px)}#hpX{right:auto;bottom:calc(12px + var(--b));left:calc((100vh - 62px)*.62 + 66px + var(--l))}.hp #horn{display:none}#petaB{height:27%}.order #petaB{display:none}.hp #toast{left:calc((100vh - 62px)*.62 + 66px + var(--l))}#lcd header{height:38px}#onoff{height:38px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}#hp::before{box-shadow:0 0 18px 5px rgba(255,196,40,.95)}}

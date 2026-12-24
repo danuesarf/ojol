@@ -17,7 +17,7 @@ export class Antar {
   // o: game, kaki, orders, folk, sound, say(text, class, ms), buzz
   constructor(o) { Object.assign(this, o); this.c = o.game.city; this.siap = 0; this.L = null; this.sisa = []; this.pegang = this.sodor = 0; this.S = { x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, on: 0 }; this.H = V3(); this.v = V3(); this.w = V3(); this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.one = V3(1, 1, 1); this.t = 0; }
   build() {
-    if (this.siap || !this.kaki.siap) return; const g = this.game.g, mat = uberMaterial({ name: 'bekal', vehicle: true }), dep = depthMaterial(), B = (geo, n) => new Batch(g, geo, mat, L_WORLD, VA, n, dep); this.K = [B(kresek(), 3), B(kardus(), 3), B(meja(), 3)]; for (const b of this.K) { b.begin(); b.end(); } this.T = new Tapak(this.c); this.T.cut = this.kaki.T.cut; this.T.blok = this.kaki.T.blok; this.tanda = new Tanda(g); this.kaki.over = (W, R, dt) => this.tangan(W, R, dt); this.kaki.pulang = () => this.balik(); g.late([...this.K.map(b => b.mesh), this.tanda.b.mesh]); this.siap = 1;
+    if (this.siap || !this.kaki.siap) return; const g = this.game.g, mat = uberMaterial({ name: 'bekal', vehicle: true }), dep = depthMaterial(), B = (geo, n) => new Batch(g, geo, mat, L_WORLD, VA, n, dep); this.K = [B(kresek(), 3), B(kardus(), 3), B(meja(), 3)]; for (const b of this.K) { b.begin(); b.end(); } this.T = new Tapak(this.c); this.T.cut = this.kaki.T.cut; this.T.blok = this.kaki.T.blok; this.tanda = new Tanda(g); this.kaki.over = (W, R, dt, guling) => this.tangan(W, R, dt, guling); this.kaki.pulang = () => this.balik(); g.late([...this.K.map(b => b.mesh), this.tanda.b.mesh]); this.siap = 1;
   }
   // does this end of the trip take a walk? leg: 0 where it is fetched, 1 where it is brought
   perlu(o, leg) { return !!this.siap && !!o && o.type !== 'orang' && !!(leg ? o.j1 : o.j0 && !this.orders.S.depan) && !((o.nol || 0) & 1 << leg) && !this.game.autopilot; }
@@ -77,7 +77,8 @@ export class Antar {
   }
 
   // ---- his arms: a bag hangs straight down, a box takes both, and a hand is held out to whoever gets it
-  tangan(W, R, dt) {
+  tangan(W, R, dt, guling) {
+    if (guling) { /* head over heels: whatever he carries goes round with him, and soup does not like it */ W.read(R); W.run(); this.H.copy(W.P[J.handR]).addScaledVector(DOWN, .055); const L = this.L; if (this.dibawa() && L && !(this.gul > this.t)) { this.gul = this.t + 1; const kuah = KUAH.test(L.o.item); L.o.mood = Math.max(25, L.o.mood - (kuah ? 22 : 7) * (L.o.cake || 1)); this.say(kuah ? 'Kuahnya tumpah!' : 'Pesanannya kebanting!', 'bad', 2200); } return; }
     const c = this.pegang, h = this.sodor, L = this.L, box = (L?.bag || this.last)?.k; if (L) this.last = L.bag; const up = this.lambai(dt), K_ = this.kaki, tn = this.hadap = damp(this.hadap || 0, L?.st === 3 && L.who ? wrap(Math.atan2(L.who.x - K_.x, -(L.who.z - K_.z)) - K_.hd) : 0, 6, dt); if (c < .01 && h < .01 && up < .01 && Math.abs(tn) < .01) { this.S.on = 0; return; } W.read(R); if (Math.abs(tn) > .01) { /* he turns to whoever he deals with */ const cx = K_.x - K_.x0, cz = K_.z - K_.z0; W.p.x -= cx; W.p.z -= cz; W.carry(tn, cx, 0, cz); } W.run(); const f = this.v.set(0, 0, -1).applyQuaternion(W.G[J.sp2]); f.y = 0; f.normalize(); const rx = -f.z, rz = f.x, E = this.w;
     if (c > .01) {
       if (box) { const C = W.P[J.sp2], x = C.x + f.x * .36, y = C.y - .19, z = C.z + f.z * .36; for (const s of [-1, 1]) W.reach(s < 0 ? 0 : 1, x + rx * .165 * s, y - .035, z + rz * .165 * s, E.set(rx * s * .7 - f.x * .3, -.8, rz * s * .7 - f.z * .3).normalize(), c); this.H.set(x, y + .06, z); this.hx = Math.atan2(f.x, -f.z); }
