@@ -58,7 +58,7 @@ export class Pengendara {
   }
   // one figure: its moving copies, and the stances it can be seen in from further off. A piece of work for every picture, not all at once
   siap(k) {
-    const d = this.D.k[k], G = bentuk(d), at = G[0].attributes, kn = this.K[k] = { sc: d.sc, S: [], P: {} }, g = this.g, N = DEV.safe ? [16, 26] : [22, 54];
+    const d = this.D.k[k], G = bentuk(d), at = G[0].attributes, kn = this.K[k] = { sc: d.sc, S: [], P: {}, G }, g = this.g, N = DEV.safe ? [16, 26] : [22, 54];
     for (const p of RUPA[k]) this.job.push(() => { let q = {}; if (p !== 'kotak') { const c = p === 'anak' ? d.sc * ANAK : d.sc, b = p === 'sport' ? MT.sport : p === 'trail' ? MT.trail : RATA; duduk(this.S, p === 'turun' ? 'setir' : p, b, c, p === 'turun' ? { ...DIAM, k: 1, v: 0, dua: k === 'mW' ? 1 : 0, h: k === 'mL1' ? 1 : 0 } : DIAM); this.S.write(this.R); if (p === 'anak') kepala(this.R, this.S, KEPALA); q = beku(at, this.R); } const V = i => { const h = new T.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'aC', 'aM', 'aX']) h.setAttribute(a, q[a] || at[a]); h.setIndex(G[i].index); h.boundingSphere = new T.Sphere(V3(0, .9, .1), 1.3); const c = new Batch(g, h, this.mat, L_WORLD, VA, N[i - 1]); c.begin(); c.end(); this.all.push(c); return c; }; kn.P[p] = [V(1), V(2)]; });
     for (let i = 0; i < (STOK[k] || 0); i++) this.job.push(() => { const v = { value: new Float32Array(NJ * 12) }, mat = uberMaterial({ name: 'naik', vehicle: true, rig: v, orang: this.o }), f = mat.uniforms.uFlap = { value: 0 }, s = { v, f, mat, b: null, on: 0, jatuh: 0 }; s.b = (DEV.safe ? [1] : [0, 1]).map(j => { const q = new Batch(g, G[j], mat, L_WORLD, VA, 1); q.R = 1e4; q.punya = s; q.begin(); q.end(); this.all.push(q); return q; }); kn.S.push(s); });
   }
