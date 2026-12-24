@@ -25,12 +25,14 @@ export class Run {
   // ---- the clock. busy: a customer is on his way, and even leasing lets him finish that
   step(dt, busy) {
     const s = this.s; if (s.done || s.phase) return; s.t += dt; if (s.ny > 0 && (this.cool = (this.cool ?? 20) - dt) < 0) { this.cool = 14; s.ny = Math.max(0, s.ny - 1); }
-    const was = s.left; s.left = Math.max(busy ? -1e3 : -1, s.left - dt); if (s.left < 30 && !this.warned) { this.warned = 1; this.hook('mepet'); } if (s.left <= 0 && was > 0 && busy) this.hook('tunggu'); if (s.left <= 0 && !busy) { if (this.d.money >= this.due) this.pay(); else this.over('leasing'); }
+    const was = s.left; s.left = Math.max(busy ? -1e3 : -1, s.left - dt); if (s.left < 30 && !this.warned) { this.warned = 1; this.hook('mepet'); } if (s.left <= 0 && was > 0 && busy) this.hook('tunggu'); if (s.left <= 0 && !busy) { if (this.d.money >= this.due) this.pay(); else if (!s.nagih) { s.nagih = 1; this.hook('tagih'); } }
   }
+  // the collectors leave him alone for that long
+  beri(sec) { const s = this.s; s.left = sec; s.nagih = 0; this.warned = sec < 30 ? 1 : 0; }
   // enough in the wallet? Then this one is paid, there and then
   settle() { if (!this.s.done && !this.s.phase && this.d.money >= this.due) { this.pay(); return true; } return false; }
   pay() {
-    const s = this.s, S = this.S, a = this.due, early = Math.max(0, s.left); s.d.money -= a; const back = S.back ? r500(a * S.back) : 0; s.d.money += back; s.n++; s.left = early + TEMPO.each + S.time; this.warned = 0; s.first = 0; s.hp = Math.min(S.hp, s.hp + S.heal); this.up('lunas'); this.up('cicilan', s.n); if (s.n === LAST) { s.tamat = 1; this.up('tamat'); }
+    const s = this.s, S = this.S, a = this.due, early = Math.max(0, s.left); s.d.money -= a; const back = S.back ? r500(a * S.back) : 0; s.d.money += back; s.n++; s.left = early + TEMPO.each + S.time; this.warned = 0; s.nagih = 0; s.first = 0; s.hp = Math.min(S.hp, s.hp + S.heal); this.up('lunas'); this.up('cicilan', s.n); if (s.n === LAST) { s.tamat = 1; this.up('tamat'); }
     s.phase = this.deal('lunas', 1); s.phase.paid = a; s.phase.back = back; s.phase.early = Math.round(early); if (SWAP[s.n]) s.phase.bikes = SWAP[s.n].slice(); this.hook('lunas', s.phase);
   }
 
@@ -62,7 +64,7 @@ export class Run {
   hurt(sev) {
     const s = this.s, S = this.S, L = []; s.jatuh++; s.ny = 0; s.streak = 0; this.up('jatuh'); let n = Math.round(HURT[sev] * S.dmg * (.9 + .2 * this.rnd())), why = ''; if (S.first && !s.first) { s.first = 1; n = 0; why = 'Jimatnya kerja'; } else if (S.cat && this.rnd() < S.cat) { n = 0; why = 'Kucing oren nyelametin'; }
     s.hp = Math.max(0, s.hp - n); L.push(why ? [why, 'nggak luka'] : ['Badan', `-${n}`]); const cost = Math.min(s.d.money, Math.max(1000, r500(COST[sev] * this.due * S.bill))); if (cost > 0) { s.d.money -= cost; L.push([sev > 1 ? 'IGD dan bengkel' : 'Obat merah sama perban', -cost]); } const t = Math.round(LOST[sev] * S.bill); s.left = Math.max(1, s.left - t); L.push(['Hilang waktu', `${t} detik`]);
-    if (s.hp <= 0) { if (S.revive && !s.rv) { s.rv = 1; s.hp = Math.round(S.hp * .5); L.push(['Doa Ibu', 'kamu bangun lagi']); } else { L.push(['Badan habis', 'masuk rumah sakit']); return { L, dead: true }; } } return { L, dead: false };
+    if (s.hp <= 0) { if (S.revive && !s.rv) { s.rv = 1; s.hp = Math.round(S.hp * .5); L.push(['Doa Ibu', 'kamu bangun lagi']); } else { L.push(['Badan habis', 'motor ditarik leasing']); return { L, dead: true }; } } return { L, dead: false };
   }
   over(why) { const s = this.s; if (s.done) return; s.done = { why, t: Math.round(s.t) }; s.phase = null; this.hook('tamat', s.done); }
 }

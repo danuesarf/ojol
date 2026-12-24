@@ -18,7 +18,7 @@ export class RunUI {
 
   // ---- on the road
   hud(run, orders) {
-    const s = run.s, due = run.due, m = s.d.money, busy = orders.state === 'antar', T = $('cT'), P = $('cicil'), t = Math.max(0, Math.ceil(s.left)), key = `${t}|${m}|${due}|${Math.round(s.hp)}|${s.ny}|${busy}|${s.left < 0}`; if (key === this.key) return; this.key = key; put(T, s.left < 0 ? 'Ditunggu' : `${Math.floor(t / 60)}:${two(t % 60)}`); P.classList.toggle('mepet', s.left < 30); P.classList.toggle('cukup', m >= due); $('cB').style.transform = `scaleX(${clamp(m / due, 0, 1).toFixed(3)})`; put($('cM'), m >= due ? 'Cukup buat cicilan' : `${ribu(m)} dari ${ribu(due)}`); const hp = Math.round(s.hp); put($('cH').lastElementChild, String(hp)); $('cH').classList.toggle('low', hp < 35); $('cN').hidden = s.ny < 1; put($('cN').lastElementChild, `+${Math.round(run.brave * 100)}%`);
+    const s = run.s, due = run.due, m = s.d.money, busy = orders.state === 'antar', T = $('cT'), P = $('cicil'), t = Math.max(0, Math.ceil(s.left)), key = `${t}|${m}|${due}|${Math.round(s.hp)}|${s.ny}|${busy}|${s.left < 0}|${s.nagih ? this.info : ''}`; if (key === this.key) return; this.key = key; put(T, s.nagih ? 'Telat' : s.left < 0 ? 'Ditunggu' : `${Math.floor(t / 60)}:${two(t % 60)}`); P.classList.toggle('tagih', !!s.nagih); P.classList.toggle('mepet', s.left < 30); P.classList.toggle('cukup', m >= due); $('cB').style.transform = `scaleX(${clamp(m / due, 0, 1).toFixed(3)})`; put($('cM'), s.nagih && this.info ? this.info : m >= due ? 'Cukup buat cicilan' : `${ribu(m)} dari ${ribu(due)}`); const hp = Math.round(s.hp); put($('cH').lastElementChild, String(hp)); $('cH').classList.toggle('low', hp < 35); $('cN').hidden = s.ny < 1; put($('cN').lastElementChild, `+${Math.round(run.brave * 100)}%`);
   }
 
   // ---- pieces
@@ -40,11 +40,12 @@ export class RunUI {
   }
 
   // ---- the last page
-  over(run, rank) {
+  // kaki: he stands there without a bike and may simply walk on
+  over(run, rank, kaki) {
     this.run = run; const s = run.s, K = run.K, w = s.done.why, B = $('over'), n = s.n, best = this.store.get('rekor', null), rec = !best || n > best.n || n === best.n && s.d.today > best.om; if (rec && n) this.store.set('rekor', { n, om: s.d.today }); B.className = `post ${w}`;
-    const C = B.querySelector('.cap>div'); C.replaceChildren(h('strong', '', w === 'leasing' ? 'Motor ditarik leasing' : w === 'rs' ? 'Masuk rumah sakit' : n >= LAST ? 'BPKB di tangan' : 'Kreditnya diserahkan'), h('span', '', w === 'leasing' ? `Cicilan ${ke(n + 1)} kurang ${rp(run.due - run.d.money)}` : w === 'rs' ? `Jatuh ${s.jatuh} kali, badannya nyerah` : n >= LAST ? 'Motornya lunas. Selamat!' : 'Motornya kamu balikin sendiri'), this.book(run));
+    const C = B.querySelector('.cap>div'); C.replaceChildren(h('strong', '', w === 'leasing' ? 'Motor ditarik leasing' : w === 'rs' ? kaki ? 'Badan habis, motor ditarik' : 'Masuk rumah sakit' : n >= LAST ? 'BPKB di tangan' : 'Kreditnya diserahkan'), h('span', '', w === 'leasing' ? `Cicilan ${ke(n + 1)} kurang ${rp(run.due - run.d.money)}` : w === 'rs' ? `Jatuh ${s.jatuh} kali, badannya nyerah` : n >= LAST ? 'Motornya lunas. Selamat!' : 'Motornya kamu balikin sendiri'), this.book(run));
     const dl = h('dl', 'rapor'), row = (a, b, c) => dl.append(h('dt', '', a), h('dd', c || '', b)); row('Cicilan lunas', rec && n ? `${n}, rekor baru` : best ? `${n}, rekor ${best.n}` : String(n), rec && n ? 'gold' : ''); row('Uang masuk', rp(s.d.today)); row('Trip', s.d.trips ? `${s.d.trips}, bintang ${(s.d.stars / s.d.trips).toFixed(1).replace('.', ',')}` : 'belum ada'); row('Lama narik', `${Math.max(1, Math.round(s.t / 60))} menit, ${s.km.toFixed(1).replace('.', ',')} km`); row('Nyelip', `${s.selip} kali`); if (rank) row('Papan hari ini', `nomor ${rank}`, rank < 4 ? 'gold' : '');
-    const ids = Object.keys(s.cards), deck = h('p', 'dek', ...ids.map(id => { const c = cardOf(id), i = h('i', `ic ${tint(c.m)} r${c.r}`, icon(c.m)); i.title = c.n; return i; })), a = h('button', 'go', 'Kredit lagi'), b = h('button', 'plain', 'Papan ojol'), m = h('button', 'plain', 'Ke menu'); a.onclick = () => this.done('lagi'); b.onclick = () => this.done('papan'); m.onclick = () => this.done('menu');
+    const ids = Object.keys(s.cards), deck = h('p', 'dek', ...ids.map(id => { const c = cardOf(id), i = h('i', `ic ${tint(c.m)} r${c.r}`, icon(c.m)); i.title = c.n; return i; })), a = h('button', 'go', kaki ? 'Lanjut jalan kaki' : 'Kredit lagi'), b = h('button', 'plain', 'Papan ojol'), m = h('button', 'plain', 'Ke menu'); a.onclick = () => this.done(kaki ? 'kaki' : 'lagi'); b.onclick = () => this.done('papan'); m.onclick = () => this.done('menu');
     const neu = this.fresh.splice(0), un = neu.length ? h('div', 'baru', h('h3', '', 'Kebuka'), ...neu.map(q => h('p', '', h('b', '', q.n), ` ${q.d}`))) : null; B.querySelector('.body').replaceChildren(dl, ...(ids.length ? [deck] : []), ...(un ? [un] : []), a, h('div', 'pair', b, m)); B.hidden = false; void K;
   }
 

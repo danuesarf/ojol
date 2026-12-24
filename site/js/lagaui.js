@@ -20,7 +20,7 @@ export class LagaUI {
   // the same with a keyboard and a mouse
   klik(b) { const k = b === 0 ? 'pukul' : b === 2 ? 'tendang' : b === 1 ? 'tangkis' : ''; if (k) this.turun(k); }
   lepasK(b) { if (!this.kaki.laga?.on) return; const k = b === 0 ? 'pukul' : b === 2 ? 'tendang' : b === 1 ? 'tangkis' : ''; if (k) this.naik(k); }
-  tombol(c) { if (!this.kaki.laga?.on) return false; const k = KUNCI[c]; if (!k) return false; this.turun(k); return true; }
+  tombol(c) { if (!this.kaki.laga?.sibuk) return false; const k = KUNCI[c]; if (!k) return false; this.turun(k); return true; }
   lepas(c) { if (!this.kaki.laga?.on) return; const k = KUNCI[c]; if (k) this.naik(k); }
   // told by the fight itself
   pesan(a, m) { this.akhirP = a; if (a === 'oleng') this.kata(m, 'Oleng! Habisin', 2.4, 'emas'); else if (a === 'tangkis') this.kata(null, 'Pas!', .7, 'emas'); else if (a === 'elak') this.kata(null, 'Ngelak!', .9, 'biru'); this.bila?.(a, m); }
@@ -34,7 +34,7 @@ export class LagaUI {
 
   // every picture, after it has been drawn
   frame(dt) {
-    const G = this.kaki.laga, on = !!G?.on && this.kaki.on; if (on !== this.ada) { this.ada = on; this.D.hidden = !on; document.body.classList.toggle('laga', on); if (!on) { for (const m of this.M) m.e.remove(); this.M = []; for (const q of this.T_ || []) q.p.remove(); this.T_ = []; this.hpS = 1; for (const k in this.B) this.B[k].classList.remove('tahan'); this.ajar(''); } } if (!on) return;
+    const G = this.kaki.laga, on = !!G?.on && !G.damai && this.kaki.on; if (on !== this.ada) { this.ada = on; this.D.hidden = !on; document.body.classList.toggle('laga', on); if (!on) { for (const m of this.M) m.e.remove(); this.M = []; for (const q of this.T_ || []) q.p.remove(); this.T_ = []; this.hpS = 1; for (const k in this.B) this.B[k].classList.remove('tahan'); this.ajar(''); } } if (!on) return;
     const hp = clamp(G.hp / G.hpM, 0, 1), sm = clamp(G.seim / 100, 0, 1); this.hpS += (hp - this.hpS) * (1 - Math.exp(-dt * 3)); const A = this.aku.style; A.setProperty('--h', hp.toFixed(3)); A.setProperty('--s', this.hpS.toFixed(3)); A.setProperty('--m', sm.toFixed(3)); this.aku.classList.toggle('gawat', hp < .3); this.aku.classList.toggle('lemah', sm < .3); const kb = G.kombo > 1 ? G.kombo + ' kombo' : ''; if (this.kom.textContent !== kb) { this.kom.textContent = kb; this.kom.classList.remove('pop'); void this.kom.offsetWidth; if (kb) this.kom.classList.add('pop'); }
     for (const m of G.L_) if (!this.M.some(q => q.m === m)) { const e = document.createElement('div'); e.className = 'lgM'; e.innerHTML = '<i></i><u></u>'; this.D.append(e); this.M.push({ m, e, s: 1 }); }
     this.M = this.M.filter(q => { const m = q.m; if (!G.L_.includes(m) || m.st === 'ko' || m.st === 'kabur') { q.e.remove(); return false; } const h = clamp(m.hp / m.s.hp, 0, 1); q.s += (h - q.s) * (1 - Math.exp(-dt * 3)); const st = q.e.style; st.setProperty('--h', h.toFixed(3)); st.setProperty('--s', q.s.toFixed(3)); st.setProperty('--m', clamp(1 - m.seim / m.s.seim, 0, 1).toFixed(3)); q.e.classList.toggle('sasaran', m === G.target); q.e.classList.toggle('merah', !!m.merah); const P = m.p, y = P.y + (P.rebah ? .55 : (P.P.P[5].y + .34) * P.sc); this.taruh(q.e, P.x, y, P.z, 0); return true; });

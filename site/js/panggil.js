@@ -16,9 +16,10 @@ export class Panggil {
   dalam(l) { const R = this.K.game.rider; return R.line === l || R.line === l.back; }
 
   // may he? Gives back why not
-  bisa() { const K = this.K, P = K.park; if (this.on) { this.langsung = 1; return '-'; } /* asked again while it is on its way: he jumps on the moment it is there */ if (!P) return 'Belum punya motor.'; if (K.game.t < this.lagi) return '-'; const q = this.tempat(); if (!q) return 'Nggak ada jalan di dekat sini.'; const o = q.l.at(q.s, _o), x = o.x + Math.cos(o.th) * q.d, z = o.z + Math.sin(o.th) * q.d; if (Math.hypot(P.x - x, P.z - z) < 4) return `Motornya sudah di jalan paling dekat, ${Math.round(Math.hypot(P.x - K.x, P.z - K.z))} meter.`; this.q = q; return ''; }
-  mulai() {
-    const K = this.K, w = this.bisa(); if (w) { if (w !== '-') K.say?.(w); return false; } const q = this.q, l = q.l, G = K.game; this.siul = .72; K.sound.siul?.(); this.lagi = G.t + 5;
+  bisa() { const K = this.K, P = K.park; if (this.on) { this.langsung = 1; return '-'; } /* asked again while it is on its way: he jumps on the moment it is there */ if (!P || P.kosong) return 'Belum punya motor.'; if (K.game.t < this.lagi) return '-'; const q = this.tempat(); if (!q) return 'Nggak ada jalan di dekat sini.'; const o = q.l.at(q.s, _o), x = o.x + Math.cos(o.th) * q.d, z = o.z + Math.sin(o.th) * q.d; if (Math.hypot(P.x - x, P.z - z) < 4) return `Motornya sudah di jalan paling dekat, ${Math.round(Math.hypot(P.x - K.x, P.z - K.z))} meter.`; this.q = q; return ''; }
+  // antar: it is brought, he does not whistle
+  mulai(antar) {
+    const K = this.K, w = this.bisa(); if (w) { if (w !== '-') K.say?.(w); return false; } const q = this.q, l = q.l, G = K.game; this.siul = antar ? 0 : .72; if (!antar) K.sound.siul?.(); this.lagi = G.t + 5;
     // from how far: out of his sight if the street allows it. T: seconds under way, slowing down over the last third
     let D = clamp(q.s - l.a - 2, 6, 34); const C = K.g.cam, f = { x: -C.matrixWorld.elements[8], z: -C.matrixWorld.elements[10] }, lihat = D => { const o = l.at(q.s - D, _o), dx = o.x - C.position.x, dz = o.z - C.position.z, m = Math.hypot(dx, dz); return (dx * f.x + dz * f.z) / m > .55 && m < 60; }; if (lihat(D)) D = clamp(q.s - l.a - 2, 6, 52);
     this.on = true; this.t = -.35; this.D = D; this.T = clamp(D / 19, .9, 2.4); this.langsung = 0; this.s1 = q.s; this.l = l; this.d = q.d; this.v = 0; this.pg = 0; K.lepasMotor(); K.sound.datang?.(this.T + .35); return true;

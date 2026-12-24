@@ -73,7 +73,7 @@ export class Antar {
 
   // ---- what the strip in the sky says while he is on foot: [which arrow, metres, name], or words
   tuju() {
-    const L = this.L, K = this.kaki, P = K.park; if (!K.on || !P) return null; const home = Math.hypot(P.x - K.x, P.z - K.z); if (L?.st === 3) return { t: 'Tunggu sebentar' }; if (L && L.st === 2) return { k: 'kaki', d: Math.hypot(L.x - K.x, L.z - K.z), n: L.leg ? L.o.who : L.p.n }; if (L?.st === 4 || home > 7) return { k: 'motor', d: home, n: L?.st === 4 ? 'balik ke motor' : 'ke motor' }; return null;
+    const L = this.L, K = this.kaki, P = K.park; if (!K.on || !P || P.kosong) return null; const home = Math.hypot(P.x - K.x, P.z - K.z); if (L?.st === 3) return { t: 'Tunggu sebentar' }; if (L && L.st === 2) return { k: 'kaki', d: Math.hypot(L.x - K.x, L.z - K.z), n: L.leg ? L.o.who : L.p.n }; if (L?.st === 4 || home > 7) return { k: 'motor', d: home, n: L?.st === 4 ? 'balik ke motor' : 'ke motor' }; return null;
   }
 
   // ---- his arms: a bag hangs straight down, a box takes both, and a hand is held out to whoever gets it
@@ -109,7 +109,7 @@ export class Antar {
   // the light he walks to
   jejak(D, L, K, game) {
     const R = game.rider, t = this.t, x = K.on ? K.x : R.x, z = K.on ? K.z : R.z, bob = .10 * Math.sin(t * 4.2); if (L && L.st >= 2 && L.st < 4 && L.who) { const h = L.leg, d = Math.hypot(L.x - x, L.z - z), a = smooth(150, 90, d); D.put(1, h, L.x, L.y + .05, L.z, .72, a * (L.st === 3 ? .5 : 1), 0, L.st === 3 ? L.w : 0); D.put(2, h, L.x, L.y, L.z, .55, a * smooth(2.2, 7, d) * .9, 9 + d * .16); if (L.st === 2) D.put(3, h, L.sx, L.sy + 2.12 + bob, L.sz, .15 + .0045 * d, a); if (K.on) this.lintas(D, h, L.way, x, z, 0); }
-    if (this.balik() && K.park) { const P = K.park, d = Math.hypot(P.x - x, P.z - z), a = smooth(1.6, 3.2, d); D.put(3, 2, P.x, P.y + 1.50 + bob, P.z, .15 + .0045 * d, a); D.put(2, 2, P.x, P.y, P.z, .5, a * smooth(4, 9, d) * .8, 8 + d * .16); if (L?.way) this.lintas(D, 2, L.way, x, z, 1); }
+    if (this.balik() && K.park && !K.park.kosong) { const P = K.park, d = Math.hypot(P.x - x, P.z - z), a = smooth(1.6, 3.2, d); D.put(3, 2, P.x, P.y + 1.50 + bob, P.z, .15 + .0045 * d, a); D.put(2, 2, P.x, P.y, P.z, .5, a * smooth(4, 9, d) * .8, 8 + d * .16); if (L?.way) this.lintas(D, 2, L.way, x, z, 1); }
   }
   // little arrows along the ground, from where he is to where he has to be
   lintas(D, h, W, x, z, back) {

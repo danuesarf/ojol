@@ -64,4 +64,4 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 - Gerak menghindar dan sebagian pukulan: pustaka animasi Mesh2Motion (https://github.com/scottpetrovic/mesh2motion-app), asetnya CC0
 - Badan orang di jalan: mesin tubuh Humanoit (https://github.com/azakhary/humanoit), lisensi MIT, dan Momentum Human Rig (MHR) dari Meta, lisensi Apache 2.0, sudah diubah buat game ini. Lihat `lisensi/`
 - Huruf Overpass, lisensi SIL OFL 1.1
-- Teriakan orang di jalan dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx
+- Teriakan orang di jalan dan omongan matel dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx

@@ -42,9 +42,9 @@ export class Kaki {
   }
   // the button: down, or back up
   tekan() {
-    if (this.laga?.on) { this.say?.('Kelarin dulu urusannya.'); return false; } if (this.st === 'jalan') { if (this.tahan > 0) return false; if (!this.dekat()) return this.panggil.mulai(); this.anc = this.ancang(); if (this.gerak.on) this.gerak.lepas(this.inp); this.st = 'ke'; this.wait = 0; return true; } if (this.on) return false; const w = this.why(); if (w) { if (w !== '-') this.say?.(w); return false; } if (!this.siap && !this.build()) { this.load(); this.say?.('Sebentar, standarnya macet.'); return false; } this.want = 1; return true;
+    if (this.laga?.sibuk) { this.say?.('Kelarin dulu urusannya.'); return false; } if (this.st === 'jalan') { if (this.tahan > 0) return false; if (!this.dekat()) return this.panggil.mulai(); this.anc = this.ancang(); if (this.gerak.on) this.gerak.lepas(this.inp); this.st = 'ke'; this.wait = 0; return true; } if (this.on) return false; const w = this.why(); if (w) { if (w !== '-') this.say?.(w); return false; } if (!this.siap && !this.build()) { this.load(); this.say?.('Sebentar, standarnya macet.'); return false; } this.want = 1; return true;
   }
-  dekat() { const P = this.park; if (!P || this.panggil?.on) return false; const d = Math.hypot(P.x - this.x, P.z - this.z); return d < REACH || d < 7.5 && !!this.ancang(); }
+  dekat() { const P = this.park; if (!P || P.kosong || this.panggil?.on) return false; const d = Math.hypot(P.x - this.x, P.z - this.z); return d < REACH || d < 7.5 && !!this.ancang(); }
   // onto it in one leap, from wherever he stands: straight at it, and off the ground some two and a half metres before. Is there a clear run?
   ancang() {
     const P = this.park, T_ = this.T; if (!this.J?.k.naikS) return null; const dx = P.x - this.x, dz = P.z - this.z, d = Math.hypot(dx, dz); if (d > 7.5) return null; const at = T_.atas; let ok = true; for (let q = .25; q < d - .5 && ok; q += .25) { T_.atas = d - q < 2.7 ? 1 : 0; /* a hedge or a rail in the last bit is simply jumped */ if (T_.d(this.x + dx / d * q, this.z + dz / d * q) < .18) ok = false; } T_.atas = at; return ok ? { d } : null;
@@ -61,11 +61,18 @@ export class Kaki {
 
   // brakes first; the moment the bike stands he is off it
   ready(R) { if (this.why()) { this.want = 0; return; } if (!this.game.autopilot && this.game.inp.gas > .25 && this.want > .4) { this.want = 0; return; } this.want += .016; if (Math.abs(R.v) < .12) this.start(); }
+  // on his own two feet and nothing else: there is no bike of his any more. He stands on the verge next to where he was
+  tanpa() {
+    if (!this.siap && !this.build()) return false; if (!this.on) { this.start(1); if (!this.on) return false; } this.st = 'jalan'; this.t = this.k = this.lt = 1; this.lepasMotor(); const P = this.park, l = P.line, T_ = this.T; let b = null; if (l && !l.arc && !l.edge.tun) for (let q = 0; q < 26; q++) { const s = clamp(P.ls + (q & 1 ? 1 : -1) * (q >> 1) * .8, l.a + 2, l.b - 2), o = l.at(s, _o); for (const a of [1.2, 1.9, 2.7]) { const d = -l.edge.hw - a, x = o.x + Math.cos(o.th) * d, z = o.z + Math.sin(o.th) * d, k = Math.min(.9, T_.d(x, z)) - q * .02 - a * .03; if (!b || k > b.k) b = { k, x, z, th: o.th }; } }
+    const hd = b ? b.th : P.hd; if (b && b.k > .1) this.taruh(b.x, b.z); T_.sure(this.x, this.z); this.hd = this.yaw = hd; this.a.reset(-hd); this.x0 = this.x; this.z0 = this.z; this.a.position.x = this.a.position.z = 0; this.y = this.a.position.y = T_.soft(this.x, this.z); this.v = 0; this.ys = undefined; this.fx = 0; P.kosong = 1; this.g.cut = true; return true;
+  }
+  // a new one is brought to him, along the nearest street
+  motorBaru() { const P = this.park; if (!this.walking || !P?.kosong || !this.panggil.tempat()) return false; P.kosong = 0; P.x += 900; this.panggil.lagi = 0; if (this.panggil.mulai(1)) return true; P.kosong = 1; return false; }
   // where he puts his foot down. s: which side of the bike
   side(P, s, o) { const sn = Math.sin(P.hd), cs = Math.cos(P.hd); o.x = P.x + cs * .56 * s - sn * .08; o.z = P.z + sn * .56 * s + cs * .08; return o; }
   free(x, z) { if (this.T.d(x, z) < .24) return false; for (const v of this.game.traffic.list) if (v.far < 9 && v !== this.car && !v.off_) { const sn = Math.sin(v.th), cs = Math.cos(v.th), dx = x - v.x, dz = z - v.z; if (Math.abs(dx * sn - dz * cs) < v.len / 2 + .3 && Math.abs(dx * cs + dz * sn) < v.wid / 2 + .3) return false; } return true; }
-  start() {
-    const G = this.game, R = G.rider, T_ = this.T; this.want = 0; T_.sure(R.x, R.z); const P = { x: R.x, z: R.z, hd: R.hd, line: R.line, ls: R.ls, d: R.d, s: R.s, seg: R.seg, on: { ...R.on }, path: this.c.path }, a = this.side(P, -1, {}), b = this.side(P, 1, {}), s = this.free(a.x, a.z) ? -1 : this.free(b.x, b.z) ? 1 : 0; if (!s) { this.say?.('Sempit, nggak bisa turun di sini.'); return; }
+  start(paksa) {
+    const G = this.game, R = G.rider, T_ = this.T; this.want = 0; T_.sure(R.x, R.z); const P = { x: R.x, z: R.z, hd: R.hd, line: R.line, ls: R.ls, d: R.d, s: R.s, seg: R.seg, on: { ...R.on }, path: this.c.path }, a = this.side(P, -1, {}), b = this.side(P, 1, {}), s = this.free(a.x, a.z) || paksa ? -1 : this.free(b.x, b.z) ? 1 : 0; if (!s) { this.say?.('Sempit, nggak bisa turun di sini.'); return; }
     P.y = T_.h(R.x, R.z); this.park = P; this.sd = s; const L = s < 0 ? a : b; this.x = this.x0 = L.x; this.z = this.z0 = L.z; this.hd = this.yaw = R.hd; this.pitch = this.tilt(); this.a.reset(-R.hd); this.y = T_.soft(L.x, L.z); this.a.step(1 / 60, {}); this.run = false; this.v = 0; this.st = 'turun'; this.t = 0; this.k = 0; this.lt = 0; this.ps = 1; this.far = 0; this.wish = null; this.gerak.stop(); this.dorong = 0; this.napas = 1; this.lambat = 0; this.ys = this.ps = undefined; this.dress(); this.stand(P); this.g.cut = true; this.sound.standar?.(1); R.thr = R.brk = 0; this.see?.(true);
   }
   tilt() { return (this.g.cam.aspect < 1 ? -.36 : -.28) + .10 * this.lj; }
@@ -75,7 +82,7 @@ export class Kaki {
 
   // ---- one picture's worth
   tick(dt) {
-    const G = this.game, R = G.rider, P = this.park, st = this.st; this.lt += dt; if (st === 'naik') this.inp.yaw = this.inp.pitch = 0; else this.look(dt, this.inp); this.T.follow(this.x, this.z); R.v = 0; R.ghost = Math.max(R.ghost, .5); R.time += dt; R.rpm = damp(R.rpm, 0, 6, dt);
+    const G = this.game, R = G.rider, P = this.park, st = this.st; this.lt += dt; if (P?.kosong) { P.x = this.x; P.z = this.z; P.y = this.y; P.hd = this.hd; } if (st === 'naik') this.inp.yaw = this.inp.pitch = 0; else this.look(dt, this.inp); this.T.follow(this.x, this.z); R.v = 0; R.ghost = Math.max(R.ghost, .5); R.time += dt; R.rpm = damp(R.rpm, 0, 6, dt);
     if (st === 'turun') { this.t = Math.min(1, this.t + dt / OFF); this.k = Math.min(1, this.k + dt / .92); this.a.step(dt, {}); this.sync(dt); const i = this.inp; if (this.t >= 1 || this.t > .9 && Math.hypot(i.x, i.y) > .3) { this.st = 'jalan'; this.t = 1; this.mixT = this.t; } }
     else if (st === 'jalan') { this.k = Math.min(1, this.k + dt / 1.05); this.bernapas(dt); this.gerak.tunggu(dt); this.walk(dt, this.inp); }
     else if (st === 'ke' && this.anc) { // a run at it, and up
@@ -125,7 +132,7 @@ export class Kaki {
   block(x1, z1, dt) {
     const T_ = this.T, n = this.n; let x = this.x, z = this.z; const dalam = !T_.atas && T_.d(x, z) < .06 && this.keluar(x, z); if (dalam) { /* came down on top of something low: on over it, the way he was going */ const m = Math.hypot(dalam[0] - x, dalam[1] - z) || 1, s = Math.min(1, 5.5 * dt / m); x += (dalam[0] - x) * s; z += (dalam[1] - z) * s; } else for (let i = 0; i < 3; i++) { const d = T_.d(x, z); if (d >= WIDE) break; T_.out(x, z, n); if (!n.x && !n.z || d < .02) { x = x1; z = z1; break; } x += n.x * (WIDE - d) * 1.02; z += n.z * (WIDE - d) * 1.02; }
     const box = (bx, bz, th, l, w) => { const sn = Math.sin(th), cs = Math.cos(th), dx = x - bx, dz = z - bz, f = dx * sn - dz * cs, g = dx * cs + dz * sn, a = l + WIDE - Math.abs(f), b = w + WIDE - Math.abs(g); if (a <= 0 || b <= 0) return null; const H = this.hal ??= {}; H.t = .2; if (a < b) { const s = Math.sign(f) || 1, k = Math.sign(g) || 1; x += sn * s * a; z -= cs * s * a; H.x = sn * s; H.z = -cs * s; H.u = cs * k; H.w = sn * k; return [H.x, H.z, a]; } const s = Math.sign(g) || 1, k = Math.sign(f) || 1; x += cs * s * b; z += sn * s * b; H.x = cs * s; H.z = sn * s; H.u = sn * k; H.w = -cs * k; return [H.x, H.z, b]; };
-    if (this.st !== 'ke') box(this.park.x, this.park.z, this.park.hd, .86, .20); // his own bike
+    if (this.st !== 'ke' && !this.park.kosong) box(this.park.x, this.park.z, this.park.hd, .86, .20); // his own bike
     for (const v of this.game.traffic.list) { if (v === this.car || v.toll || v.off_ || !(v.far < 9) || v.ghost) continue; if (this.gerak.kebal && v.v > 1) continue; const q = box(v.x, v.z, v.th + (v.yaw || 0), v.len / 2, v.wid / 2); if (!q) continue; const u = (Math.sin(v.th) * q[0] - Math.cos(v.th) * q[1]) * v.v; this.kena(v, u, q); }
     for (const a of this.folk?.list || []) { const dx = x - a.x, dz = z - a.z, m = Math.hypot(dx, dz); if (m < .46 && m > .01) { x += dx / m * (.46 - m) * .6; z += dz / m * (.46 - m) * .6; } }
     if (x !== this.x || z !== this.z) { const p = this.a.position; p.x = this.x0 - x; p.z = this.z0 - z; this.x = x; this.z = z; } void dt;
@@ -134,7 +141,7 @@ export class Kaki {
   keluar(x, z) { const T_ = this.T; for (let q = .2; q < 2.4; q += .2) { const X = x + Math.sin(this.hd) * q, Z = z - Math.cos(this.hd) * q; if (T_.d(X, Z) >= WIDE + .04) return [X, Z]; } for (let q = .3; q < 2.6; q += .3) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, X = x + Math.sin(a) * q, Z = z + Math.cos(a) * q; if (T_.d(X, Z) >= WIDE + .04) return [X, Z]; } return null; }
   // somebody's bumper. u: how fast it comes at him
   kena(v, u, q) {
-    const G = this.game, t = G.t; if (this.lambat > 0) { v.v = Math.min(v.v, .5); v.daze = 1.2; return; } /* as long as time stands nearly still for him nothing gets him */ if (u > 4.3 && this.st === 'jalan') { G.traffic.co?.take(v); G.ev.push({ type: 'crash', v, kaki: 1, front: false, end: true, side: Math.sign(q[0] * Math.cos(this.hd) + q[1] * Math.sin(this.hd)) || 1, ram: true, face: true, say: 'Ketabrak waktu jalan kaki.' }); return; }
+    const G = this.game, t = G.t; if (this.laga?.sibuk) { v.v = Math.min(v.v, .3); v.daze = 1.6; return; } /* nobody drives into a brawl */ if (this.lambat > 0) { v.v = Math.min(v.v, .5); v.daze = 1.2; return; } /* as long as time stands nearly still for him nothing gets him */ if (u > 4.3 && this.st === 'jalan') { G.traffic.co?.take(v); G.ev.push({ type: 'crash', v, kaki: 1, front: false, end: true, side: Math.sign(q[0] * Math.cos(this.hd) + q[1] * Math.sin(this.hd)) || 1, ram: true, face: true, say: 'Ketabrak waktu jalan kaki.' }); return; }
     if (u > .3) { G.traffic.co?.take(v); v.v = Math.min(v.v, .4); v.daze = 1.4; } if (u > .9 && !(this.told > t)) { this.told = t + 2.5; G.ev.push({ type: 'bump', v }); }
   }
 
@@ -178,7 +185,7 @@ export class Kaki {
     if (this.k < 1) { const e = ease(this.k), p = this.v1.copy(C.position); C.position.lerpVectors(E.p, p, e); C.position.y += .95 * Math.sin(Math.PI * e); this.q.copy(C.quaternion); C.quaternion.slerpQuaternions(E.q, this.q, smooth(0, 1, this.k)); C.fov = lerp(E.f, fov, e); } U.uLihat.value.set(at.x - O.x, this.fy_ + 1.25, at.z - O.z, smooth(.5, 1, this.k)); C.updateProjectionMatrix(); C.updateMatrixWorld(); const f = this.v2.set(0, 0, -1).applyQuaternion(C.quaternion); this.cy = Math.atan2(f.x, -f.z); o.fwd.set(f.x, 0, f.z).normalize(); o.shutter = 1 / 500;
     // nobody's boot in the lens
     { const K = this.folk && (this.folk.lensa ??= [0, 0, 0, 0]); if (K) { K[0] = C.position.x + O.x; K[1] = C.position.z + O.z; K[2] = at.x; K[3] = at.z; } }
-    for (const v of this.game.traffic.list) { if (v === this.car || v.toll) continue; if (v.hidK) { v.hide = 0; v.hidK = 0; } if (v.far > 12) continue; const s1 = Math.sin(v.th), c1 = Math.cos(v.th); for (const q of [1, .72, .45]) { if (lerp(at.y, C.position.y + O.y, q) - this.y > (v.hgt || 1.6) + .2) continue; const px = lerp(at.x, C.position.x + O.x, q) - v.x, pz = lerp(at.z, C.position.z + O.z, q) - v.z; if (Math.abs(px * s1 - pz * c1) < v.len / 2 + .28 && Math.abs(px * c1 + pz * s1) < v.wid / 2 + .28) { if (!v.hide) { v.hide = 1; v.hidK = 1; } break; } } }
+    for (const v of this.game.traffic.list) { if (v === this.car || v.toll) continue; if (v.hidK) { v.hide = 0; v.hidK = 0; } if (v.far > 12) continue; if (this.laga?.sibuk && v.c === 'moto' && Math.hypot(v.x - C.position.x - O.x, v.z - C.position.z - O.z) < 2.3) { v.hide = 1; v.hidK = 1; continue; } const s1 = Math.sin(v.th), c1 = Math.cos(v.th); for (const q of [1, .72, .45]) { if (lerp(at.y, C.position.y + O.y, q) - this.y > (v.hgt || 1.6) + .2) continue; const px = lerp(at.x, C.position.x + O.x, q) - v.x, pz = lerp(at.z, C.position.z + O.z, q) - v.z; if (Math.abs(px * s1 - pz * c1) < v.len / 2 + .28 && Math.abs(px * c1 + pz * s1) < v.wid / 2 + .28) { if (!v.hide) { v.hide = 1; v.hidK = 1; } break; } } }
     o.aimSun(this.v1.set(X - O.x, this.y - O.y, Z - O.z), this.w1 ??= V3()); this.w1.set(X - O.x + f.x * 16, 0, Z - O.z + f.z * 16); return this.luar = this.k > .035;
   }
   // how far back from there a camera gets, looking along y
@@ -190,7 +197,7 @@ tutup(x, z, sn, cs, up = 0) { const T_ = this.T; if (!T_.tinggi(x, z, up)) retur
   draw(R_, dt = 1 / 60) {
     if (!this.siap) return; this.laga.draw(this.ldt ?? dt); if (!this.on) { if (this.shown) { this.shown = 0; this.s.hide(); this.bay.begin(); this.bay.end(); this.motor(0); } return; } this.shown = 1; const O = this.c.origin, C = this.g.cam, S = this.s, G = this.game; if (G.wreck?.on || !this.luar) { if (!G.wreck?.on || !G.wreck.men[0].rb) S.hide(); } else {
       this.m.makeTranslation(this.x0 - O.x, -O.y, this.z0 - O.z); const H = this.v1, v = S.v.value, r = S.rest[J.head], o = J.head * 12; H.set(v[o] * r.x + v[o + 1] * r.y + v[o + 2] * r.z + v[o + 3], v[o + 4] * r.x + v[o + 5] * r.y + v[o + 6] * r.z + v[o + 7] + .1, v[o + 8] * r.x + v[o + 9] * r.y + v[o + 10] * r.z + v[o + 11]).applyMatrix4(this.m); S.A[3] = this.v * Math.cos(this.hd - (this.cy ?? this.yaw)); if (H.distanceTo(C.position) < .46) S.hide(); else S.draw(this.m); }
-    this.motor(this.luar ? 1 : 0); this.shade();
+    this.motor(this.luar && !this.park?.kosong && !(this.laga?.sibuk && Math.hypot(this.park.x - C.position.x - O.x, this.park.z - C.position.z - O.z) < 2.0) ? 1 : 0); this.shade();
   }
   // his motorbike on its stand
   motor(on) {
@@ -198,7 +205,7 @@ tutup(x, z, sn, cs, up = 0) { const T_ = this.T; if (!T_.tinggi(x, z, up)) retur
   }
   // the dark patch under him and under the bike, where the chip draws no shadows of its own
   shade() {
-    const b = this.bay, O = this.c.origin, S = U.uSunDir.value, a = this.sa ??= [0, 0, 0, 0], put = (x, y, z, th, w, l, soft, k) => { this.m.makeRotationY(-th); this.m.scale(this.v1.set(w, 1, l)); this.m.setPosition(x - O.x, y - O.y + .022, z - O.z); a[0] = w / 2; a[1] = l / 2; a[2] = soft; a[3] = k; b.push(this.m.elements, a); }; b.begin(); const P = this.park; put(P.x, P.y, P.z, P.hd, .95, 2.2, .42, .50); if (!this.game.wreck?.on && this.st !== 'naik') { put(this.x, this.y, this.z, this.hd, .80, .72, .36, .42); if (this.g.q.plain) { const h = Math.hypot(S.x, S.z), len = Math.min(2.6, 1.7 * h / Math.max(.12, S.y)), k = .34 * smooth(.04, .3, S.y) * (1 - U.uNight.value) * (1 - .8 * smooth(.1, .5, U.uWet.value)); if (k > .02 && h > .05) put(this.x - S.x / h * len * .46, this.y, this.z - S.z / h * len * .46, Math.atan2(-S.x, S.z), .74, len + .5, .34, k); } } b.end();
+    const b = this.bay, O = this.c.origin, S = U.uSunDir.value, a = this.sa ??= [0, 0, 0, 0], put = (x, y, z, th, w, l, soft, k) => { this.m.makeRotationY(-th); this.m.scale(this.v1.set(w, 1, l)); this.m.setPosition(x - O.x, y - O.y + .022, z - O.z); a[0] = w / 2; a[1] = l / 2; a[2] = soft; a[3] = k; b.push(this.m.elements, a); }; b.begin(); const P = this.park; if (!P.kosong) put(P.x, P.y, P.z, P.hd, .95, 2.2, .42, .50); if (!this.game.wreck?.on && this.st !== 'naik') { put(this.x, this.y, this.z, this.hd, .80, .72, .36, .42); if (this.g.q.plain) { const h = Math.hypot(S.x, S.z), len = Math.min(2.6, 1.7 * h / Math.max(.12, S.y)), k = .34 * smooth(.04, .3, S.y) * (1 - U.uNight.value) * (1 - .8 * smooth(.1, .5, U.uWet.value)); if (k > .02 && h > .05) put(this.x - S.x / h * len * .46, this.y, this.z - S.z / h * len * .46, Math.atan2(-S.x, S.z), .74, len + .5, .34, k); } } b.end();
   }
 
   // ---- back in the saddle

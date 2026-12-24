@@ -366,3 +366,7 @@ body.wreck #hud,body.wreck #toast,body.wreck #awas{visibility:hidden}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (orientation:landscape){#wreck{align-items:center;justify-content:flex-end;background:linear-gradient(90deg,rgba(0,0,0,0) 30%,rgba(4,3,3,.90) 62%)}#wreck.dead{background:linear-gradient(90deg,rgba(0,0,0,.08) 26%,rgba(3,0,0,.96) 60%)}#wreck>div{width:min(46%,440px);padding:0 max(24px,env(safe-area-inset-right)) 0 0;gap:9px}#wreck h2{font-size:clamp(32px,9.5vh,54px)}#wreck p,#wreck dl{font-size:15px}#wreck dl{gap:5px 18px;padding:2px 0 4px}#wreck button{min-height:50px}}
 @media (prefers-reduced-motion:reduce){#wreck,#wreck dt,#wreck dd,#wreck button{animation-duration:.01s;animation-delay:0s}}
+/* they talk, or it is dark: nothing to press */
+.adegan #deck,.adegan #horn,.adegan #hp,.adegan #coach,.adegan #turun,.adegan #saku,.adegan #guling,.adegan #lompat,.adegan #nav,.adegan #lamp{visibility:hidden}
+#cicil.tagih{animation:none}
+.meja #turun,.meja #saku,.meja #guling,.meja #lompat,.meja #laga{visibility:hidden}
