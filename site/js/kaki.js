@@ -187,7 +187,7 @@ tutup(x, z, sn, cs, up = 0) { const T_ = this.T; if (!T_.tinggi(x, z, up)) retur
 
   // ---- drawn along with everything else
   draw() {
-    if (!this.siap) return; if (!this.on) { if (this.shown) { this.shown = 0; this.s.hide(); this.bay.begin(); this.bay.end(); this.motor(0); } return; } this.shown = 1; const O = this.c.origin, C = this.g.cam, S = this.s, G = this.game; if (G.wreck?.on || !this.luar) S.hide(); else {
+    if (!this.siap) return; if (!this.on) { if (this.shown) { this.shown = 0; this.s.hide(); this.bay.begin(); this.bay.end(); this.motor(0); } return; } this.shown = 1; const O = this.c.origin, C = this.g.cam, S = this.s, G = this.game; if (G.wreck?.on || !this.luar) { if (!G.wreck?.on || !G.wreck.men[0].rb) S.hide(); } else {
       this.m.makeTranslation(this.x0 - O.x, -O.y, this.z0 - O.z); const H = this.v1, v = S.v.value, r = S.rest[J.head], o = J.head * 12; H.set(v[o] * r.x + v[o + 1] * r.y + v[o + 2] * r.z + v[o + 3], v[o + 4] * r.x + v[o + 5] * r.y + v[o + 6] * r.z + v[o + 7] + .1, v[o + 8] * r.x + v[o + 9] * r.y + v[o + 10] * r.z + v[o + 11]).applyMatrix4(this.m); S.A[3] = this.v * Math.cos(this.hd - (this.cy ?? this.yaw)); if (H.distanceTo(C.position) < .46) S.hide(); else S.draw(this.m); }
     this.motor(this.luar ? 1 : 0); this.shade();
   }

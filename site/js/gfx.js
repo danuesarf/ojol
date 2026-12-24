@@ -258,7 +258,7 @@ export const RIG = /* glsl */`
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
     name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
-    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r) } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r), ...(o.orang.topeng ? { uLuka: v(0) } : {}) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
       ${o.hull ? HULLV : ''}
@@ -266,6 +266,9 @@ export function uberMaterial(o = {}) {
         attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD;
       #endif
       ${o.hull ? '' : `uniform vec4 uRect[${o.nrect || 1}];`} uniform float uNight,uTime,uFlap;
+      #ifdef TOPENG
+        uniform float uLuka;
+      #endif
       varying vec3 vN; varying vec4 vC; varying vec4 vM; varying vec4 vE; varying vec3 vUv; varying vec2 vK;
       #ifdef COCK
         varying vec3 vO,vOn;
@@ -318,6 +321,9 @@ export function uberMaterial(o = {}) {
         #endif
         p=modelMatrix*p; n=normalize(mat3(modelMatrix)*n);
         vec3 c=aC.rgb*aC.rgb; float sp=0.; vec3 e=vec3(0.); float kd=floor(aX.y+.5); vK=vec2(0.);
+        #ifdef TOPENG
+          if(uLuka>.01){ vec3 q_=position; float ax_=abs(q_.x); /* where he scrapes along: elbows, knees, hands, shoulder */ float w_=max(max(smoothstep(.17,.03,distance(vec2(ax_,q_.y),vec2(.30,1.17))),smoothstep(.18,.04,distance(vec2(ax_,q_.y),vec2(.14,.52)))),max(smoothstep(.15,.03,distance(vec2(ax_,q_.y),vec2(.43,.90))),smoothstep(.20,.05,distance(q_,vec3(-.20,1.40,.02))))); vK.y=uLuka*(.30+w_); }
+        #endif
         #if defined(VEH) && defined(STREET)
           #ifdef HULL
             if(aM.w>.5) vK.x=-1.;
@@ -380,6 +386,9 @@ export function uberMaterial(o = {}) {
           #endif
         #endif
         vC=vec4(c,aC.a); vM=vec4(aM.x/255.,aM.y/255.,kd,sp); vE=vec4(e,0.); vN=n;
+        #ifdef COCK
+          vE.w=aM.w;
+        #endif
         #ifdef VEH
           vE.w=iB.w;
         #endif
@@ -422,7 +431,7 @@ export function uberMaterial(o = {}) {
         #ifdef ORANG
         else {
           #ifdef TOPENG
-            vec4 cl_=texture(tOA,vUv.xy); alb=cl_.rgb*mix(vec3(1.),alb,clamp(cl_.a*2.-1.,0.,1.));
+            vec4 cl_=texture(tOA,vUv.xy); alb=cl_.rgb*mix(vec3(1.),alb,clamp(cl_.a*2.-1.,0.,1.)); if(vK.y>.01){ float n_=texture(tDet,vec3(vUv.xy*7.,6.)).r+.6*texture(tDet,vec3(vUv.yx*17.,0.)).r-.8; float bl=smoothstep(.42,.62,vK.y*.95+n_*.75-.02); vec3 kt=mix(alb,alb*vec3(.60,.52,.44)+vec3(.012,.010,.008),min(1.,vK.y*1.6)*.55); alb=mix(kt,vec3(.150,.0045,.0035),bl*.93); ro=mix(min(1.,ro+.15*vK.y),.30,bl); }
           #else
             alb*=texture(tOA,vUv.xy).rgb;
           #endif
@@ -465,6 +474,14 @@ export function uberMaterial(o = {}) {
             vec3 tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-14));
             N=normalize(N+(tt*nx.x+bb*nx.y)*im*smoothstep(45.,18.,dist)); }
         }
+        #endif
+        #ifdef COCK
+          if(vE.w>.5){ // the rider's own jacket and gloves, as others see them on him. vE.w: 1 sleeve on the hand, 2 forearm, 4 skin of the hand
+            vec3 dd_=clamp(alb/max(vC.rgb,vec3(1e-3)),0.,2.2); float g_=dd_.g;
+            if(vE.w<2.5){ float s_=vE.w<1.5?vO.z-.118:vO.z,f_=fwidth(s_)+1e-5; float cu_=smoothstep(.016+f_,.016-f_,s_),hi_=smoothstep(.148+f_,.148-f_,s_),pi_=smoothstep(.0048+f_,.0048-f_,abs(s_-.1535)); vec2 q_=vE.w<1.5?vec2(abs(vO.x)-.012,vO.y-.0325):vO.xy; float rb_=.5+.5*sin(atan(q_.y,q_.x)*40.);
+              alb=mix(alb,vec3(.0125,.0135,.0150)*g_,hi_); alb=mix(alb,vec3(.78,.80,.77)*mix(1.,g_,.4),pi_); alb=mix(alb,vec3(.0095)*(.45+1.1*rb_),cu_); ro=mix(ro,.62,hi_*(1.-cu_)); ao_*=1.-.45*smoothstep(.010,.0,abs(s_-.017))-.25*smoothstep(.006,.0,abs(s_-.1475)); }
+            else { float f_=fwidth(vO.z)+1e-5,k_=smoothstep(-.034-f_,-.034+f_,vO.z); float j_=smoothstep(.0035,.0,abs(vO.z+.031)),pd_=smoothstep(.022,.012,abs(vO.z+.006))*smoothstep(.2,.7,N.y); alb=mix(alb,mix(vec3(.0125,.0130,.0145),vec3(.030,.033,.037),pd_)*(1.-.5*j_)*mix(1.,g_,.5),k_); ro=mix(ro,.58-.14*pd_,k_); }
+          }
         #endif
         #ifdef WRECK
           kz_=vM.z;
