@@ -18,13 +18,15 @@ export const UP = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 0, 10, 11, 12, 3, 14, 15, 16, 
 export function bentuk(k) {
   const P = new Uint16Array(bytes(k.p).buffer), Q = new Int8Array(bytes(k.q).buffer), U = new Uint16Array(bytes(k.u).buffer), Jn = bytes(k.j), Wt = bytes(k.w), X = bytes(k.x), F = k.f ? bytes(k.f) : null, n = k.n, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), aC = new Uint8Array(n * 4).fill(255), aM = new Uint8Array(n * 4), aX = new Uint8Array(n * 4), aJ = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { pos[i * 3 + c] = k.lo[c] + P[i * 3 + c] / 65535 * (k.hi[c] - k.lo[c]); nor[i * 4 + c] = Q[i * 3 + c]; } aM[i * 4] = X[i * 2 + 1]; if (F) aM[i * 4 + 3] = F[i]; aX[i * 4] = X[i * 2]; aX[i * 4 + 3] = Jn[i * 3]; aJ[i * 4] = Jn[i * 3 + 1]; aJ[i * 4 + 1] = Jn[i * 3 + 2]; aJ[i * 4 + 2] = Wt[i * 2]; aJ[i * 4 + 3] = Wt[i * 2 + 1]; }
-  const at = { position: new T.BufferAttribute(pos, 3), normal: new T.BufferAttribute(nor, 4, true), uv: new T.BufferAttribute(U, 2, true), aC: new T.BufferAttribute(aC, 4, true), aM: new T.BufferAttribute(aM, 4), aX: new T.BufferAttribute(aX, 4), aJ: new T.BufferAttribute(aJ, 4) }; return [k.i, k.l].map(I => { const g = new T.BufferGeometry(); for (const a in at) g.setAttribute(a, at[a]); g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(I).buffer), 1)); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.4); return g; });
+  const jadi = (at, I) => { const g = new T.BufferGeometry(); for (const a in at) g.setAttribute(a, at[a]); g.setIndex(I); g.boundingSphere = new T.Sphere(new T.Vector3(0, .9, 0), 1.4); return g; };
+  const at = { position: new T.BufferAttribute(pos, 3), normal: new T.BufferAttribute(nor, 4, true), uv: new T.BufferAttribute(U, 2, true), aC: new T.BufferAttribute(aC, 4, true), aM: new T.BufferAttribute(aM, 4), aX: new T.BufferAttribute(aX, 4), aJ: new T.BufferAttribute(aJ, 4) }, I = [k.i, k.l].map(q => new T.BufferAttribute(new Uint16Array(bytes(q).buffer), 1)), out = I.map(q => jadi(at, q));
+  if (k.kk) { /* the same with his hands closed */ const K = new Uint16Array(bytes(k.kk).buffer), p = new Uint16Array(bytes(k.kp).buffer), q = new Int8Array(bytes(k.kq).buffer), P2 = pos.slice(), N2 = nor.slice(); for (let i = 0; i < K.length; i++) for (let c = 0; c < 3; c++) { P2[K[i] * 3 + c] = k.lo[c] + p[i * 3 + c] / 65535 * (k.hi[c] - k.lo[c]); N2[K[i] * 4 + c] = q[i * 3 + c]; } const a2 = { ...at, position: new T.BufferAttribute(P2, 3), normal: new T.BufferAttribute(N2, 4, true) }; out.kepal = I.map(q => jadi(a2, q)); } return out;
 }
 // how he walks: loose in the hips, the shoulders rolling against them, his weight over one shoe and then the other. As big as a tired rider's walk, a little over what a gait lab measures
 export const GAYA = { sway: .75, walkRoll: .62, twist: .2, fluidity: .5, relax: .6, swagger: .3, expression: .6 };
 export class Sosok {
   constructor(gfx, [mesh, motion, lib, ia, ir]) {
-    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v, orang: { a: tex(ia, { srgb: true, clamp: true, aniso: 8 }), r: tex(ir, { clamp: true, aniso: 4 }), topeng: 1 } }), dep = depthMaterial({ rig: this.v }); this.b = new Batch(gfx, bentuk(mesh)[DEV.lite && DEV.ram <= 4 ? 1 : 0], mat, L_WORLD, VA, 1, dep); this.b.R = 1e4;
+    this.g = gfx; this.v = { value: new Float32Array(NJ * 12) }; const mat = this.mat = uberMaterial({ name: 'ojol', vehicle: true, rig: this.v, orang: { a: tex(ia, { srgb: true, clamp: true, aniso: 8 }), r: tex(ir, { clamp: true, aniso: 4 }), topeng: 1 } }), dep = depthMaterial({ rig: this.v }); { const G = bentuk(mesh), n = DEV.lite && DEV.ram <= 4 ? 1 : 0; this.B2 = [G[n], ...(G.kepal ? [G.kepal[n]] : [])].map(g => { const b = new Batch(gfx, g, mat, L_WORLD, VA, 1, dep); b.R = 1e4; return b; }); this.b = this.B2[0]; }
     this.S = lib.buat(motion, { handling: .55, style: GAYA }); this.lib = lib; this.raw = new Float32Array(NJ * 12); this.rest = this.S.rest.map(([x, y, z]) => new T.Vector3(-x, y, -z)); this.A = [.1, .5, .15, .3]; this.B = [.05, .3, .1, .5]; this.m = new T.Matrix4(); this.still();
   }
   // joints where they stand in the mould
@@ -32,6 +34,9 @@ export class Sosok {
   // from the walker's space (forward +z, left +x) to ours (forward -z, left -x)
   walk(out = this.v.value) { const r = this.S.rows(this.raw); for (let i = 0; i < r.length; i += 12) { out[i] = r[i]; out[i + 1] = -r[i + 1]; out[i + 2] = r[i + 2]; out[i + 3] = -r[i + 3]; out[i + 4] = -r[i + 4]; out[i + 5] = r[i + 5]; out[i + 6] = -r[i + 6]; out[i + 7] = r[i + 7]; out[i + 8] = r[i + 8]; out[i + 9] = -r[i + 9]; out[i + 10] = r[i + 10]; out[i + 11] = -r[i + 11]; } return out; }
   colour(coat, lid) { for (let i = 0; i < 3; i++) { this.A[i] = coat[i]; this.B[i] = lid[i]; } }
+  // his hands: open, or closed to fists
+  kepal(on) { const b = this.B2[on ? 1 : 0] || this.B2[0]; if (b === this.b) return; this.hide(); this.b = b; }
+  get meshes() { return this.B2.map(b => b.mesh); }
   draw(m) { const b = this.b; b.begin(); b.push(m.elements, this.A, this.B, C0, NO); b.mark(); b.end(); }
   hide() { this.b.begin(); this.b.end(); }
 }

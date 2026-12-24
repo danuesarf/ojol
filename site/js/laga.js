@@ -1,0 +1,283 @@
+// The fight. One stick and four buttons: Pukul, Tendang, Tangkis, Hindar. Blows run into each other as fast as they are tapped and never come the same way twice; a parry or a dodge breaks off
+// whatever he is doing, at any moment. The others circle, take turns, and show what they are about to do. How a body moves is in petarung.js, what a blow looks like in kilat.js.
+//
+//   parried in time   the other one is thrown open and loses his balance     (Tangkis within .20 s)
+//   dodged in time    time slows, and the next blow finds him wherever he is (Hindar within the first .30 s of it)
+//   balance gone      he reels: the next Pukul or Tendang ends it            (pamungkas)
+//   red glint         cannot be parried, only dodged
+import { T, V3, L_WORLD, U, uberMaterial, depthMaterial, clamp, damp, lerp, smooth, tex } from './gfx.js';
+import { DEV } from './device.js';
+import { Batch, VA } from './kit.js';
+import { NJ, JN as J, bytes, pic, bentuk } from './sosok.js';
+import { wrap } from './net.js';
+import { Jurus } from './jurus.js';
+import { Gerak } from './orang.js';
+import { Petarung } from './petarung.js';
+import { Rebah } from './rebah.js';
+import { Kilat, Pita } from './kilat.js';
+import { RS, LS, HD } from './limp.js';
+
+const DIR = new URL('../assets/', import.meta.url).href, json = f => fetch(DIR + f).then(r => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); }), E1 = V3(), E2 = V3(), pilih = L => L[Math.floor(Math.random() * L.length)], acak = (a, b) => a + Math.random() * (b - a), PUTIH = [1, 1, 1, 0], N4 = [0, 0, 0, 0], NO = [-1, -1, -1, -1];
+let get = null; export const ambilLaga = () => get ??= Promise.all([json('laga.json').then(d => new Jurus(d)), json('matel.json'), json('gerak.json'), pic('matel_a.webp', DEV.safe || DEV.lite), pic('matel_r.webp', DEV.safe || DEV.lite)]).catch(e => { get = null; throw e; });
+
+// what a blow does. l: taken from his body, s: from his balance, k: how heavy, sisi: which way it turns a face (1: to the right of whoever gets it), atas: 0 stomach .. 1 face, dor: how fast it sends him back
+const B = (l, s, k, sisi, atas, dor) => ({ l, s, k, sisi, atas, dor });
+export const PUKULAN = {
+  jab1: B(5, 7, .55, .1, 1, .5), jab2: B(5, 7, .55, .1, 1, .5), jab3: B(6, 8, .6, .1, .5, .6), jab4: B(5, 7, .55, .1, 1, .5), lurus1: B(8, 10, .8, .25, 1, .9), lurus2: B(8, 10, .8, .25, 1, .9), lurus3: B(8, 11, .8, .2, .5, 1.0), lurus4: B(9, 12, .9, .3, 1, 1.1),
+  kaitKi1: B(9, 12, .9, -1, 1, .7), kaitKi2: B(9, 12, .9, -1, 1, .7), kaitKa1: B(10, 13, .95, 1, 1, .8), kaitKa2: B(10, 13, .95, 1, 1, .8), naikKa: B(11, 16, 1.05, .1, 1, .5), badanKi: B(8, 13, .85, -.6, 0, .6), badanKa: B(9, 13, .9, .6, 0, .7),
+  depan1: B(11, 18, 1.1, 0, .3, 2.2), depan2: B(10, 16, 1.0, 0, .4, 1.7), sabit1: B(13, 18, 1.2, 1, 1, 1.4), sabit2: B(12, 17, 1.15, 1, .8, 1.3), samping1: B(13, 20, 1.2, 0, .45, 2.7), samping2: B(11, 17, 1.05, 0, .35, 2.0), rendah: B(8, 16, .9, .4, 0, .5), dorong: B(5, 24, 1.1, 0, .1, 3.8), putar: B(16, 28, 1.45, -1, 1, 2.4),
+  terjang: B(12, 16, 1.1, .3, .8, 1.7), loncat: B(17, 28, 1.5, .2, .9, 3.0), berat1: B(18, 34, 1.55, .9, .4, 2.0), berat2: B(16, 30, 1.45, 1, 1, 1.7), banting: B(20, 36, 1.6, 0, 1, 1.2), ayun1: B(15, 24, 1.3, 1, .8, 1.2), ayun2: B(14, 22, 1.25, -1, .8, 1.2), seruduk: B(18, 44, 1.6, 0, .1, 4.4),
+};
+const BADAN = j => j === 13 || j === 21 ? .26 : j === 7 || j === 15 ? .32 : .235, /* from the middle of whoever is hit to the joint that hits him */ GAGANG_ = { 9: 0, 17: 1 }, KAKI_ = new Set(['depan1', 'depan2', 'sabit1', 'sabit2', 'samping1', 'samping2', 'rendah', 'dorong', 'putar', 'loncat']);
+// what may follow what: [Pukul, Tendang], by how far into a row he is
+const RANTAI = [
+  [['jab1', 'jab3', 'jab4', 'jab2'], ['depan2', 'samping2', 'rendah']],
+  [['lurus1', 'lurus4', 'lurus3', 'lurus2'], ['sabit2', 'depan1', 'sabit1']],
+  [['kaitKi1', 'badanKi', 'kaitKi2', 'jab3'], ['samping1', 'samping2', 'rendah']],
+  [['kaitKa1', 'naikKa', 'badanKa', 'kaitKa2'], ['putar', 'sabit1', 'samping1']],
+  [['sabit2', 'lurus4', 'putar', 'depan2'], ['putar', 'loncat', 'sabit1']],
+], JAUH = ['terjang', 'samping1', 'depan1'], BALAS = ['naikKa', 'sabit1', 'kaitKa1', 'lurus4', 'putar'], BERAT = ['berat1', 'berat2', 'banting'];
+const PAMUNGKAS = [['badanKi', 'naikKa', 'putar'], ['rendah', 'kaitKa1', 'samping1'], ['jab1', 'lurus1', 'jab4', 'lurus4', 'sabit1'], ['kaitKi1', 'kaitKa1', 'loncat'], ['badanKa', 'kaitKi1', 'berat1']];
+// those who come for the bike. aba: seconds one sees it coming, jeda: seconds he waits between turns, teguh: how heavy a blow has to be to stop him, sabar: how many in a row he takes before he does something about it, pola: what he does in one go (! cannot be parried)
+const SIFAT = {
+  matel1: { sabar: 3, hp: 190, seim: 135, cepat: 1, aba: .46, jeda: [.2, .7], teguh: .5, elak: .22, blok: .5, berat: 1, r: 2.5, pola: [['lurus1'], ['jab1', 'lurus4'], ['kaitKa1', 'kaitKi1'], ['jab1', 'lurus1', 'sabit2'], ['depan1'], ['ayun1', 'ayun2'], ['!berat1']] },
+  matel2: { sabar: 2, hp: 138, seim: 105, cepat: 1.1, aba: .38, jeda: [.15, .6], teguh: .3, elak: .5, blok: .25, berat: 1.15, r: 2.9, pola: [['jab4', 'jab3', 'lurus1'], ['rendah', 'kaitKa1'], ['sabit1'], ['loncat'], ['samping1'], ['depan2', 'putar'], ['!terjang']] },
+  matel3: { sabar: 3, hp: 290, seim: 195, cepat: .9, aba: .60, jeda: [.4, 1.0], teguh: 1.15, elak: .04, blok: .45, berat: .62, r: 2.3, pola: [['berat2'], ['kaitKa2', 'badanKi'], ['dorong'], ['banting'], ['lurus3', 'naikKa'], ['!seruduk'], ['!berat1']] },
+};
+export const LEVEL = [{ aba: 1.35, luka: .7, jeda: 1.4 }, { aba: 1.14, luka: 1, jeda: 1.1 }, { aba: 1, luka: 1.25, jeda: .9 }, { aba: .86, luka: 1.5, jeda: .7 }];
+
+// a body to be drawn, with numbers of its own for its joints
+class Raga {
+  constructor(gfx, [hi, lo], mat, sc, rest) { this.v = { value: new Float32Array(NJ * 12) }; this.sc = sc; this.rest = rest; this.mat = uberMaterial({ ...mat, rig: this.v }); this.luka_ = this.mat.uniforms.uLuka ??= { value: 0 }; const dep = depthMaterial({ rig: this.v }); this.b = [hi, lo].map(g => { const q = new Batch(gfx, g, this.mat, L_WORLD, VA, 1, dep); q.R = 1e4; q.begin(); q.end(); return q; }); this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.s = V3(); this.p = V3(); this.milik = null; }
+  get meshes() { return this.b.map(q => q.mesh); }
+  draw(x, y, z, jauh) { const b = this.b[jauh > 11 ? 1 : 0], c = this.b[jauh > 11 ? 0 : 1]; this.m.compose(this.p.set(x, y, z), this.q, this.s.setScalar(this.sc)); b.begin(); b.push(this.m.elements, PUTIH, PUTIH, N4, NO); b.mark(); b.end(); if (c.n || c.up) { c.begin(); c.end(); } }
+  hide() { for (const b of this.b) if (b.n || b.up) { b.begin(); b.end(); } }
+}
+
+// ---------------------------------------------------------------- one of them
+class Matel {
+  constructor(G, jenis, i) { this.G = G; this.jenis = jenis; this.i = i; this.s = SIFAT[jenis]; this.raga = G.raga(jenis); this.raga.milik = this; this.p = new Petarung(G.jurus, G.rest, { sc: this.raga.sc, lantai: G.K.T, tapak: (k, v) => G.tapak(this.p, k, v) }); this.jatuhan = null; }
+  mulai(x, z, hd) { this.p.di(x, z, hd); this.p.y = this.G.K.T.soft(x, z); if (this.G.o.tebal > 1) this.s = { ...SIFAT[this.jenis], hp: SIFAT[this.jenis].hp * this.G.o.tebal }; this.hp = this.s.hp; this.seim = this.s.seim; this.t = 0; this.runtun = 0; this.tahanN = 0; this.kena = 0; this.kebal = 0; this.arah = Math.random() < .5 ? -1 : 1; this.siap = acak(.4, 1); this.balik = 0; this.ke('masuk'); return this; }
+  ke(st) { this.st = st; this.t = 0; const p = this.p; if (st !== 'tangkis') p.jagaM = 0; p.lajuA = null; if (st === 'kitar' || st === 'maju' || st === 'pulih') { if (p.c) p.siaga(.18); p.loko = null; } if (st !== 'serang') this.redup(); return this; }
+  get hidup() { return this.st !== 'ko' && this.st !== 'kabur'; }
+  get sibuk() { return this.st === 'serang' || this.st === 'maju'; }
+  redup() { if (this.pita) { this.G.pita.lepas(this.pita); this.pita = null; } this.merah = 0; }
+  // how far off his man has to stand for this to land, middle to middle
+  static jarak(p, c) { const e = p.k[c].ev; return e.jauh * p.sc + BADAN(e.j) + .015; }
+
+  step(dt) {
+    const p = this.p, G = this.G, A = G.aku, s = this.s; this.t += dt; if (p.beku > 0) { p.langkah(dt); return; } this.kena = Math.max(0, this.kena - dt * .55); this.kebal = Math.max(0, this.kebal - dt); this.sibukT = Math.max(0, (this.sibukT || 0) - dt); if (this.st !== 'oleng' && this.t > 1.2) this.seim = Math.min(s.seim, this.seim + dt * 9); const dx = A.x - p.x, dz = A.z - p.z, d = Math.hypot(dx, dz) || .01, th = Math.atan2(dx, -dz); this.d = d; p.wx = p.wz = 0; p.lihat = A; p.lihatK = .8;
+    switch (this.st) {
+      case 'masuk': { p.mau = th; p.belok = 7; if (d > 3.4) { p.loko = d > 9 ? G.lari : G.jalan; const v = d > 9 ? 3.9 : 1.55; p.wx = dx / d * v; p.wz = dz / d * v; } else { p.loko = null; p.baru = [.25, .25]; this.ke('kitar'); } break; }
+      case 'kitar': { // circles where one can see him, a little closer, a little further
+        p.mau = th; p.belok = 8; const q = G.tempat(this), ex = q.x - p.x, ez = q.z - p.z, e = Math.hypot(ex, ez), v = Math.min(e > 1.1 && this !== G.target ? 3.0 : 1.35, e * 2.2) * s.cepat * (this.sibukT > 0 ? .12 : 1); if (e > .18) { p.wx = ex / e * v; p.wz = ez / e * v; } if (d < 1.2 && !(this.sibukT > 0)) { p.wx -= dx / d * 1.1; p.wz -= dz / d * 1.1; } p.lihatK = .9; if (this.siap > 0) this.siap -= dt; break; }
+      case 'maju': { p.mau = th; p.belok = 10; const j = this.pola[0], jr = Matel.jarak(p, j.nama) + .55; if (d > jr) { const v = (d > 3.4 ? 3.3 : 2.5) * s.cepat; p.wx = dx / d * v; p.wz = dz / d * v; } else this.serang(); if (this.t > 2.6) { G.giliran = null; this.siap = .5; this.ke('kitar'); } break; }
+      case 'serang': this.pukul(dt, th, d); break;
+      case 'pulih': p.mau = th; p.belok = 5; if (this.t > this.lama) { this.siap = acak(...s.jeda) * G.L.jeda; this.ke('kitar'); } break;
+      case 'tangkis': p.mau = th; p.belok = 9; p.jagaM = 1; if (d < 1.3) { p.wx = -dx / d * .7; p.wz = -dz / d * .7; } if (this.t > this.lama) { p.jagaM = 0; if (this.balik) { this.balik = 0; G.rebut(this); } else this.ke('kitar'); } break;
+      case 'elak': if (p.t >= p.c.T - .02) { if (this.balik) { this.balik = 0; G.rebut(this); } else this.ke('kitar'); } break;
+      case 'kena': p.mau = th; p.belok = 3; if (this.t > this.lama) this.ke('kitar'); break;
+      case 'terbuka': p.mau = th; p.belok = 2; if (this.t > this.lama) this.ke('kitar'); break; // his blow was turned aside
+      case 'oleng': if (p.c && !p.berputar && p.t >= p.c.T - .06) p.main('pusing', { masuk: [.22, .24], dari: acak(0, 2) }); p.lihatK = 0; p.mau = p.hd; if (this.t > 2.6) { this.seim = s.seim * .6; this.ke('kitar'); } break;
+      case 'jatuh': { const c = p.c; if (this.fase === 0 && p.t >= c.T) { this.fase = 1; this.t = 0; } if (this.fase === 1 && this.t > this.lama) { this.fase = 2; p.main('bangunT', { masuk: [.22, .22], akar: 1 }); this.kebal = 1.2; } if (this.fase === 2 && p.t >= p.c.T - .05) { p.rebah = 0; p.pasang = 1; p.siaga(.25); this.ke('kitar'); this.siap = .4; } break; }
+      case 'kabur': { p.loko = G.lari; const v = 4.6; p.mau = this.lariTh; p.belok = 9; p.wx = Math.sin(p.hd) * v; p.wz = -Math.cos(p.hd) * v; p.lihatK = 0; if (d > 26 || this.t > 9) this.hilang = 1; break; }
+    }
+    if (this.st === 'ko') { this.jatuh_(dt); return; } if (p.rebah && this.st === 'jatuh' && this.fase < 2) p.lihatK = 0; p.langkah(dt); this.pisah(dt);
+  }
+  // nobody stands inside anybody
+  pisah() { const p = this.p, G = this.G; if (p.rebah) return; for (const o of [G.aku, ...G.L_.filter(m => m !== this && m.hidup && !m.p.rebah).map(m => m.p)]) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), r = o === G.aku ? .52 : .62; if (d < r && d > .001) { p.x += dx / d * (r - d) * .7; p.z += dz / d * (r - d) * .7; } } }
+
+  // ---- his turn
+  ambil(pola) { this.pola = pola.map(n => n[0] === '!' ? { nama: n.slice(1), merah: 1 } : { nama: n, merah: 0 }); this.n = 0; this.ke('maju'); }
+  serang() { this.ke('serang'); this.runtun = 0; this.jurus(0); }
+  // the blow itself: first he draws back, for as long as one needs to see it, then it comes at full speed
+  jurus(i) {
+    const p = this.p, G = this.G, A = G.aku, q = this.pola[i], c = p.k[q.nama], s = this.s, aba = (i ? .24 + .10 * (KAKI_.has(q.nama) ? 1 : 0) : s.aba * (this.cepat ? .72 : 1)) * G.L.aba * (q.merah ? 1.25 : 1), tarik = c.ev.hit * .42; this.n = i; this.sudah = 0; this.kilau = 0; this.q = q; p.main(q.nama, { masuk: [.13, .17], belok: 7 }); p.lajuA = { t: tarik, k: tarik / aba }; p.laju = s.cepat; this.aba = aba; this.merah = q.merah;
+    if (q.merah) { const h = p.titik(p.sendi(c.ev.j), E1); G.kilat.mulai(2, h.x - G.O.x, h.y - G.O.y, h.z - G.O.z, 0, 1.5); G.snd.bahaya?.(); } void A;
+  }
+  pukul(dt, th, d) {
+    const p = this.p, G = this.G, A = G.aku, c = p.c, q = this.q, hit = c.ev.hit, tarik = p.lajuA?.t ?? 0; if (p.t < tarik) { p.mau = th; p.belok = 7; if (d > Matel.jarak(p, q.nama) + .35) { p.x += Math.sin(p.hd) * 1.1 * dt; p.z -= Math.cos(p.hd) * 1.1 * dt; } } else {
+      if (!this.kilau) { this.kilau = 1; const a = G.sasar(p, A, q.nama, q.nama === 'loncat' || q.nama === 'terjang' || q.nama === 'seruduk' ? 1.5 : .75); p.mau = a.hd; p.belok = 14; p.tarik = { x: a.x, z: a.z, t: hit - .01, t0: p.t, u: 0 }; const j = p.sendi(c.ev.j), h = p.titik(j, E1); if (!q.merah) G.kilat.mulai(4, h.x - G.O.x, h.y - G.O.y, h.z - G.O.z, 0, .8); const g = PUKULAN[q.nama]; if (g.k > .85) this.pita = G.pita.mulai(this, g.k > 1.1 ? .10 : .06, q.merah); G.snd.ayun?.(g.k, G.pan(p)); } else if (p.t < hit - .09) p.mau = th; }
+    if (this.pita && p.t > hit * .5) { const h = p.titik(p.sendi(c.ev.j), E1); G.pita.titik(this.pita, h.x - G.O.x, h.y - G.O.y, h.z - G.O.z); }
+    if (!this.sudah && p.t >= hit - .02) { this.sudah = 1; G.kenaAku(this, q); if (this.st !== 'serang') return; } if (this.sudah && p.t > hit + .10) this.redup();
+    if (this.sudah && this.n < this.pola.length - 1 && p.t >= hit + .10 && !(G.mati || G.st === 'jatuh')) { const n = p.kd; void n; p.siaga(.1); this.jurus(this.n + 1); return; } if (p.t >= c.T) { this.lama = (.30 + .25 * PUKULAN[q.nama].k) * (this.pola.length > 1 ? 1.15 : 1); G.lepas(this); p.siaga(.24); this.ke('pulih'); }
+  }
+  // he sees it coming: steps out of it, or takes it on his arms
+  sikapi(nama) {
+    this.sibukT = .50;
+    if (this.runtun >= this.s.sabar && this.kebal <= 0 && ['kitar', 'pulih', 'kena'].includes(this.st)) { /* enough of that */ const u = Math.random(), p = this.p, G = this.G, s = this.s; this.runtun = 0; this.kena = 0; if (u < .26 + s.elak * .5 && p.main(pilih(['hindarB', 'hindarB', 'hindarKi', 'hindarKa']), { masuk: [.05, .07], akar: .85, laju: 1.15 })) { this.ke('elak'); this.kebal = .34; this.balik = 1; } else if (u < .74 || G.giliran && G.giliran !== this) { p.siaga(.07); this.ke('tangkis'); this.tahanN = 0; p.jaga = .7; this.lama = .7; this.balik = 1; } else { this.balik = 0; G.rebut(this, 1); } return; }
+    if (this.kebal > 0 || !['kitar', 'pulih', 'kena', 'tangkis'].includes(this.st)) return; const s = this.s, capek = smooth(1.5, 3.8, this.kena), u = Math.random(); if (this.st === 'kena' && capek < .2) return; const el = s.elak * .45 + capek * (s.elak * .5 + .16), bl = s.blok * .30 + capek * (s.blok * .5 + .22); if (u < el && this.G.pam !== this) { const p = this.p, w = p.main(pilih(['hindarB', 'hindarB', 'hindarKi', 'hindarKa']), { masuk: [.06, .08], akar: .8, laju: 1.12 }); if (w) { this.ke('elak'); this.kebal = .34; this.kena = 0; this.balik = Math.random() < .6 ? 1 : 0; } } else if (u < el + bl) { if (this.st !== 'tangkis') { this.p.siaga(.08); this.ke('tangkis'); this.tahanN = 0; } this.p.jaga = Math.max(this.p.jaga, .5); this.lama = acak(.5, .9); this.balik = Math.random() < .4 + capek * .5 ? 1 : 0; this.kena = 0; } void nama;
+  }
+  // thrown off his feet, and up again
+  roboh(dx, dz, k) { const p = this.p; p.mau = p.hd = Math.atan2(-dx, dz); p.main('terpental', { masuk: [.05, .06], akar: .62 + .25 * k, cermin: Math.random() < .5 }); p.rebah = 1; p.px = p.pz = 0; this.ke('jatuh'); this.fase = 0; this.lama = acak(.35, .8); this.G.lepas(this); this.G.nanti(.42, () => { this.G.snd.jatuhan?.(1, this.G.pan(p)); this.G.debu(p.x, p.z, 1.3, p.hd); this.G.guncang(.35); }); }
+  // and not again. From here on nothing holds him up but his bones
+  ko(dx, dz, k) {
+    const p = this.p, sc = p.sc, R = this.jatuhan ??= new Rebah(this.raga), P = p.P, pts = R.sudut.map((q, i) => { const j = [J.armL, J.armR, J.upL, J.upR, J.foreL, J.foreR, J.handL, J.handR, J.legL, J.legR, J.footL, J.footR, J.head][i], a = E1.copy(P.P[j]); if (i === HD) a.add(E2.set(0, .085, -.012).applyQuaternion(P.G[j])); return [a.x + p.x / sc, a.y + p.y / sc, a.z + p.z / sc, R.B.r[i], R.B.w[i]]; });
+    R.B.pts = pts; const vx = (p.lx || 0) * .5, vz = (p.lz || 0) * .5, tw = acak(-1.4, 1.4); R.B.put(new T.Matrix4(), (i, x, y) => { const h = clamp((y - p.y / sc) / 1.6, 0, 1), s = i === LS ? 1 : i === RS ? -1 : 0; return [vx + dx * k * (.7 + 2.5 * h) + dz * s * tw, k * (.5 + .7 * h), vz + dz * k * (.7 + 2.5 * h) - dx * s * tw]; }); this.ke('ko'); this.G.lepas(this); this.bunyi = 0; R.sL = R.sR = undefined;
+  }
+  jatuh_(dt) { const B = this.jatuhan.B, sc = this.p.sc, T_ = this.G.K.T, g = (x, z) => T_.h(x * sc, z * sc) / sc; if (this.t > 7) return; const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n; i++) B.step(dt / n, g, []); for (let i = 0; i < B.n; i++) if (B.hit[i] > 1.6 && this.bunyi < 3) { this.bunyi++; this.bunyi === 1 ? this.G.snd.jatuhan?.(clamp(B.hit[i] * .22, .5, 1)) : this.G.snd.gedebuk?.(clamp(B.hit[i] * .3, .5, 1.6)); if (this.bunyi === 1) this.G.debu(B.x[i * 3] * sc, B.x[i * 3 + 2] * sc, 1, this.p.hd); } this.p.x = B.x[6] * sc; this.p.z = B.x[8] * sc; }
+  gambar(dt, O, cam) { const p = this.p, r = this.raga; if (this.st === 'ko') { const R = this.jatuhan, sc = p.sc; r.mat.uniforms.uPudar.value = 0; R.ikut((x, z) => this.G.K.T.h(x * sc, z * sc) / sc); r.draw(R.ox * sc - O.x, -O.y, R.oz * sc - O.z, 0); return; } p.sikap(dt).write(r.v.value); { /* whoever gets between the eye and the fight goes thin */ const K = this.G.K, cx = cam.x + O.x, cz = cam.z + O.z, ax = K.x - cx, az = K.z - cz, l = Math.hypot(ax, az) || 1, bx = p.x - cx, bz = p.z - cz, f = (bx * ax + bz * az) / l, g = Math.abs(bx * az - bz * ax) / l, tutup = this !== this.G.target && this.st !== 'serang' && f < l - .35 && g < .95 || Math.hypot(bx, bz) < 1.3; this.pudar = damp(this.pudar || 0, tutup ? .82 : 0, tutup ? 14 : 8, dt); r.mat.uniforms.uPudar.value = this.pudar; } r.draw(p.x - O.x, p.y - O.y, p.z - O.z, Math.hypot(p.x - O.x - cam.x, p.z - O.z - cam.z)); }
+}
+
+// ---------------------------------------------------------------- the whole of it
+export class Laga {
+  constructor(kaki) { this.K = kaki; this.on = false; this.mode = 'lari'; this.L_ = []; this.R = {}; this.L = LEVEL[1]; this.tunggu = []; this.lam = 0; this.O = kaki.c.origin; this.v = V3(); this.siap = 0; this.S = null; this.aku = null; }
+  get snd() { return this.K.sound || {}; }
+  get siaga() { return this.on && this.mode === 'siaga'; }
+  async load() { if (this.ld) return this.ld; this.ld = ambilLaga().then(p => { this.parts = p; }); try { await this.ld; } catch { this.ld = null; } return this.ld; }
+  // bodies, shaders and all, while the picture stands still
+  build() {
+    if (this.siap) return true; if (!this.parts || !this.K.siap) return false; const [jurus, D, G, ia, ir] = this.parts, g = this.K.g, K = this.K; this.jurus = jurus; this.rest = K.s.rest; this.parts = null; const tA = tex(ia, { srgb: true, clamp: true, aniso: 8 }), tR = tex(ir, { clamp: true, aniso: 4 }), mat = { name: 'matel', vehicle: true, orang: { a: tA, r: tR, pudar: 1 } }, all = []; for (const k in D.k) { const r = this.R[k] = new Raga(g, bentuk(D.k[k]), mat, D.k[k].sc, this.rest); all.push(...r.meshes); }
+    this.jalan = new Gerak(G.k.jalanL, G.rest); this.lari = new Gerak(G.k.lariL, G.rest); this.kilat = new Kilat(g); this.pita = new Pita(g); this.bay = new Batch(g, ...K.game.traffic.gelap, L_WORLD, ['iA'], 8); this.bay.mesh.renderOrder = 55; this.bay.begin(); this.bay.end(); this.m = new T.Matrix4(); all.push(...this.kilat.meshes, ...this.pita.meshes, this.bay.mesh); this.aku = new Petarung(jurus, this.rest, { L: K.gerak.L, lantai: K.T, tapak: (k, v) => this.tapak(this.aku, k, v) }); this.siap = 1; g.late(all); return true;
+  }
+  raga(k) { return this.R[k]; }
+  nanti(t, f) { this.tunggu.push({ t, f }); }
+
+  // ---- begins. o: siapa [names], level, hp, at (where they come from: [x, z] each, or a direction), selesai(won), kalah()
+  mulai(o) {
+    if (!this.build()) return false; const K = this.K; this.o = o; this.on = true; this.L = LEVEL[clamp(o.level ?? 1, 0, 3)]; this.hpM = o.hpM || 100; this.hp = o.hp ?? this.hpM; this.seim = 100; this.t = 0; this.akhir = 0; this.giliran = null; this.jedaG = 1.0; this.target = null; this.mau = null; this.baris = 0; this.terakhir = []; this.lagi = 0; this.hasil = 0; this.elakT = this.balasT = 0; this.kombo = 0; this.komboT = 0; this.st = 'bebas'; this.stT = 0; this.tekan_ = {}; this.tangkisT = 9; this.tunggu.length = 0; this.lam = 0; this.pam = null; this.mode = 'lari'; this.geser = 0; this.mati = 0; this.slot = acak(-.3, .3);
+    const n = o.siapa.length, th = o.th ?? K.yaw; this.L_ = o.siapa.map((k, i) => { const a = th + (n > 1 ? (i / (n - 1) - .5) * 1.3 : 0), r = o.jauh ?? 5.5; let x = K.x + Math.sin(a) * r, z = K.z - Math.cos(a) * r; for (let q = 0; q < 14 && K.T.d(x, z) < .45; q++) { const b = a + (q & 1 ? 1 : -1) * (q + 1) * .22, w = r * (1 - q * .04); x = K.x + Math.sin(b) * w; z = K.z - Math.cos(b) * w; } return new Matel(this, k, i).mulai(x, z, Math.atan2(K.x - x, z - K.z)); }); this.snd.laga?.(); this.masuk(); this.S = K.sorot = { x: K.x, z: K.z, laga: 1, sud: .5, bob: .42, dk: 0, pit: -.17 }; K.s.kepal?.(1); return true;
+  }
+  berhenti() { if (!this.on && !this.L_.length) return; const K = this.K; if (this.mode === 'siaga') this.keluar(); this.on = false; for (const m of this.L_) { m.redup(); m.raga.hide(); m.jatuhan && (m.jatuhan.ada = 0); } this.L_ = []; if (K.sorot === this.S) K.sorot = null; this.S = null; this.lam = 0; this.kilat?.hide(); this.pita?.hide(); this.bay?.begin(); this.bay?.end(); K.s?.kepal?.(0); }
+  // time: for everybody alike, him too. k: how slow, t: for how long
+  pelan(k, t) { this.lamK = k; this.lam = t; this.lamT = t; }
+  waktu(dt) { let k = 1; if (this.lam > 0) { this.lam -= dt; k = lerp(1, this.lamK, smooth(0, .10, this.lam)); } this.K.lk = k; this.K.ldt = dt * k; return dt * k; }
+  guncang(k) { this.K.guncang = Math.max(this.K.guncang || 0, k); }
+  debu(x, z, k, th) { const K = this.K, y = K.T.soft(x, z); K.perc?.mulai(K.basah() ? 0 : 1, x - this.O.x, y + .02, z - this.O.z, th, k); }
+  tapak(p, k, v) { this.snd.tapak?.(this.pan(p) + (k ? .2 : -.2), v * (p === this.aku ? 1 : .7), 0, this.K.game.wet); }
+  pan(p) { const y = this.K.cy ?? this.K.yaw, dx = p.x - this.K.x, dz = p.z - this.K.z; return clamp((dx * Math.cos(y) + dz * Math.sin(y)) / 5, -.8, .8); }
+
+  // ---- in and out of his stance. In between he runs on Stride like anywhere else
+  masuk() { const K = this.K, A = this.aku, L = K.gerak.L; if (this.mode === 'siaga') return; const n = L.n, t = L.t; A.di(K.x, K.z, K.hd); L.n = n; L.t = t; A.y = K.y; A.baru = [.18, .22]; A.vx = Math.sin(K.hd) * K.v * .6; A.vz = -Math.cos(K.hd) * K.v * .6; A.pasang = 1; this.mode = 'siaga'; this.st = 'bebas'; K.run = K.sprint = false; K.wish = null; }
+  keluar(th) { const K = this.K, A = this.aku; if (this.mode !== 'siaga') return; this.mode = 'lari'; this.pitaku && this.pita.lepas(this.pitaku); this.pitaku = null; this.st = 'bebas'; K.taruh(A.x, A.z); K.hd = A.hd; K.y = A.y; K.v = Math.hypot(A.lx || 0, A.lz || 0); if (th !== undefined) { K.hd = th; K.gerak.sambar(th, 'Run'); } else { K.a.reset(-K.hd); K.x0 = K.x; K.z0 = K.z; K.a.position.x = K.a.position.z = 0; K.a.position.y = K.y; K.gerak.baru = [.2, .24]; } }
+
+  // ---- wishes: they wait a quarter of a second for their moment
+  tekan(apa) { if (!this.on || this.mati) return false; if (apa === 'tangkis') { this.tahanB = 1; this.tangkisT = 0; } this.mau = { apa, t: .28 }; return true; }
+  lepasB(apa) { if (apa === 'tangkis') this.tahanB = 0; }
+
+  // whom he means: the one he pushes the stick at, otherwise the one he was at, otherwise the nearest
+  pilihT(i) {
+    const K = this.K, A = this.aku, m = Math.hypot(i.x, i.y), th = Math.atan2(i.x, i.y) + K.yaw; let b = null, k = 1e9; for (const q of this.L_) { if (!q.hidup) continue; const dx = q.p.x - K.x, dz = q.p.z - K.z, d = Math.hypot(dx, dz); let s = d * (q.st === 'jatuh' ? 1.8 : q.st === 'oleng' ? .5 : 1); if (m > .5) s += 2.6 * Math.abs(wrap(Math.atan2(dx, -dz) - th)); if (q === this.target) s -= m > .5 ? .5 : 1.6; if (s < k) { k = s; b = q; } } if (b !== this.target && (this.gantiT || 0) <= 0) { this.target = b; this.gantiT = .35; } void A; return this.target?.hidup ? this.target : this.target = b;
+  }
+  // where to stand and which way to look so that the blow lands on him, and how much of that the blow itself has to make up for
+  sasar(p, q, nama, most) {
+    const e = p.k[nama].ev, sc = p.sc, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || .01, th = Math.atan2(dx, -dz), w = p.m ? -1 : 1, X = e.dx * w * sc, Z = e.jauh * sc, off = BADAN(e.j) * (q.sc || 1), hd = wrap(th - Math.atan2(X, Z) * .35), sn = Math.sin(hd), cs = Math.cos(hd), tx = q.x - dx / d * off + (q.lx || 0) * .05, tz = q.z - dz / d * off + (q.lz || 0) * .05; let x = tx - (cs * X + sn * Z) - p.x, z = tz - (sn * X - cs * Z) - p.z; const l = Math.hypot(x, z); if (l > most) { x *= most / l; z *= most / l; } return { hd, x, z, sisa: Math.max(0, l - most) };
+  }
+
+  // ---- one picture
+  langkah(dt, i) {
+    const K = this.K, A = this.aku; this.t += dt; { const kt = 1 / Math.max(.1, K.lk || 1); A.kt = kt; for (const m of this.L_) m.p.kt = kt; } this.gantiT = (this.gantiT || 0) - dt; for (let n = this.tunggu.length - 1; n >= 0; n--) if ((this.tunggu[n].t -= dt) <= 0) { const f = this.tunggu[n].f; this.tunggu.splice(n, 1); f(); } if (this.komboT > 0 && (this.komboT -= dt) <= 0) this.kombo = 0; this.balasT = Math.max(0, this.balasT - dt); this.tangkisT += dt; if (!this.tahanB && this.st !== 'kena' && this.tangkisT > .9) this.seim = Math.min(100, this.seim + dt * 14); const T_ = this.pilihT(i); this.dT = T_ ? Math.hypot(T_.p.x - K.x, T_.p.z - K.z) : 99;
+    this.wasit(dt); for (const m of this.L_) m.step(dt); this.L_ = this.L_.filter(m => { if (m.hilang) m.raga.hide(); return !m.hilang; }); this.kamera(dt, i); this.selesai(dt);
+    if (this.mode === 'lari') { if (K.gerak.on) { this.st = 'guling'; return false; } if (this.st === 'guling') this.st = 'bebas'; if (this.mau && this.mau.apa !== 'hindar' || !i.lari && T_ && this.dT < 5.2 && !(K.udaraT > 0)) this.masuk(); else { if (this.mau) this.mau = null; return false; } }
+    if (this.st === 'bebas' && i.lari && Math.hypot(i.x, i.y) > .5 && !this.mau) { this.keluar(K.arah()); return false; }
+    this.perintah(dt, i); if (this.mode !== 'siaga') return K.gerak.on ? false : true; const x0 = A.x, z0 = A.z; A.langkah(dt); K.taruh(A.x, A.z); K.y = A.y; K.hd = A.hd; K.v = dt > 0 ? Math.min(9, Math.hypot(A.lx || 0, A.lz || 0)) : K.v; K.block(x0, z0, dt); A.x = K.x; A.z = K.z; K.T.atas = 0; return true;
+  }
+  // his own body, picture by picture: what he wants and whether he may already have it
+  perintah(dt, i) {
+    const K = this.K, A = this.aku, T_ = this.target, m = Math.hypot(i.x, i.y), arah = K.arah(), th = T_ ? Math.atan2(T_.p.x - A.x, -(T_.p.z - A.z)) : m > .15 ? arah : A.hd; this.stT += dt; A.lihat = T_ ? T_.p : null; A.lihatK = this.st === 'hindar' ? .3 : .8; A.jagaM = this.tahanB && (this.st === 'bebas' || this.st === 'tangkis') || this.tangkisT < .22 && this.st === 'bebas' ? 1 : 0; const w = this.mau; if (w && (w.t -= dt) < 0) this.mau = null; if (this.mau && this.boleh(this.mau.apa)) { const a = this.mau.apa; this.mau = null; this.laku(a, i, m, arah, th); if (this.mode !== 'siaga') return; }
+    A.wx = A.wz = 0; const c = A.c; switch (this.st) {
+      case 'bebas': { A.mau = th; A.belok = 11; if (m > .12) { const v = (this.tahanB ? 1.15 : 2.35) * Math.min(1, m), maju = Math.cos(wrap(arah - th)), k = maju > 0 ? 1.15 : 1; A.wx = Math.sin(arah) * v * k; A.wz = -Math.cos(arah) * v * k; } break; }
+      case 'pukul': { const e = c.ev, g = PUKULAN[A.nama]; if (T_ && T_ === this.sT && A.t < e.hit && T_.st !== 'elak') { /* and stays with him while it is on its way */ const ex = T_.p.x - this.sX, ez = T_.p.z - this.sZ, l = Math.hypot(ex, ez), k = l > 1e-5 ? Math.min(1, 5 * dt / l) : 0; A.x += ex * k; A.z += ez * k; if (A.incar) { A.incar.x += ex; A.incar.z += ez; } } if (T_) { this.sT = T_; this.sX = T_.p.x; this.sZ = T_.p.z; } if (A.t < e.hit - .05 && T_) A.mau = this.hdS ?? th; if (this.pitaku) { if (A.t > e.hit * .35) { const h = A.titik(A.sendi(e.j), E1); this.pita.titik(this.pitaku, h.x - this.O.x, h.y - this.O.y, h.z - this.O.z); } if (A.t > e.hit + .07) { this.pita.lepas(this.pitaku); this.pitaku = null; } } if (!this.sudah && A.t >= e.hit - .012) { this.sudah = 1; this.mendarat(A.nama, g); } if (this.pam) { this.urut(dt); break; } if (A.t >= c.T || A.t > e.hit + .20 && m > .3 && !this.mau) { A.siaga(.20); this.st = 'bebas'; this.lagi = .42; } break; }
+      case 'hindar': if (A.t >= c.T - .03 || A.t > .33 && m > .3) { A.siaga(.16); this.st = 'bebas'; } break;
+      case 'tangkis': A.mau = th; if (this.stT > .30 || m > .4 && this.stT > .16) this.st = 'bebas'; break;
+      case 'kena': if (this.stT > this.lama) { if (A.c) A.siaga(.2); this.st = 'bebas'; } break;
+      case 'oleng': if (this.stT > .95) { this.seim = 55; A.siaga(.24); this.st = 'bebas'; } break;
+      case 'jatuh': { if (this.fase === 0 && A.t >= c.T) { this.fase = 1; this.stT = 0; } if (this.fase === 1 && !this.mati && (this.stT > .5 || m > .3 && this.stT > .12)) { this.fase = 2; A.main('bangunT', { masuk: [.18, .2], laju: 1.35 }); } if (this.fase === 2 && A.t >= A.c.T - .06) { A.rebah = 0; A.pasang = 1; A.siaga(.22); this.st = 'bebas'; } break; }
+    }
+    this.lagi -= dt; if (this.lagi < 0 && this.st === 'bebas') this.baris = 0;
+  }
+  // parry and dodge break off anything. Only somebody lying on his back has to get up first
+  boleh(apa) {
+    const A = this.aku, st = this.st; if (this.mati) return false; if (st === 'jatuh') return false; if (apa === 'hindar') return st !== 'hindar' || A.t > .24; if (apa === 'tangkis') return !(st === 'hindar' && A.t < .16); /* a blow: */ if (this.pam) return false; if (st === 'pukul') return A.t >= A.c.ev.hit + (PUKULAN[A.nama].k > 1.1 ? .15 : .085); if (st === 'hindar') return A.t > .20; if (st === 'tangkis') return this.stT > .05; if (st === 'kena') return this.stT > .26; if (st === 'oleng') return this.stT > .7; return true;
+  }
+  laku(a, i, m, arah, th) {
+    const A = this.aku, K = this.K; if (this.pam && (a === 'hindar' || a === 'tangkis')) this.pam = null; if (this.pitaku) { this.pita.lepas(this.pitaku); this.pitaku = null; } if (a === 'tangkis') { if (A.c) A.siaga(.09, .12); this.st = 'bebas'; A.jaga = Math.max(A.jaga, .35); return; } if (a === 'hindar') { this.hindar(m > .25, arah, th); return; } this.pukul(a, m, wrap(arah - th), th); void K;
+  }
+
+  // ---- out of the way. The second one straight after the first is a roll
+  hindar(ada, arah, th) {
+    const A = this.aku, K = this.K, T_ = this.target; K.napas = Math.max(0, K.napas - .07); K.nT = .35; if (this.st === 'hindar' && ada) { this.keluar(); K.inp.lari = 0; K.gerak.mulai('guling', arah, Math.random() < .5, .03); K.sound.guling?.(); this.st = 'guling'; this.elakT = K.game.t; return; }
+    const r = ada ? wrap(arah - th) : Math.PI, a = Math.abs(r); let n, d = 1.85, lari = arah; if (!ada || a > 2.3) { n = 'hindarB'; d = 1.7; lari = ada ? arah : th + Math.PI; } else { n = r < 0 || a < .25 && Math.random() < .5 ? 'hindarKi' : 'hindarKa'; if (a < .7) lari = th + (n === 'hindarKi' ? -.75 : .75); } if (K.napas < .05) d *= .6;
+    A.hd = A.hd; A.mau = th; A.main(n, { masuk: [.06, .08], akar: 0, laju: 1.02, cermin: false, belok: 10, tarik: { x: Math.sin(lari) * d, z: -Math.cos(lari) * d, t: .36, p: 2.0 } }); A.kd = n === 'hindarB' ? 1 : A.kd; this.st = 'hindar'; this.stT = 0; this.elakT = K.game.t; this.sah = 0; A.jaga = 0; K.kam.hentak(-.04, 3.5, n === 'hindarKi' ? -.014 : n === 'hindarKa' ? .014 : 0); K.sound.desir?.(.7); this.debu(A.x, A.z, .7, lari + Math.PI); K.hemb0 = .9; void T_;
+  }
+  get kebal() { const A = this.aku; return this.mode === 'lari' ? !!this.K.gerak.kebal : this.st === 'hindar' && A.t > .015 && A.t < .32 || this.st === 'jatuh' || !!this.pam || this.mati; }
+
+  // ---- a blow. Which one goes by how far away the other is, which way the stick points and what came before
+  pukul(a, m, r, th) {
+    const A = this.aku, K = this.K, T_ = this.target, d = this.dT, t = a === 'tendang' ? 1 : 0, dekat = d < 2.05; if (T_?.st === 'oleng' && d < 3.0) { this.akhiri(T_); return; } const depan = m > .3 && Math.abs(r) < .8, mundur = m > .3 && Math.abs(r) > 2.3, balas = this.balasT > 0; let L; if (a === 'berat') L = BERAT; else if (balas) L = BALAS; else if (d > 3.2 && d < 5.4) L = ['loncat', 'terjang']; else if (d > 2.05) L = t ? ['samping1', 'depan1', 'loncat'] : JAUH; else if (mundur) L = t ? ['dorong', 'samping2'] : ['dorong', 'lurus1']; else L = RANTAI[this.baris][t];
+    const sisa = L.filter(n => !this.terakhir.includes(n)); const n = pilih(sisa.length ? sisa : L); this.terakhir.push(n); if (this.terakhir.length > 5) this.terakhir.shift(); this.baris = balas || a === 'berat' ? 0 : (this.baris + 1) % RANTAI.length; this.lagi = 9; const lanjut = this.st === 'pukul'; if (lanjut) { const kd = A.c.ev.kd; if (kd) A.kd = A.m ? -kd : kd; }
+    this.mainkan(n, { laju: (balas ? 1.15 : 1.06) * (a === 'berat' ? .95 : 1), most: balas ? 2.8 : n === 'loncat' ? 2.9 : JAUH.includes(n) ? 2.2 : 1.0, th, lanjut }); this.bonus = balas ? 1.6 : 1; this.balasT = 0; void K;
+  }
+  mainkan(n, o) {
+    const A = this.aku, T_ = this.target, c = A.k[n], g = PUKULAN[n]; A.main(n, { laju: o.laju, masuk: o.lanjut ? [.075, .10] : [.085, .12], belok: 16 }); this.hdS = undefined; this.sT = T_; if (T_) { this.sX = T_.p.x; this.sZ = T_.p.z; } if (T_ && this.dT < 6) { const s = this.sasar(A, T_.p, n, o.most); this.hdS = A.mau = s.hd; A.tarik = { x: s.x, z: s.z, t: c.ev.hit - .008, t0: 0, u: 0 }; const j = T_.p.P.P[g.atas > .6 ? J.head : g.atas > .25 ? J.sp2 : J.sp0]; A.incar = { j: A.sendi(c.ev.j), t: c.ev.hit, k: s.sisa > .35 ? 0 : .85, x: T_.p.x + j.x * T_.p.sc, y: T_.p.y + (j.y + (g.atas > .6 ? .03 : 0)) * T_.p.sc, z: T_.p.z + j.z * T_.p.sc }; if (!o.pam) T_.sikapi(n); } else A.mau = o.th ?? A.hd; this.st = 'pukul'; this.stT = 0; this.sudah = 0; this.bonus = 1; if (g.k > .7) this.pitaku = this.pita.mulai(this, g.k > 1.1 ? .10 : .055); this.snd.ayun?.(g.k, 0); if (g.k > 1) this.snd.erang?.(g.k * .5, 0);
+  }
+  // the moment it arrives: who is there?
+  mendarat(n, g) {
+    const A = this.aku, e = A.c.ev, w = A.m ? -1 : 1, h = A.titik(A.sendi(e.j), E1), hx = h.x, hy = h.y, hz = h.z, lebar = n === 'putar' || n === 'sabit1' || n === 'sabit2' || n === 'berat1' ? 1.0 : 0; let ada = 0; for (const m of this.L_) { if (!m.hidup || m.st === 'jatuh' && m.fase > 0) continue; const p = m.p, dx = p.x - A.x, dz = p.z - A.z, d = Math.hypot(dx, dz), f = Math.sin(A.hd) * dx / d - Math.cos(A.hd) * dz / d, near = Math.hypot(p.x - hx, p.z - hz); if (this.pam === m ? d > 2.6 : !(near < .50 || lebar && d < e.jauh + .45 && f > .35) || f < -.1) continue; /* the last blows find him whatever stands in between */ if (m.kebal > 0 || m.st === 'elak' && p.t < .32) { if (m === this.target) this.snd.ayun?.(.5, 0); continue; } ada++; this.kenaDia(m, n, g, w, dx / d, dz / d, hx, hy, hz, ada); } if (!ada && this.pam) { this.pam = null; this.st = 'bebas'; A.siaga(.2); }
+  }
+  kenaDia(m, n, g, w, dx, dz, hx, hy, hz, ke) {
+    const A = this.aku, K = this.K, p = m.p, s = m.s, O = this.O, pam = this.pam === m, balas = this.bonus || 1, x = hx * .4 + (p.x - dx * .14) * .6, z = hz * .4 + (p.z - dz * .14) * .6, y = hy, th = Math.atan2(dx, -dz); this.kombo++; this.komboT = 2.2; if (m.st === 'tangkis' && !pam && g.k < 1.4) { /* on his arms */ m.hp -= g.l * .12; m.seim -= g.s * .75; p.kejut(dx, dz, g.k * .4, .3, 0); p.dorong(dx, dz, g.dor * .8 + .5); A.beku = p.beku = .045; p.getar = .6; if (++m.tahanN > 1 && m.balik !== 2) { m.balik = 2; m.lama = Math.min(m.lama, m.t + .16); } this.kilat.mulai(3, x - O.x, y - O.y, z - O.z, th, .7 * g.k); this.snd.blok?.(g.k, this.pan(p)); K.kam.hentak(-.02, 1, 0); if (m.seim > 0) return; } else {
+      const l = g.l * balas * (pam ? this.pamN < this.pamL.length ? .8 : 4.2 : 1); m.hp -= l; m.seim -= g.s * (balas > 1 || g.k > 1.4 ? balas : .5); m.kena += .6 + g.k * .5; m.runtun++; const beku = (.040 + .055 * g.k) * (pam && this.pamN >= this.pamL.length ? 1.6 : 1); A.beku = beku; p.beku = beku * 1.15; p.getar = 1; this.kilat.mulai(0, x - O.x, y - O.y, z - O.z, th, .75 + .45 * g.k); this.snd.pukul?.(g.k, this.pan(p), g.atas); if (ke === 1) { K.kam.hentak(-.035 * g.k, 2.2 * g.k, .010 * g.k * (g.sisi * w || (Math.random() < .5 ? 1 : -1))); this.guncang(.22 + .30 * g.k); K.buzz?.(Math.round(8 + 14 * g.k)); } p.kejut(dx, dz, g.k * .95, g.atas, g.sisi * w); if (Math.random() < .35 * g.k) this.snd.erang?.(.5 + .3 * g.k, 1 + m.i, this.pan(p)); }
+    p.lihatK = 0; p.redam = 1; const akhir = pam && this.pamN >= this.pamL.length; if (m.hp <= 0 && (!pam || akhir)) { this.tumbang(m, dx, dz, g, akhir); return; } if (pam) { if (akhir) { m.roboh(dx, dz, 1); m.seim = s.seim; } else { p.main(g.atas > .5 ? 'kenaKepala' : 'kenaDada', { masuk: [.04, .06], cermin: w < 0 }); p.dorong(dx, dz, .5); } return; }
+    p.dorong(dx, dz, g.dor * s.berat); if (m.seim <= 0 && m.st !== 'oleng') { this.lepas(m); m.ke('oleng'); m.seim = 0; p.main('pusing', { masuk: [.14, .18], dari: acak(0, 1) }); this.snd.oleng?.(this.pan(p)); this.pesan('oleng', m); return; }
+    if (m.st === 'oleng') return; const bisa = g.k * balas > s.teguh || m.seim < s.seim * .3; if (m.st === 'serang' && (m.merah || g.k * balas < s.teguh + .85)) return; /* he goes through with it: a jab does not stop him any more, a good kick does */ if (!bisa) return; this.lepas(m); if (g.k > 1.4 && Math.random() < .55 * s.berat || g.dor > 2.9 && Math.random() < .35 * s.berat) { m.roboh(dx, dz, .5); return; } m.ke('kena'); m.lama = .22 + .20 * g.k; m.siap = Math.max(m.siap, .25); if (g.k > 1.05 || Math.random() < .5) p.main(g.k > 1.15 ? 'goyah' : g.atas > .5 ? 'kenaKepala' : 'kenaDada', { masuk: [.05, .07], cermin: w * (g.sisi || 1) < 0, laju: g.k > 1.15 ? 1.5 : 1.15 }); else p.siaga(.12);
+  }
+  tumbang(m, dx, dz, g, akhir) { const sisa = this.L_.filter(q => q.hidup && q !== m).length; m.hp = 0; m.ko(dx, dz, .55 + .55 * g.k + (akhir ? .5 : 0)); this.pam = null; this.hp = Math.min(this.hpM, this.hp + 8); this.pelan(sisa ? .35 : .24, sisa ? .28 : 1.0); if (!sisa) { this.K.kam.hentak(-.08, -7, 0); this.akhir = .001; } this.snd.erang?.(1, 1 + m.i, this.pan(m.p)); this.pesan('ko', m); if (this.target === m) { this.target = null; this.gantiT = 0; } }
+
+  // ---- the end of somebody who can no longer stand straight
+  akhiri(m) { const A = this.aku; this.pam = m; this.lepas(m); this.pamL = pilih(PAMUNGKAS.filter(q => q !== this.pamL)); this.pamN = 0; this.giliran = null; this.jedaG = 1.4; m.kebal = 0; m.t = 0; this.target = m; this.gantiT = 2; if (A.c) A.siaga(.05); this.urut(0, 1); this.K.kam.hentak(0, -4, 0); this.pesan('pamungkas', m); }
+  urut(dt, dulu) { const A = this.aku, m = this.pam; if (!m) return; m.t = 0; m.p.mau = Math.atan2(A.x - m.p.x, -(A.z - m.p.z)); if (!dulu && !(this.sudah && A.t >= A.c.ev.hit + .055)) { if (this.pamN >= this.pamL.length && !this.sudah && A.t > A.c.ev.hit - .075 && !this.pamS) { this.pamS = 1; this.pelan(.30, .42); } return; } if (this.pamN >= this.pamL.length) { if (A.t >= A.c.T - .05) { this.pam = null; A.siaga(.22); this.st = 'bebas'; } return; } if (!dulu) { const kd = A.c.ev.kd; if (kd) A.kd = A.m ? -kd : kd; } const n = this.pamL[this.pamN++]; this.pamS = 0; this.mainkan(n, { laju: this.pamN >= this.pamL.length ? 1.05 : 1.28, most: 2.4, lanjut: !dulu, pam: 1 }); }
+
+  // ---- and what comes back at him
+  kenaAku(m, q) {
+    const A = this.aku, K = this.K, p = m.p, g = PUKULAN[q.nama], e = p.c.ev, h = p.titik(p.sendi(e.j), E1), hx = h.x, hy = h.y, hz = h.z, X = K.x, Z = K.z, dx = X - p.x, dz = Z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, w = p.m ? -1 : 1, O = this.O, near = Math.hypot(X - hx, Z - hz), kena = near < .58 && d < Matel.jarak(p, q.nama) + .5; if (this.mati) return;
+    if (this.kebal) { if ((near < 1.5 || d < 2.4) && !this.sah && (this.st === 'hindar' && A.t < .30 || this.mode === 'lari' && K.gerak.t < .30)) { /* only just */ this.sah = 1; this.balasT = 1.5; this.pelan(.22, .55); this.seim = Math.min(100, this.seim + 18); m.seim -= 12; K.napas = Math.min(1, K.napas + .2); this.snd.elak?.(); this.pesan('elak', m); this.K.kam.hentak(0, -5, 0); this.K.buzz?.(12); } return; }
+    if (!kena) return; const x = hx * .5 + (X - ux * .2) * .5, y = hy, z = hz * .5 + (Z - uz * .2) * .5, th = Math.atan2(ux, -uz), hadap = this.mode === 'siaga' ? Math.abs(wrap(Math.atan2(-ux, uz) - A.hd)) < 1.9 : false;
+    // turned aside
+    if (hadap && this.tangkisT < .215 && !q.merah && this.st !== 'hindar') { this.tepis(m, q, g, x, y, z, w, ux, uz); return; }
+    if (hadap && this.tahanB && !q.merah && (this.st === 'bebas' || this.st === 'tangkis')) { this.hp -= g.l * .14 * this.L.luka; this.seim -= g.s * .85; A.kejut(ux, uz, g.k * .4, .3, 0); A.dorong(ux, uz, g.dor * .7 + .5); A.beku = p.beku = .05; A.getar = .5; this.kilat.mulai(3, x - O.x, y - O.y, z - O.z, th, .8); this.snd.blok?.(g.k, 0); K.kam.hentak(-.03, 0, 0); this.guncang(.3); K.buzz?.(14); if (this.seim <= 0) this.olengkan(); return; }
+    this.luka(m, q, g, x, y, z, w, ux, uz, th);
+  }
+  olengkan() { const A = this.aku; this.seim = 0; this.st = 'oleng'; this.stT = 0; this.tahanB = 0; if (this.mode !== 'siaga') this.masuk(); A.main('goyah', { masuk: [.06, .09] }); this.snd.oleng?.(0); this.jedaG = Math.max(this.jedaG, .35); }
+  luka(m, q, g, x, y, z, w, ux, uz, th) {
+    const A = this.aku, K = this.K, O = this.O, p = m.p; if (this.mode !== 'siaga') { K.gerak.stop(); this.masuk(); } this.pam = null; if (this.pitaku) { this.pita.lepas(this.pitaku); this.pitaku = null; } this.hp -= g.l * this.L.luka; this.seim -= g.s * .7; this.kombo = 0; this.baris = 0; A.beku = .05 + .045 * g.k; p.beku = A.beku * .8; A.getar = 1; A.tahan = null; this.kilat.mulai(0, x - O.x, y - O.y, z - O.z, th, .7 + .4 * g.k); this.snd.pukul?.(g.k, 0, g.atas); this.snd.erang?.(.5 + .3 * g.k, 0); A.kejut(ux, uz, g.k, g.atas, g.sisi * w); K.kam.hentak(-.07 * g.k, 2.5, .022 * g.k * (g.sisi * w || 1)); this.guncang(.45 + .3 * g.k); K.buzz?.(Math.round(20 + 25 * g.k)); { const u = K.g.post?.uHurt; if (u) u.value = Math.max(u.value, .35 + .25 * g.k); } this.sakit = 1;
+    if (this.hp <= 0) { this.hp = 0; this.kalah(m, ux, uz, g); return; } A.dorong(ux, uz, g.dor * .8); if (q.merah || g.k > 1.5) { A.hd = A.mau = Math.atan2(-ux, uz); A.main('terpental', { masuk: [.05, .06], akar: .7 }); A.rebah = 1; A.px = A.pz = 0; this.st = 'jatuh'; this.fase = 0; this.stT = 0; this.jedaG = 1.4; this.nanti(.42, () => { this.snd.jatuhan?.(1); this.debu(A.x, A.z, 1.2, A.hd); this.guncang(.5); }); return; } if (this.seim <= 0) { this.olengkan(); return; } this.st = 'kena'; this.stT = 0; this.lama = .24 + .14 * g.k; A.main(g.atas > .5 ? 'kenaKepala' : 'kenaDada', { masuk: [.05, .07], cermin: w * (g.sisi || 1) < 0, laju: 1.2 });
+  }
+  // his arm meets the blow halfway and takes it along, past him. Six ways, by where it comes from; then the other one stands open
+  tepis(m, q, g, x, y, z, w, ux, uz) {
+    const A = this.aku, K = this.K, p = m.p, O = this.O, sn = Math.sin(A.hd), cs = Math.cos(A.hd), rel = (x - A.x) * cs + (z - A.z) * sn, kaki = KAKI_.has(q.nama), kanan = rel > .03 || Math.abs(rel) <= .03 && w < 0, h = y - A.y, v = Math.floor(Math.random() * 3), s = kanan ? 1 : -1, t = V3(x - ux * .20, y, z - uz * .20); /* halfway along the other one's forearm, not on his own nose */ if (A.c) A.siaga(.06, .09); const g_ = (r, u, f) => ({ gx: cs * r + sn * f, gy: u, gz: sn * r - cs * f }), a = kanan ? 1 : 0; let L, tw = 0, dip = 0, sam = 0;
+    if (kaki || h < 1.0) { if (v === 0) { L = [{ w: a, x: t.x, y: t.y, z: t.z, ...g_(s * 1.6, -.9, -.4), siku: -.2 }, { w: 1 - a, x: A.x + sn * .22, y: A.y + 1.32, z: A.z - cs * .22, ...g_(0, 0, 0) }]; tw = -s * .5; sam = s * -1.3; dip = 1; } else { L = [0, 1].map(k => ({ w: k, x: t.x + cs * (k ? .06 : -.06), y: t.y + .02, z: t.z + sn * (k ? .06 : -.06), ...g_(s * 1.0, -1.2, 0), siku: -.1 })); tw = -s * .3; dip = 1.3; sam = v === 1 ? s * -.9 : 0; } }
+    else if (v === 0) { L = [{ w: a, x: t.x, y: t.y, z: t.z, ...g_(s * 2.7, -.5, -.3) }, { w: 1 - a, x: A.x + sn * .20, y: A.y + 1.30, z: A.z - cs * .20, ...g_(0, 0, 0) }]; tw = s * .35; sam = -s * 1.0; } // from the inside out, with the near hand
+    else if (v === 1) { L = [{ w: 1 - a, x: t.x, y: t.y, z: t.z, ...g_(s * 2.3, -.9, .3) }, { w: a, x: A.x + sn * .16 + cs * s * .12, y: A.y + 1.18, z: A.z - cs * .16 + sn * s * .12, ...g_(0, 0, 0) }]; tw = s * .75; sam = -s * 1.4; } // across, with the far one, and round to his side
+    else { L = [0, 1].map(k => ({ w: k, x: t.x + cs * (k ? .07 : -.07), y: t.y + .05, z: t.z + sn * (k ? .07 : -.07), ...g_(s * 1.0, 1.7, .2), siku: -.5 })); tw = s * .2; dip = .7; sam = -s * .5; } // both, up and away
+    A.tahan = { t: .03, T: .46, naik: .03, turun: .20, L }; if (!KAKI_.has(q.nama)) { const l = L[0], j = GAGANG_[p.sendi(p.c.ev.j)]; if (j !== undefined) p.tahan = { t: .02, T: .30, naik: .02, turun: .16, L: [{ ...l, w: j, x: l.x + ux * .10, y: l.y - .02, z: l.z + uz * .10, siku: -.6 }] }; } /* and takes that arm along */ A.dada.v.y += tw * 17; A.runduk = Math.min(1, dip * .7); A.dorong((cs * sam + sn * .2) * 1.7, (sn * sam - cs * .2) * 1.7, 1); this.st = 'tangkis'; this.stT = 0; this.tangkisT = .5; this.seim = Math.min(100, this.seim + 14); this.balasT = 1.1; A.beku = .075; p.beku = .11; p.getar = .7; this.pelan(.30, .16); this.kilat.mulai(1, x - O.x, y - O.y, z - O.z, Math.atan2(cs * s, -sn * s), 1.0 + .2 * g.k); this.snd.tepis?.(g.k); K.kam.hentak(-.03, -3.5, .012 * s); this.guncang(.35); K.buzz?.(22); this.pesan('tangkis', m);
+    m.seim -= 24 + 9 * g.k; m.redup(); p.kejut(cs * s * .8 - ux * .5, sn * s * .8 - uz * .5, 1.1, .5, s * -.8); p.dorong(cs * s * .6 - ux, sn * s * .6 - uz, .9); if (m.seim <= 0) { this.lepas(m); m.ke('oleng'); m.seim = 0; p.main('pusing', { masuk: [.12, .16], dari: acak(0, 1) }); this.pesan('oleng', m); } else if (m.n < m.pola.length - 1 && g.k < 1.1) { /* the next one of the row still comes */ p.t = Math.max(p.t, p.c.ev.hit + .10); m.sudah = 1; } else { this.lepas(m); m.ke('terbuka'); m.lama = .80; m.runtun = -2; p.main('goyah', { masuk: [.05, .08], laju: 1.15, cermin: s < 0 }); }
+  }
+  kalah(m, ux, uz, g) { const A = this.aku; this.mati = 1; this.st = 'jatuh'; this.fase = 0; this.stT = 0; A.hd = A.mau = Math.atan2(-ux, uz); A.main('terpental', { masuk: [.05, .06], akar: .8 }); A.rebah = 1; this.pelan(.2, 1.3); this.akhir = -.001; this.nanti(.42, () => { this.snd.jatuhan?.(1.2); this.debu(A.x, A.z, 1.4, A.hd); this.guncang(.6); }); this.pesan('kalah', m); void g; }
+
+  // ---- whose turn it is. Never two at once, never somebody behind the camera, and nobody kicks a man who is reeling
+  lepas(m) { if (this.giliran === m) { this.giliran = null; this.jedaG = Math.max(this.jedaG, acak(.18, .55) * this.L.jeda); } }
+  rebut(m) { if (this.giliran && this.giliran !== m || this.pam || this.mati) { m.siap = .1; m.ke('kitar'); return; } this.giliran = m; m.ambil(this.polaU(m, .5)); m.cepat = 1; if (m.d < 1.7) m.serang(); }
+  polaU(m, dekat) { const L = m.s.pola.filter(q => q !== m.dulu && !(this.t < 7 && q[0][0] === '!')); void dekat; return m.dulu = pilih(L); }
+  wasit(dt) { if (this.akhir || this.pam) return; this.jedaG -= dt; if (this.giliran && (!this.giliran.hidup || !this.giliran.sibuk)) this.giliran = null; if (this.giliran || this.jedaG > 0 || this.st === 'oleng' || this.st === 'jatuh') return; let b = null, k = 1e9; const y = this.K.ys ?? this.K.yaw; for (const m of this.L_) { if (m.st !== 'kitar' || m.siap > 0) continue; const a = Math.abs(wrap(Math.atan2(m.p.x - this.K.x, -(m.p.z - this.K.z)) - y)); if (a > 1.35) continue; const s = m.d + a * 1.2 + Math.random() * 2; if (s < k) { k = s; b = m; } } if (b) { this.giliran = b; b.ambil(this.polaU(b)); b.cepat = 0; } }
+  // where each of them waits: spread out in front of him
+  tempat(m) { const K = this.K, L = this.L_.filter(q => q.hidup), n = L.length, i = L.indexOf(m), T_ = this.target, y = K.ys ?? K.yaw; if (m === this.target || n < 2) { const th = Math.atan2(m.p.x - K.x, -(m.p.z - K.z)) + m.arah * .30; if (this.t % 5 < .02) m.arah = -m.arah; const r = m.s.r + .25 * Math.sin(this.t * .9 + m.i * 2); return this.v.set(K.x + Math.sin(th) * r, 0, K.z - Math.cos(th) * r); } const s = L.filter(q => q !== T_).indexOf(m), th = y + (s & 1 ? -1 : 1) * (.52 + .16 * Math.sin(this.t * .5 + m.i)) * (n > 2 ? 1 : (T_ ? Math.sign(wrap(Math.atan2(T_.p.x - K.x, -(T_.p.z - K.z)) - y)) || 1 : 1) * -1), r = m.s.r + 1.3; /* on the far side, seen from the eye, and never in front of the two who are at it */ void i; return this.v.set(K.x + Math.sin(th) * r, 0, K.z - Math.cos(th) * r); }
+
+  // ---- the eye: over his shoulder, both of them in the picture
+  kamera(dt, i) { const K = this.K, S = this.S, T_ = this.pam || this.target; if (!S) return; const ko = !T_ && this.L_[0] && !this.L_.some(m => m.hidup) ? this.L_[this.L_.length - 1] : null, q = T_ || ko; if (!q || this.mode === 'lari' && this.dT > 6.5) { if (K.sorot === S) K.sorot = null; return; } K.sorot = S; const e = 1 - Math.exp(-9 * dt); if (!S.ada) { S.x = q.p.x; S.z = q.p.z; S.ada = 1; } S.x += (q.p.x - S.x) * e; S.z += (q.p.z - S.z) * e; const d = Math.hypot(S.x - K.x, S.z - K.z), p = this.pam, usai = this.akhir > .9; const tegak = smooth(1.1, .6, K.g.cam.aspect); /* a phone held upright sees only so much to the sides */ const rob = this.st === 'jatuh' && this.stT > .12 ? this.mati ? 1 : .55 : 0; /* he lies there: from higher up and further back, so that one sees him */ S.sud = damp(S.sud, p ? 1.1 : rob ? .34 : lerp(.95, lerp(.50, .36, tegak), smooth(1.2, 3.2, d)), 2.6, dt); S.dk = damp(S.dk, rob ? -.5 - .7 * rob : clamp((d - 1.4) * (usai ? .6 : lerp(.40, .62, tegak)), 0, 2.4) - (p ? 1.2 : usai ? .3 : lerp(.9, .62, tegak)), 3, dt); S.bob = damp(S.bob, rob ? -.02 - .26 * rob : .5, 4, dt); S.rb = damp(S.rb || 0, rob ? 1.05 + .15 * rob : 0, rob ? 5 : 3, dt); S.pit = p ? -.06 : -.17 - .26 * rob; void i; }
+
+  selesai(dt) { if (!this.akhir) { if (!this.L_.some(m => m.hidup)) this.akhir = .001; return; } if (this.akhir > 0) { this.akhir += dt; if (this.akhir > 2.2 && !this.hasil) { this.hasil = 1; this.o.selesai?.(1); } } else { this.akhir -= dt; if (this.akhir < -2.6 && !this.hasil) { this.hasil = -1; this.o.selesai?.(0); } } }
+  // up again after a defeat, for whoever only practises
+  bangkit() { const A = this.aku; this.mati = 0; this.hp = this.hpM; this.seim = 100; this.akhir = 0; this.hasil = 0; this.st = 'jatuh'; this.fase = 1; this.stT = 1; void A; }
+  // the last one standing has had enough
+  kabur() { for (const m of this.L_) if (m.hidup) { m.lariTh = Math.atan2(m.p.x - this.K.x, -(m.p.z - this.K.z)); m.p.siaga(.2); m.ke('kabur'); m.p.baru = [.2, .2]; } }
+  pesan(apa, m) { this.K.lagaUI?.(apa, m, this); }
+
+  // ---- what he looks like: the stance goes into P, the way kaki.js wants it
+  sikap(P, dt) { const K = this.K, A = this.aku, S = A.sikap(dt); P.copy(S); for (let j = 0; j < NJ; j++) { P.G[j].copy(S.G[j]); P.P[j].copy(S.P[j]); } P.p.x += K.x - K.x0; P.p.y += K.y; P.p.z += K.z - K.z0; P.run().write(K.s.v.value); }
+  draw(dt) {
+    if (!this.siap) return; const O = this.O, C = this.K.g.cam.position; if (!this.on) return; this.kilat.step(dt); this.pita.step(dt); const b = this.bay; b.begin(); for (const m of this.L_) { m.gambar(dt, O, C); const p = m.p; this.m.makeRotationY(-p.hd); this.m.scale(E1.set(.86, 1, .80)); this.m.setPosition(p.x - O.x, K_y(this.K, p) - O.y + .022, p.z - O.z); b.push(this.m.elements, [.43, .40, .36, m.st === 'ko' ? .55 : .42]); } b.end();
+  }
+}
+const K_y = (K, p) => p.y ?? K.T.soft(p.x, p.z);
+void bytes; void U;

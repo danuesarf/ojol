@@ -108,6 +108,19 @@ export class Sound {
   engah() { for (let i = 0; i < 2; i++) { this.burst(.34, 900, 1700, .12, { src: 'pink', soft: 1, q: 1.1, at: i * .85 }); this.burst(.30, 1300, 650, .15, { src: 'pink', soft: 1, q: 1.0, at: .40 + i * .85 }); } }
   // time stretches
   lambat() { this.burst(.9, 2600, 160, .50, { src: 'pink', soft: 1, q: .5 }); this.tone([98, 147], .55, { f: 300, q: .5, g: .26, type: 'sine' }); this.under?.(420, 0); setTimeout(() => this.surface?.(.55), 850); }
+  // a fight (bunyilaga.js). Worked out a piece at a time while he gets into his stance
+  laga() { const c = this.ctx; if (!c || this.lg_) return; this.lg_ = 1; import('./bunyilaga.js').then(m => { const G = m.semua(c.sampleRate), next = () => { const q = G.next(); if (q.done) return; this.b[q.value[0]] = this.mk(q.value[1]); setTimeout(next, 4); }; next(); }).catch(() => { this.lg_ = 0; }); }
+  satu(k, n, g, o) { let i = Math.floor(Math.random() * n); if (i === (this.lgI ??= {})[k]) i = (i + 1) % n; this.lgI[k] = i; return this.play(k + i, g, o); }
+  // k: how hard, pan: from which side, atas: 0 the ribs .. 1 the face
+  pukul(k, pan = 0, atas = .5) { const r = .94 + Math.random() * .12; if (k > .98) { this.satu('hitB', 4, Math.min(1.25, .72 * k), { rate: r * (1.12 - .10 * k), pan }); if (atas > .7) this.satu('hit', 4, .34, { rate: 1.1 * r, pan }); } else this.satu(atas > .4 ? 'hit' : 'rusuk', atas > .4 ? 4 : 3, .50 + .35 * k, { rate: r * (1.1 - .15 * k), pan }); }
+  tepis(k) { this.satu('tepis', 3, .72 + .15 * k, { rate: .96 + Math.random() * .08 }); }
+  blok(k, pan = 0) { this.satu('tahan', 2, .55 * Math.min(1.3, .5 + .5 * k), { rate: .92 + Math.random() * .16, pan }); }
+  ayun(k, pan = 0) { this.satu(k > .95 ? 'desauB' : 'desau', 3, .16 + .15 * Math.min(1.5, k), { rate: .92 + Math.random() * .18, pan }); }
+  erang(k, siapa = 0, pan = 0) { const c = this.ctx; if (!c || c.currentTime < (this.erT || 0)) return; this.erT = c.currentTime + .18; this.play(`erang${siapa}${k > .85 ? 2 : k > .6 ? 1 : 0}`, .26 + .22 * k, { rate: .95 + Math.random() * .1, pan, at: .015 }); }
+  jatuhan(k, pan = 0) { this.play('rebah', .8 * k, { rate: .92 + Math.random() * .16, pan }) || this.gedebuk(k); }
+  bahaya() { this.ding(1318, .20, 0, 0, .22); this.ding(1864, .17, .045, 0, .30); this.burst(.22, 900, 3400, .20, { src: 'pink', soft: 1, q: .8 }); }
+  oleng(pan = 0) { this.burst(.34, 420, 90, 1.2, { type: 'lowpass', src: 'pink', pan }); for (const [f, at] of [[880, 0], [698, .07], [554, .14]]) this.ding(f, .16, at, pan, .30); }
+  elak() { this.burst(.55, 3000, 240, .8, { src: 'pink', soft: 1, q: .5 }); this.tone([110, 165], .35, { f: 320, q: .5, g: .22, type: 'sine' }); this.ding(2637, .10, 0, 0, .30); }
   semak() { this.burst(.20, 3800, 5200, .10, { q: .6, src: 'pink', soft: 1, pan: Math.random() * .8 - .4 }); }
   choke() { for (const [at, g] of [[0, .9], [.09, .5], [.17, .8], [.31, .6], [.44, .35]]) { this.burst(.06, 320, 90, g, { type: 'lowpass', src: 'white', at }); this.burst(.04, 1300, 700, .16 * g, { q: 2, at }); } }
   gust(pan, k) { this.burst(1.1, 420, 760, .75 * k, { src: 'pink', soft: 1, pan: pan * .6, q: .5 }); this.burst(.8, 2600, 3400, .12 * k, { src: 'pink', soft: 1, pan: pan * .7, q: .5, at: .1 }); }
