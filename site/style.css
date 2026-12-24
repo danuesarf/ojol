@@ -170,7 +170,7 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 #deck{position:absolute;left:50%;bottom:calc(4px + var(--b));width:var(--deck);height:var(--deck);margin-left:calc(var(--deck)/-2);display:none;pointer-events:none;filter:drop-shadow(0 7px 14px rgba(0,0,0,.38))}
 .touch #deck{display:block}
 #deck svg{width:100%;height:100%;overflow:visible;stroke:none;stroke-width:0;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#trk{fill:none;stroke:rgba(255,255,255,.20);stroke-width:7}
+#trk{fill:none;stroke:rgba(255,255,255,.42);stroke-width:6}#trkB{fill:none;stroke:rgba(6,9,11,.34);stroke-width:10}
 #gas,#gasG{fill:none;stroke:url(#gGas);stroke-width:7;stroke-dasharray:0 100}
 #gas,#gasG{opacity:0}
 .gasOn #gas{opacity:1}.gasOn #gasG{opacity:.75}
@@ -178,7 +178,8 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 /* on phones that need the safe drawing the page itself keeps quiet too: no blurs to redo and nothing that moves between two pictures */
 .safe #deck{filter:none}.safe #gasG{display:none}.safe #knob{transition:none}.safe #hp::before,.safe #hp.call,.safe .cari::after{animation:none}
 #ticks path{stroke:rgba(255,255,255,.55);stroke-width:2;fill:none}
-.ch{fill:none;stroke:rgba(255,255,255,.62);stroke-width:4}
+.chb{fill:none;stroke:rgba(6,9,11,.50);stroke-width:8;transition:opacity .2s}.rev .chb.r{opacity:0}
+.ch{fill:none;stroke:rgba(255,255,255,.92);stroke-width:4}
 .ch.r{stroke:#ff7d66}
 .mun{fill:#fff;font:800 12px Overpass,Arial,sans-serif;text-anchor:middle;letter-spacing:.02em;opacity:0;transition:opacity .2s}
 .ch.r{transition:opacity .2s}.rev .ch.r{opacity:0}.rev .mun{opacity:.92}.revOn .mun{fill:#f5c02a;opacity:1}

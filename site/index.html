@@ -51,7 +51,7 @@
   <div id="deck" role="group" aria-label="Stik gas dan rem">
     <svg viewBox="-120 -92 240 240" aria-hidden="true">
       <defs>
-        <radialGradient id="gBase" cx="50%" cy="38%" r="68%"><stop offset="0" stop-color="#2c3236" stop-opacity=".62"/><stop offset=".72" stop-color="#101315" stop-opacity=".72"/><stop offset="1" stop-color="#07090a" stop-opacity=".84"/></radialGradient>
+        <radialGradient id="gBase" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="78"><stop offset=".40" stop-color="#0b0e10" stop-opacity=".30"/><stop offset=".62" stop-color="#0b0e10" stop-opacity=".07"/><stop offset=".84" stop-color="#0b0e10" stop-opacity=".12"/><stop offset="1" stop-color="#07090a" stop-opacity=".52"/></radialGradient>
         <radialGradient id="gKnob" cx="38%" cy="28%" r="78%"><stop offset="0" stop-color="#6d747a"/><stop offset=".34" stop-color="#33383c"/><stop offset=".78" stop-color="#15181a"/><stop offset="1" stop-color="#0a0c0d"/></radialGradient>
         <linearGradient id="gGas" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#19b25a"/><stop offset=".45" stop-color="#7cc53a"/><stop offset=".72" stop-color="#f5c02a"/><stop offset=".9" stop-color="#ff7a1e"/><stop offset="1" stop-color="#f0301c"/></linearGradient>
         <radialGradient id="gPed" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="146"><stop offset=".62" stop-color="#4a4f53"/><stop offset=".72" stop-color="#25292c"/><stop offset="1" stop-color="#0c0e0f"/></radialGradient>
@@ -60,8 +60,8 @@
       </defs>
       <g id="pedal"><path id="pedA"/><path id="pedP"/><g id="ribs"></g><path id="pedE"/><text y="126">REM</text></g>
       <circle r="78" fill="url(#gBase)"/>
-      <path id="trk"/><path id="gasG" pathLength="100"/><path id="gas" pathLength="100"/><g id="ticks"></g>
-      <path class="ch" d="M-9-55 0-64 9-55"/><path class="ch" d="M-55-8-63 0-55 8"/><path class="ch" d="M55-8 63 0 55 8"/><path class="ch r" d="M-9 55 0 64 9 55"/><text class="mun" y="62">MUNDUR</text>
+      <path id="trkB"/><path id="trk"/><path id="gasG" pathLength="100"/><path id="gas" pathLength="100"/><g id="ticks"></g>
+      <path class="chb" d="M-9-55 0-64 9-55M-55-8-63 0-55 8M55-8 63 0 55 8"/><path class="chb r" d="M-9 55 0 64 9 55"/><path class="ch" d="M-9-55 0-64 9-55"/><path class="ch" d="M-55-8-63 0-55 8"/><path class="ch" d="M55-8 63 0 55 8"/><path class="ch r" d="M-9 55 0 64 9 55"/><text class="mun" y="62">MUNDUR</text>
       <g id="knob"><ellipse cy="7" rx="37" ry="36" fill="#000" opacity=".38"/><circle r="36" fill="url(#gKnob)"/><circle class="kn" r="31.5"/><circle r="20" fill="#0d0f10"/><circle r="20" class="in"/><path class="up" d="M-7 4 0-4 7 4"/></g>
     </svg>
   </div>
