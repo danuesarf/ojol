@@ -84,13 +84,13 @@ export class Antar {
       else { const A = W.P[J.armR], H = W.P[J.handR], sx = H.x - A.x, sz = H.z - A.z, sw = (sx * f.x + sz * f.z) * .34; W.reach(1, A.x + rx * .085 + f.x * (.02 + sw), A.y - .515, A.z + rz * .085 + f.z * (.02 + sw), E.set(-f.x, -.2, -f.z).normalize(), .92 * c); }
     }
     if (h > .01 && L?.who && !(box && L.leg)) { const a = L.who, K = this.kaki, sc = a.sc || 1, sa = Math.sin(a.th), ca = Math.cos(a.th), hx = a.x + (sa * .55 + ca * .19) * sc, hz = a.z + (-ca * .55 + sa * .19) * sc; W.reach(1, hx - K.x0, a.y + 1.24 * sc, hz - K.z0, E.set(-f.x * .3 + rx * .5, -.8, -f.z * .3 + rz * .5).normalize(), smooth(0, 1, h) * (L.pindah && !L.leg ? 1 - smooth(.62, .95, L.w) : 1)); }
-    if (up > .01) { const s = this.arah, A = W.P[s < 0 ? J.armL : J.armR]; W.reach(s < 0 ? 0 : 1, A.x + (this.tx * .92) * .52, A.y + .10, A.z + (this.tz * .92) * .52, E.set(0, -1, 0), up); W.hold(s < 0 ? 0 : 1, 1.2, -Math.atan2(this.tx, -this.tz), 0, up * .8); }
+    if (up > .01) { const s = this.arah, i = s < 0 ? 0 : 1, A = W.P[i ? J.armR : J.armL], th = Math.atan2(f.x, -f.z) + s * this.sudut, dx = Math.sin(th), dz = -Math.cos(th); W.reach(i, A.x + dx * .485, A.y + .05, A.z + dz * .485, E.set(-f.x * .35, -1, -f.z * .35).normalize(), up); W.hold(i, 1.2, -th, 0, up * .8); }
     if (!(box && c > .01)) this.H.copy(W.P[J.handR]).addScaledVector(DOWN, .055); W.run(); W.write(R);
   }
   // crossing the road the way it is done here: a hand out against whatever is coming, and keep walking
   lambai(dt) {
     const K = this.kaki, R = this.game.rider; let b = null, k = 24; if (K.walking && R.line && !R.tepi && K.v > .3) for (const v of this.game.traffic.list) { if (v.toll || v.ext || v.off_ || v.v < 1.2 || !(v.far < k)) continue; const dx = K.x - v.x, dz = K.z - v.z, f = dx * Math.sin(v.th) - dz * Math.cos(v.th), g = Math.abs(dx * Math.cos(v.th) + dz * Math.sin(v.th)); if (f > 0 && g < 3.4) { k = v.far; b = v; } }
-    if (b) { const m = b.far || 1; this.tx = damp(this.tx ?? 0, (b.x - K.x) / m, 8, dt); this.tz = damp(this.tz ?? 0, (b.z - K.z) / m, 8, dt); const r = this.tx * Math.cos(K.hd) + this.tz * Math.sin(K.hd); if (!(this.naikT > .05)) this.arah = r < 0 || this.pegang > .3 && !(this.last?.k) ? -1 : 1; } this.naikT = damp(this.naikT || 0, b && !(this.pegang > .3 && this.last?.k) ? 1 : 0, 6, dt); return this.naikT;
+    let up = 0; if (b && !(this.pegang > .3 && this.last?.k)) { /* measured from where he faces, on the side of the arm that does it: 0 ahead, 1.57 straight out. An arm goes no further than a shoulder lets it: from just across the chest to straight out, never round the back */ const a = wrap(Math.atan2(b.x - K.x, -(b.z - K.z)) - K.hd), s = this.pegang > .3 || a < 0 ? -1 : 1, u = a * s; up = smooth(-.6, -.25, u) * smooth(2.45, 2.05, u); if (this.naikT > .06 && this.arah !== s) up = 0; /* the one comes down before the other goes up */ else { const to = clamp(u, -.10, 1.50); this.arah = s; this.sudut = this.naikT > .06 ? this.sudut + clamp(to - this.sudut, -2.6 * dt, 2.6 * dt) : to; } } this.naikT = damp(this.naikT || 0, up, up ? 7 : 10, dt); return this.naikT;
   }
 
   // ---- drawn along with everything else

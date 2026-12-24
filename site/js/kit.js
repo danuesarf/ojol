@@ -10,7 +10,7 @@ import { applyAO, thin } from './geo.js';
 export const share = g => { const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(g.index); return n; };
 export class Batch {
   constructor(gfx, geo, mat, layer, attrs, cap, dep, ring = 'live') {
-    if (DEV.safe) return new Loose(gfx, geo, mat, layer, attrs, cap, dep); const w = this.w = 16 + attrs.length * 4, R = this.ring = Ring.of(gfx, ring), { page, at } = R.room(w, cap); this.at = at; this.page = page; this.arr = page.arr; this.names = attrs; this.cap = cap; this.n = 0; this.up = 0;
+    if (DEV.safe) return new Loose(gfx, geo, mat, layer, attrs, cap, dep); this.gfx = gfx; const w = this.w = 16 + attrs.length * 4, R = this.ring = Ring.of(gfx, ring), { page, at } = R.room(w, cap); this.at = at; this.page = page; this.arr = page.arr; this.names = attrs; this.cap = cap; this.n = 0; this.up = 0;
     this.G = page.buf.map(b => { const g = share(geo); attrs.forEach((k, i) => g.setAttribute(k, new T.InterleavedBufferAttribute(b, 4, at + 16 + i * 4))); return g; }); this.I = page.buf.map(b => new T.InterleavedBufferAttribute(b, 16, at)); this.g = this.G[0];
     const m = this.mesh = new T.InstancedMesh(this.g, mat, 1); m.instanceMatrix = this.I[0]; m.boundingSphere = new T.Sphere(); m.frustumCulled = false; m.layers.set(layer); m.count = 0; m.nearCount = 0; m.visible = false; R.all.push(this); gfx.scene.add(m); if (dep) gfx.cast(m, dep);
   }
@@ -19,13 +19,16 @@ export class Batch {
   push(m, ...v) { if (this.n >= this.cap) return; const o = this.at + this.n++ * this.w, a = this.arr; a.set(m, o); for (let k = 0; k < v.length; k++) a.set(v[k], o + 16 + k * 4); }
   mark() { this.near = this.n; }
   end() { const m = this.mesh; m.count = this.up = this.n; m.nearCount = this.near; m.visible = this.n > 0; this.ring.new = true; }
+  // gone for good. Only what is its own may be thrown away: where its copies stand is written in a buffer it shares with many others, and whoever throws that away
+  // leaves all of those with old numbers in one picture out of three (people and parked bikes flickered after the second crash)
+  drop() { const R = this.ring, i = R.all.indexOf(this), m = this.mesh; if (i < 0) return; R.all.splice(i, 1); (this.page.free ??= []).push([this.at, this.cap]); const L = this.gfx.casters, j = L.findIndex(c => c.mesh === m); if (j >= 0) L.splice(j, 1); this.gfx.scene.remove(m); m.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(16), 16); for (const g of this.G) { for (const k of this.names) g.deleteAttribute(k); g.dispose(); } m.dispose(); }
 }
 // Where all those copies live. One long buffer per layout, kept a few deep and written in turn: a frame never writes into what the chip is still
 // drawing from. Two hundred little buffers rewritten in place, sixty times a second, is what a weak driver runs out of memory on
 class Ring {
   static of(gfx, name) { gfx.rings ??= {}; return gfx.rings[name] ??= new Ring(name === 'live' ? 3 : 2); }
   constructor(deep) { this.deep = deep; this.k = 0; this.pages = []; this.all = []; this.new = false; }
-  room(w, cap) { let p = this.pages.find(q => q.w === w && q.used + cap <= q.cap); if (!p) { const n = Math.max(cap, w > 20 ? 2048 : 6144), arr = new Float32Array(n * w); this.pages.push(p = { w, cap: n, used: 0, arr, buf: Array.from({ length: this.deep }, () => new T.InstancedInterleavedBuffer(arr, w).setUsage(T.DynamicDrawUsage)) }); } const at = p.used * w; p.used += cap; return { page: p, at }; }
+  room(w, cap) { for (const q of this.pages) { const i = q.w === w && q.free ? q.free.findIndex(f => f[1] === cap) : -1; if (i >= 0) return { page: q, at: q.free.splice(i, 1)[0][0] }; } let p = this.pages.find(q => q.w === w && q.used + cap <= q.cap); if (!p) { const n = Math.max(cap, w > 20 ? 2048 : 6144), arr = new Float32Array(n * w); this.pages.push(p = { w, cap: n, used: 0, arr, buf: Array.from({ length: this.deep }, () => new T.InstancedInterleavedBuffer(arr, w).setUsage(T.DynamicDrawUsage)) }); } const at = p.used * w; p.used += cap; return { page: p, at }; }
   // just before drawing: whatever moved goes into the next buffer in line, together with whatever stood still beside it
   flush() { if (!this.new) return; this.new = false; const k = this.k = (this.k + 1) % this.deep; for (const p of this.pages) { const b = p.buf[k]; b.clearUpdateRanges(); p.any = false; } for (const b of this.all) { if (!b.up) continue; b.page.any = true; b.page.buf[k].addUpdateRange(b.at, b.up * b.w); b.mesh.geometry = b.G[k]; b.mesh.instanceMatrix = b.I[k]; } for (const p of this.pages) if (p.any) p.buf[k].needsUpdate = true; }
 }

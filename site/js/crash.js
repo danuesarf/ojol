@@ -103,7 +103,7 @@ export class Crash {
   }
   // the other one's motorbike as it lies there: made when it first happens
   wreckOf(k) { const M = this.tr.M[k]; if (this.mc[k] || !M) return this.mc[k] || this.mc.bebek; const a = M.front.g, w = M.wheels[1], at = Object.fromEntries(['position', 'normal', 'uv', 'aC', 'aM', 'aX'].map(n => [n, [a.attributes[n].array, a.attributes[n].itemSize, a.attributes[n].normalized]])), b = this.mc[k] = new Batch(this.g, merge([{ n: a.attributes.position.count, attr: at, index: a.index.array }, ...this.rear(w.z, w.r, w.w)]), this.tr.mat, L_WORLD, VA, 1, this.dep); b.begin(); return b; }
-  junk() { const h = this.hulk; if (!h) return; this.g.scene.remove(h.mesh); h.g.dispose(); h.mesh.dispose(); const L = this.g.casters, i = L.findIndex(c => c.mesh === h.mesh); if (i >= 0) L.splice(i, 1); this.hulk = null; if (this.hurtV) this.hurtV.wreck = null; }
+  junk() { const h = this.hulk; if (!h) return; h.drop(); if (h.P) for (const p of h.P) p.g.dispose(); this.hulk = null; if (this.hurtV) this.hurtV.wreck = null; }
 
   // ---- all that comes loose
   debris(R, v, rel, end, kaki) {
