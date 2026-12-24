@@ -2,7 +2,7 @@
 // on from there in the same way, so his own phone only has to speak up when he does something the others would not have guessed.
 export const VERSI = 4, SIZE = 18, CAR = 18; // bytes for a rider, bytes for a car. The server uses this file too: change any of it, and older pages are asked to load again
 const EDGE = 80000, TURN = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => a - TURN * Math.round(a / TURN);
-export const F = { orang: 1, barang: 2, rem: 4, jatuh: 8, pergi: 16, tun: 32, kiri: 64 }; // somebody on the back, a box on the back, braking, lying on the road, not at the bars, down in the tunnel, fell to the left
+export const F = { orang: 1, barang: 2, rem: 4, jatuh: 8, pergi: 16, tun: 32, kiri: 64, kaki: 128 }; // somebody on the back, a box on the back, braking, lying on the road, not at the bars, down in the tunnel, fell to the left, off his bike and walking
 
 // t: seconds on the clock everybody shares, x z: metres, th: heading, v: m/s, w: how fast it turns, a: how fast it gathers speed, lean, f: flags
 export function pack(q, b = new Uint8Array(SIZE), at = 0) {

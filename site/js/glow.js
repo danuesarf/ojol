@@ -1,7 +1,7 @@
 // Light that is not really there: the box to stop in, and the shine round landmarks still to be collected.
 import { DEV } from './device.js';
 import { T, U, V3, FRAG_LIB, VERT_LIB, L_WORLD, clamp, damp, smooth } from './gfx.js';
-import { Loose } from './kit.js';
+import { Batch, Loose } from './kit.js';
 import { ring, inset } from './blocks.js';
 
 const add = { transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
@@ -18,7 +18,22 @@ export class Beacon {
     this.m = mesh(g.build(), 'uniform vec3 uC; uniform float uK,uP; void main(){ float a; vec2 q=vQ.xy; if(vQ.z<.5){ vec2 e=min(q,1.-q)*vec2(2.7,14.); float b=smoothstep(.16,.10,min(e.x,e.y)); float s=smoothstep(.42,.5,abs(fract(q.y*5.-uTime*.7+abs(q.x-.5)*.55)-.5)*1.); a=b*1.1+s*.26+.035+step(q.y,uP)*.30; } else if(vQ.z<1.5) a=pow(max(0.,1.-q.y),2.2)*(.50+.22*sin(uTime*3.))*smoothstep(1.2,7.,length(vW-cameraPosition)); else a=pow(max(0.,1.-abs(q.x-.5)*2.),2.)*pow(max(0.,1.-q.y),1.3)*.55*smoothstep(8.,45.,length(vW-cameraPosition)); float d=length(vW-cameraPosition); gl_FragColor=vec4(uC*a*uK*(1.+uAmbU.g*2.2)*exp(-d*.0009),0.); }', this.u, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); gfx.scene.add(this.m); this.m.visible = false; this.o = {};
   }
   set(p, drop) { this.p = p; if (p) { const o = p.line.at(p.s, this.o), d = (p.side || -1) * (p.line.edge.hw - 1.55); this.m.position.set(o.x + Math.cos(o.th) * d, o.y - .01, o.z + Math.sin(o.th) * d); this.m.rotation.y = -o.th; if (drop) this.u.uC.value.set(1, .52, .06); else this.u.uC.value.set(.08, 1, .32); } }
-  draw(R, dt, orders) { const k = this.u.uK; k.value = damp(k.value, this.p ? 1 : 0, 4, dt); this.m.visible = k.value > .01; this.u.uP.value = orders?.wait || 0; }
+  draw(R, dt, orders) { const k = this.u.uK; k.value = damp(k.value, this.p && !this.jalan ? 1 : 0, 4, dt); this.m.visible = k.value > .01; this.u.uP.value = orders?.wait || 0; }
+}
+
+// On foot: a ring to walk to, a shaft of light over it, an arrow in the air, and little arrows on the ground that run ahead of him. One sheet of cards does it all.
+// iA: where, and half its width. iB: what it is (0 arrow on the ground, 1 ring, 2 shaft, 3 arrow in the air) with the colour behind the point, how bright, which way or how high, how far the ring has filled
+const HUES = [[.08, 1, .32], [1, .52, .06], [1, .80, .10]];
+export class Tanda {
+  constructor(gfx) {
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(12), 3)); q.setAttribute('aE', new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2)); q.setIndex([0, 1, 3, 0, 3, 2]); this.O = V3();
+    const m = this.mat = new T.ShaderMaterial({ ...over, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, uniforms: { uTime: U.uTime, uAmbU: U.uAmbU, uSunCol: U.uSunCol, uHue: { value: HUES.map(c => V3(...c)) } }, vertexShader: 'attribute vec2 aE; attribute vec4 iA,iB; varying vec2 vE; varying vec4 vB; void main(){ vE=aE; vB=iB; float k=floor(iB.x+.01); vec3 p=iA.xyz; if(k<1.5){ float c=cos(iB.z),s=sin(iB.z); if(k>.5){ c=1.; s=0.; } vec2 e=aE*iA.w; p+=vec3(e.x*c+e.y*s,0.,e.x*s-e.y*c); } else { vec3 d=cameraPosition-p; vec2 r=normalize(vec2(d.z,-d.x)); p.xz+=r*aE.x*iA.w; p.y+=k<2.5?(aE.y*.5+.5)*iB.z:aE.y*iA.w*1.15; } gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
+      fragmentShader: 'uniform float uTime; uniform vec3 uAmbU,uSunCol,uHue[3]; varying vec2 vE; varying vec4 vB; void main(){ float k=floor(vB.x+.01),h=floor(fract(vB.x+.0001)*10.+.5),a=0.,q=abs(vE.x),o=.55; vec3 c=h<.5?uHue[0]:h<1.5?uHue[1]:uHue[2]; if(k<.5){ float y=vE.y+q*.95; a=smoothstep(.36,.24,abs(y-.42))*smoothstep(1.,.90,q); o=.92; } else if(k<1.5){ float r=length(vE),t=atan(vE.x,vE.y); a=smoothstep(.09,.05,abs(r-.86))*(.62+.38*step(.5,fract(t*1.2732+uTime*.35)))+smoothstep(.95,.2,r)*.16; float f=fract(t/6.2831853+1.); a+=step(.001,vB.w)*step(f,vB.w)*smoothstep(.80,.76,r)*.55; } else if(k<2.5){ float y=vE.y*.5+.5; a=pow(1.-q,2.)*pow(1.-y,1.5)*.62; o=.10; c=mix(c,vec3(1.),.10); } else { float y=vE.y*.5+.5,w=y<.52?y/.52:.40; float e=fwidth(vE.x)*1.5; a=smoothstep(w+e,w-e,q)*step(.0,y); float b=y<.52?smoothstep(w-.16,w-.30,q)*step(.12,y):smoothstep(.24,.14,q)*step(y,.93); c=mix(vec3(.03,.05,.04),c*1.15,b); o=1.; } a=clamp(a*vB.y,0.,1.); if(a<.004) discard; float day=.42+uAmbU.g*1.7+uSunCol.g*.2; gl_FragColor=vec4(c*a*day,a*o); }' }); m.uniforms = { ...m.uniforms };
+    this.b = DEV.safe ? new Loose(gfx, q, m, L_WORLD, ['iA', 'iB'], 40, null, 0) : new Batch(gfx, q, m, L_WORLD, ['iA', 'iB'], 40); this.b.mesh.renderOrder = 61; this.I = new T.Matrix4().elements; this.a = [0, 0, 0, 0]; this.c = [0, 0, 0, 0]; this.n = 0;
+  }
+  begin(O) { this.O.copy(O); this.b.begin(); this.n = 0; }
+  put(kind, hue, x, y, z, w, al, r = 0, f = 0) { if (this.n >= 40 || al < .01) return; const a = this.a, c = this.c; a[0] = x - this.O.x; a[1] = y - this.O.y; a[2] = z - this.O.z; a[3] = w; c[0] = kind + hue * .1; c[1] = al; c[2] = r; c[3] = f; if (DEV.safe) this.b.push(0, a, c); else this.b.push(this.I, a, c); this.n++; }
+  end() { this.b.end(); }
 }
 
 const GOLD = [1, .55, .07], TAP = 430;
@@ -45,7 +60,7 @@ export class Marks {
     const dim = this.dim = damp(this.dim ?? 1, game.gerbang?.hand ? 0 : 1, 6, dt); // no coins on the forehead of the man he is talking to
     for (const e of this.list) { if (e.got && !e.f) { e.m.visible = false; continue; } const d = Math.hypot(e.x - R.x, e.z - R.z); if (e.f) { e.f += dt / 1.5; e.u.uF.value = smooth(0, .35, e.f) * (1 - smooth(.45, 1, e.f)); e.u.uK.value = 1 - smooth(.55, 1, e.f); if (e.f >= 1) { e.f = 0; e.m.visible = false; continue; } } else e.u.uK.value = damp(e.u.uK.value, d < 1000 ? 1 : 0, 2, dt); e.m.visible = e.u.uK.value > .01 && d < 1400; if (!e.got && d < 900 && game.mode !== 'menu' && dim > .02) card(e.x, this.star(e), e.z, (d < TAP ? .060 : .032) * (1 + .08 * Math.sin(U.uTime.value * 4 + e.i)), (d < TAP ? 1 : .7) * smooth(900, 700, d) * dim, 0, e.i * .37); }
     for (let i = this.sp.length - 1; i >= 0; i--) { const s = this.sp[i]; s.t += dt; if (s.t < 0) continue; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.vy -= 5 * dt; const a = 1 - s.t / 1.9; if (a <= 0) { this.sp.splice(i, 1); continue; } card(s.x, s.y, s.z, s.s * (.5 + a), a, 1, 0); }
-    if (L) { L.end(); return; } this.cards.geometry.setDrawRange(0, n * 6); this.cards.visible = n > 0; if (n) { this.pB.needsUpdate = this.aB.needsUpdate = true; }
+    { const m = L ? L.mesh.material : this.cards.material, on = !!game.kaki?.on; m.depthTest = on; } /* on foot he stands in front of them */ if (L) { L.end(); return; } this.cards.geometry.setDrawRange(0, n * 6); this.cards.visible = n > 0; if (n) { this.pB.needsUpdate = this.aB.needsUpdate = true; }
   }
 }
 void clamp;

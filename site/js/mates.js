@@ -8,7 +8,7 @@ import { KINDS } from './traffic.js';
 import { COAT } from './own.js';
 import { dueOf } from './run.js';
 
-const SLOT = 214, CHAIN = 14, STAND = 13, LIFE = 2700, lin = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255].map(x => x ** 2.2);
+const JEANS = [.012, .024, .055], HIJAU = [.022, .19, .055], SLOT = 214, CHAIN = 14, STAND = 13, LIFE = 2700, lin = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255].map(x => x ** 2.2);
 export const NAMES = ['Asep', 'Ujang77', 'Bang Jago', 'dimas', 'Mas Bro', 'Cecep', 'kopi pahit', 'Yanto RX', 'Budi', 'RIZKY', 'Joko', 'si Ucok', 'Wawan', 'adit_bsd', 'Pak De', 'Topan', 'Heri', 'bangfajar', 'Dadang', 'Slamet', 'Kang Oman', 'gaspol', 'Rudi', 'Iwan', 'mamat', 'Eko', 'Bayu', 'jajang', 'Agus', 'Tono', 'NgabEko', 'Rizal', 'ojol sejati', 'Dedi', 'putra', 'Kocak', 'Sule', 'arif', 'Bejo', 'Ipul', 'Mang Encep', 'reza', 'Uda Ade', 'Bang Toyib', 'fikri', 'Kliwon', 'Doni', 'teh botol', 'Gilang', 'Akang', 'Pakde Yon', 'Nanang', 'sipaling', 'Hendra', 'Ableh', 'Yusuf', 'Cak Imin', 'bocah BSD', 'Umar', 'Lutfi', 'Jepri', 'Komeng', 'anak kos', 'Sardi'];
 // what the traffic calls the bikes one can own
 export const KIND = { bebek: 'bebekBaru', matic: 'maticKecil', retro: 'maticRetro', maxi: 'maxi', trail: 'trail', sport: 'sport', listrik: 'maticSport' }, RIDES = Object.keys(KIND);
@@ -46,10 +46,21 @@ export class Mates {
     for (const e of this.extra?.[what] || []) L.push(e); if (me) L.push({ ...me, me: 1 }); L.sort((a, b) => b.c - a.c || b.o - a.o); L.forEach((e, i) => { e.i = i + 1; }); const at = L.findIndex(e => e.me); return at > 29 ? [...L.slice(0, 28), L[at]] : L.slice(0, 30);
   }
 
+  // ---- on foot. The bike stands there without him, and he walks about beside it in his green jacket and with his helmet on
+  kakikan(b, x, y, z, th, v, dt) {
+    const P = this.g.folk; if (!P) return; let a = b.jk; if (!a || !P.list.includes(a)) { a = b.jk = P.make('pria', { mode: 'work', x, y, z, th, g: 0, sc: 1 }); a.k = 'bonceng'; } a.A = lin(COAT[b.job] ?? COAT.baru); a.B = JEANS; a.C = b.job === 'baru' || !b.job ? HIJAU : lin(COAT[b.job]); a.x = x; a.z = z; a.y = damp(a.y, y, 12, dt); a.th += (th - a.th - Math.PI * 2 * Math.round((th - a.th) / (Math.PI * 2))) * (1 - Math.exp(-10 * dt)); a.v = v; const g = v > 2.6 ? 2 : v > .25 ? 1 : a.lihat ? 9 : 0; if (g !== a.g) a.g = g; a.ph += (g === 2 ? v * 1.05 * 1.45 : g === 1 ? v * 2.6 : 1.2) * dt; return a;
+  }
+  lepaskan(b) { if (!b.jk) return; this.g.folk?.drop(b.jk); b.jk = null; }
+  // the ones who follow the clock get off as well where they wait: over to the footpath, a look at the phone, and back in good time. n: seconds he still has
+  mondar(b, dt) { let n = 0;
+    const v = b.car, on = v && v.stay > 0 && v.v < .1 && !v.loose && !v.line.arc; if (!on || !(v.far < 140)) { if (b.off) { b.off = 0; this.lepaskan(b); if (v) this.dress(b); } return; } n = v.stay; const from = 34 + 46 * dice(b.i, b.k, 95), go = dice(b.i, b.k, 96) < .62; if (!go || n > from || n < 2.2) { if (b.off) { b.off = 0; v.lean = 0; this.lepaskan(b); this.dress(b); } return; }
+    if (!b.off) { b.off = 1; v.who = ''; } v.lean = -.15; const l = v.line, hw = l._look.hw, s1 = v.s + (dice(b.i, b.k, 97) - .5) * 7, d1 = -hw - 1.8 - 1.0 * dice(b.i, b.k, 98), d0 = v.d - .62, m = Math.hypot(s1 - v.s, d1 - d0), T1 = m / 1.25, u = n > from - T1 ? (from - n) / T1 : n < 2.4 + T1 ? (n - 2.4) / T1 : 1, q = l.at(v.s + (s1 - v.s) * u, this.o_ ??= {}), d = d0 + (d1 - d0) * u, x = q.x + Math.cos(q.th) * d, z = q.z + Math.sin(q.th) * d, w = u < 1 ? 1.25 : 0, back = n < 2.4 + T1, dir = Math.atan2(d1 - d0, s1 - v.s) + (back ? Math.PI : 0); const a = this.kakikan(b, x, d < -hw - .1 ? .13 : -.02, z, w ? q.th + dir : q.th + 1.4 + .8 * dice(b.i, b.k, 99), w, dt); if (a) a.lihat = 1;
+  }
+
   // ---- in the traffic
   // looks: his bike, his jacket, and on odd rides somebody or something on the back
   dress(b) {
-    const v = b.car; if (!v) return; const M = this.tr.M[v.kind], coat = lin(COAT[b.job] ?? COAT.baru); this.tr.man(v, M.pose === 'duduk' || M.pose === 'maxi' ? { orang: 'ojolBerdua', barang: 'ojolBox' }[b.S ? b.back : b.full ? b.i & 1 ? 'barang' : 'orang' : ''] || 'ojol' : M.pose === 'bebek' ? 'ojol' : v.who); if (!this.tr.who[v.who]) v.who = 'ojol'; v.A = coat; if (!/Berdua/.test(v.who)) v.H = lin(b.job === 'baru' ? 0x1c8a3c : COAT[b.job]);
+    const v = b.car; if (!v) return; const M = this.tr.M[v.kind], coat = lin(COAT[b.job] ?? COAT.baru); this.tr.man(v, M.pose === 'duduk' || M.pose === 'maxi' ? { orang: 'ojolBerdua', barang: 'ojolBox' }[b.S ? b.back : b.full ? b.i & 1 ? 'barang' : 'orang' : ''] || 'ojol' : M.pose === 'bebek' ? 'ojol' : v.who); if (!this.tr.who[v.who]) v.who = 'ojol'; v.A = coat; if (!/Berdua/.test(v.who)) v.H = lin(b.job === 'baru' ? 0x1c8a3c : COAT[b.job]); if (b.off) v.who = '';
   }
   enter(b) {
     const Tf = this.tr, l = b.l, kind = KIND[b.ride], on = Tf.on.get(l) || []; if (l.edge.tun || b.s < l.a + 8 || b.s > l.b - 10) return false; const kerb = b.still > 3, v = Tf.add(l, b.s, { kind, ...(kerb ? { d: -l._look.hw + .55, v: 0 } : {}) }); if (on.some(u => u !== v && Math.abs(u.s - v.s) < (u.len + v.len) / 2 + 1.2 && Math.abs(u.d - v.d) < (u.wid + v.wid) / 2 + .35)) { Tf.list.pop(); return false; }
@@ -69,6 +80,7 @@ export class Mates {
 
   step(dt, R) {
     if (this.due.length) { const t = clock.now(); for (let i = this.due.length - 1; i >= 0; i--) { const d = this.due[i]; if (d.t > t) continue; this.due.splice(i, 1); if (!d.m.car) continue; if (d.q < 0) this.tr.events.push({ type: 'honk', v: d.m.car, k: 1, me: 0 }); else this.hear?.('sapa', d.m, d.q); } }
+    for (const b of this.B) if (b.i < this.room && (b.off || b.car && b.car.stay > 0)) this.mondar(b, dt);
     this.tt += dt; if (this.tt < .24) return; this.tt = 0; const t = clock.now(), Tf = this.tr, fx = Math.sin(R.hd), fz = -Math.cos(R.hd), cx = R.x + fx * 100, cz = R.z + fz * 100, menu = this.g.mode === 'menu', near = this.near; near.length = 0; const live = this.live ??= new Set(); live.clear(); for (const v of Tf.list) if (v.mate) live.add(v);
     for (const b of this.B) {
       if (b.i >= this.room) { if (b.car) { if (live.has(b.car)) { b.car.mate = null; Tf.clothe(b.car); } b.car = null; } continue; } this.leg(b, t); if (b.car && !live.has(b.car)) b.car = null;
@@ -78,7 +90,7 @@ export class Mates {
     } this.net?.see(R, cx, cz, fx, fz, menu, this.first); this.first = 0;
     for (const m of this.all()) { m.d = Math.hypot(m.x - R.x, m.z - R.z); if (m.d < 1600) near.push(m); } near.sort((a, b) => a.d - b.d); if (menu) this.tags.none();
   }
-  reset() { for (const b of this.B) b.car = null; for (const h of this.H.values()) h.car = null; this.first = 1; this.tt = 9; }
+  reset() { for (const b of this.B) { b.car = null; b.off = 0; b.jk = null; } for (const h of this.H.values()) { h.car = null; h.jk = null; h.di = null; } this.first = 1; this.tt = 9; }
   // those he can wave to
   close(r = 70) { let n = 0; for (const m of this.near) if (m.d < r) n++; return n; }
   draw(R, dt, game) { if (game.mode === 'menu') { this.tags.none(); return; } this.tags.draw(this.near, dt, game); }
@@ -98,7 +110,7 @@ class Tags {
   none() { this.b.begin(); this.b.end(); }
   draw(near, dt, game) {
     const now = clock.now(), O = game.city.origin, R = game.rider, a = this.qa ??= [0, 0, 0, 0], b = this.qb ??= [0, 0, 0, 0], B = this.b, fx = Math.sin(R.hd), fz = -Math.cos(R.hd); this.uA.value = game.g.cam.aspect; this.uL.value = game.g.post?.uExpo ? 1 / Math.max(.05, game.g.post.uExpo.value) : 1; B.begin(); let n = 0, n_ = 0; const X = this.box;
-    for (const m of near) { if (m.d > 95 || n >= 14) break; const v = m.car; if (!v || v.hide || v.loose) continue; const f = (v.x - R.x) * fx + (v.z - R.z) * fz, d = Math.hypot(v.x - R.x, v.z - R.z), k0 = smooth(78, 58, d) * smooth(1.2, 3.4, f); if (k0 < .02) { m.tg = 0; continue; } if (m.say && m.say.u < now) m.say = null; const i = this.at(m.say ? m.say.t : m.n); a[0] = v.x - O.x; a[1] = v.y - O.y + (v.who === 'sport' ? 1.62 : 1.86) + .1 + d * .004; a[2] = v.z - O.z; a[3] = .0125 * smooth(90, 8, d) + .0065;
+    for (const m of near) { if (m.d > 95 || n >= 14) break; const c = m.car, v = c && m.jk || c; if (!v || v.hide || v.loose) continue; const f = (v.x - R.x) * fx + (v.z - R.z) * fz, d = Math.hypot(v.x - R.x, v.z - R.z), k0 = smooth(78, 58, d) * smooth(1.2, 3.4, f); if (k0 < .02) { m.tg = 0; continue; } if (m.say && m.say.u < now) m.say = null; const i = this.at(m.say ? m.say.t : m.n); a[0] = v.x - O.x; a[1] = v.y - O.y + (v.who === 'sport' ? 1.62 : 1.86) + .1 + d * .004; a[2] = v.z - O.z; a[3] = .0125 * smooth(90, 8, d) + .0065;
       const p = this.v.set(a[0], a[1], a[2]).project(game.g.cam), hx = a[3] * TW / TH / this.uA.value * this.wide[i], hy = a[3]; let free = 1; for (let j = 0; j < n_; j++) { const q = X[j]; if (Math.abs(q[0] - p.x) < (q[2] + hx) * .96 && Math.abs(q[1] - p.y) < (q[3] + hy) * .9) { free = 0; break; } } if (free) { const q = X[n_] ??= [0, 0, 0, 0]; q[0] = p.x; q[1] = p.y; q[2] = hx; q[3] = hy; n_++; } m.tg = damp(m.tg || 0, free, free ? 5 : 9, dt); const k = k0 * m.tg; if (k < .02) continue; /* one name in front of another: only the nearer one is shown */
       b[0] = i % COLS; b[1] = Math.floor(i / COLS); b[2] = k; if (DEV.safe) B.push(0, a, b); else B.push(this.I, a, b); n++; } B.end();
   }

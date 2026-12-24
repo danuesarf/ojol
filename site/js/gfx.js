@@ -247,11 +247,17 @@ float skin_(inout vec3 alb,inout float ro,inout float me,inout vec3 em,out float
   alb=a; ro=r; me=mt; return bare; }
 `;
 
+// ------------------------------------------------------------------ a figure with a real skeleton: twenty-two joints, up to three of them on a corner (aX.w; aJ: two more joints, their weights)
+export const RIG = /* glsl */`
+      attribute vec4 aJ; uniform vec4 uRg[66];
+      vec3 rg_(int i,vec4 v){ return vec3(dot(uRg[i],v),dot(uRg[i+1],v),dot(uRg[i+2],v)); }
+      void rig_(inout vec4 p,inout vec3 n){ int a=int(aX.w+.5)*3,b=int(aJ.x+.5)*3,c=int(aJ.y+.5)*3; float u=aJ.z/255.,w=aJ.w/255.,k=1.-u-w; vec4 p0=p,n0=vec4(n,0.); p.xyz=rg_(a,p0)*k; n=rg_(a,n0)*k; if(u>.002){ p.xyz+=rg_(b,p0)*u; n+=rg_(b,n0)*u; } if(w>.002){ p.xyz+=rg_(c,p0)*w; n+=rg_(c,n0)*w; } }`;
+
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body) || o.cockpit ? { STREET: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
-    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}) },
+    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body) || o.cockpit ? { STREET: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
       ${o.hull ? HULLV : ''}
@@ -274,6 +280,7 @@ export function uberMaterial(o = {}) {
         uniform vec4 uBn[30];
         vec3 bn_(int i,vec4 v){ return vec3(dot(uBn[i],v),dot(uBn[i+1],v),dot(uBn[i+2],v)); }
       #endif
+      ${o.rig ? RIG : ''}
       ${o.body ? BONES : ''}
       void main(){
         #if defined(HULL) && !defined(SOLID)
@@ -285,6 +292,9 @@ export function uberMaterial(o = {}) {
         #endif
         #ifdef SKIN
           { int b_=int(aX.w/16.+.001),q_=0; float w_=(aX.w-float(b_)*16.)/15.; if(b_>9) b_=0; if(b_>2&&b_-(b_/2)*2==1) q_=b_-1; vec4 p0=p,n0=vec4(n,0.); p.xyz=bn_(b_*3,p0); n=bn_(b_*3,n0); if(w_>.01){ p.xyz=mix(p.xyz,bn_(q_*3,p0),w_); n=mix(n,bn_(q_*3,n0),w_); } }
+        #endif
+        #ifdef RIG
+          rig_(p,n);
         #endif
         #ifdef BODY
           { vec3 q_=p.xyz,n_=n; pose(q_,n_,aX.w,iC); p.xyz=q_; n=n_; }
@@ -477,8 +487,8 @@ export function uberMaterial(o = {}) {
 export function depthMaterial(o = {}) {
   return new T.ShaderMaterial({
     name: 'depth', colorWrite: false, side: o.side ?? T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 4,
-    uniforms: o.map ? { map: o.map, uTime: U.uTime } : o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)) } : {},
-    vertexShader: /* glsl */`varying vec2 vU; ${o.head || ''} ${o.hull ? 'attribute vec4 iD;' + HULLV : ''} void main(){ ${o.hull ? 'hull_(iD.w); vI=vH=vec4(0.); vL=vLd=vec3(0.);' : ''} vec4 p=vec4(position,1.); vU=uv; ${o.body || ''}
+    uniforms: o.map ? { map: o.map, uTime: U.uTime } : o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)) } : o.rig ? { uRg: o.rig } : {},
+    vertexShader: /* glsl */`varying vec2 vU; ${o.rig ? 'attribute vec4 aX;' + RIG : ''} ${o.head || ''} ${o.hull ? 'attribute vec4 iD;' + HULLV : ''} void main(){ ${o.hull ? 'hull_(iD.w); vI=vH=vec4(0.); vL=vLd=vec3(0.);' : ''} vec4 p=vec4(position,1.); vU=uv; ${o.rig ? 'vec3 n_=normal; rig_(p,n_);' : ''} ${o.body || ''}
       #ifdef USE_INSTANCING
         p=instanceMatrix*p;
       #endif
@@ -674,6 +684,12 @@ export class Gfx {
     const r = this.r, gl = r.getContext(), box = new T.Scene(), done = new Set(), L = []; this.scene.traverse(o => { if (o.isMesh && o.geometry && !Array.isArray(o.material) && !done.has(o.geometry)) { done.add(o.geometry); L.push(o); } }); r.setRenderTarget(null);
     for (let i = 0; i < L.length; i++) { if (gl.isContextLost()) return; const g = L[i].geometry, n = g.instanceCount, m = new T.Mesh(g, L[i].material); m.frustumCulled = false; m.scale.setScalar(1e-6); m.position.set(0, -500, 0); m.layers.mask = this.cam.layers.mask; if (g.isInstancedBufferGeometry) g.instanceCount = 1; box.add(m); try { r.render(box, this.cam); } catch (e) { console.warn(e); } box.remove(m); if (g.isInstancedBufferGeometry) g.instanceCount = n; if (i % 8 === 7) { gl.flush(); tick?.(i / L.length); await new Promise(f => setTimeout(f, 5)); } }
   }
+  // the same for whatever joins in later than the rest: its shader built, and shown to the chip once where that matters, before anybody needs to see it
+  async late(L) {
+    const r = this.r, gl = r.getContext(); for (const m of L) (DEV.safe ? adoptSafe : adopt)(m.material); const one = async (m, t) => { if (gl.isContextLost()) return; let p; r.setRenderTarget(t); try { p = r.compileAsync(m, this.cam, this.scene); } catch { } r.setRenderTarget(null); try { await Promise.race([p, new Promise(f => setTimeout(f, 6000))]); } catch { } };
+    for (const m of L) await one(m, DEV.safe ? null : this.main); if (DEV.safe) { const box = new T.Scene(); for (const o of L) { if (gl.isContextLost()) return; const g = o.geometry, n = g.instanceCount, m = new T.Mesh(g, o.material); m.frustumCulled = false; m.scale.setScalar(1e-6); m.position.set(0, -500, 0); m.layers.mask = this.cam.layers.mask; if (g.isInstancedBufferGeometry) g.instanceCount = 1; box.add(m); r.autoClear = false; try { r.render(box, this.cam); } catch (e) { console.warn(e); } box.remove(m); if (g.isInstancedBufferGeometry) g.instanceCount = n; await new Promise(f => setTimeout(f, 5)); } return; }
+    for (const c of this.casters) if (L.includes(c.mesh) && c.mesh.material !== c.mat) { const m = c.mesh.material; c.mesh.material = c.mat; const p = one(c.mesh, this.near.rt); c.mesh.material = m; await p; }
+  }
   // only the piece of a drawn sheet that is new goes to the chip, not the whole of it
   patch(t, x, y, w, h) {
     const r = this.r, p = r.properties.get(t), gl = r.getContext(); if (!p.__webglTexture || p.__version !== t.version || gl.isContextLost()) { t.needsUpdate = true; return; } const d = t.image.getContext('2d').getImageData(x, y, w, h); r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
@@ -710,7 +726,7 @@ export class Gfx {
     for (const c of this.casters) { c.mesh.material = c.col; if (c.mesh.nearCount !== undefined) c.mesh.count = c.n; }
     U_.uShP.value.set(1 / this.near.size, 1 / this.far.size, 1.6 * 2 * this.near.half / this.near.size, 1.4 * 2 * this.far.half / this.far.size);
     // what the mirrors see
-    if (this.frame % Q.mirEvery === 0 || this.cut) { r.setRenderTarget(this.mir); r.clear(true, true, false); r.render(this.scene, this.mirCam); }
+    if (!this.away && this.frame % Q.mirEvery === 0 || this.cut) { r.setRenderTarget(this.mir); r.clear(true, true, false); r.render(this.scene, this.mirCam); }
     // the view. With smoothing over time every picture is drawn a little aside from the last
     const W = this.W, H = this.H, D = this.main.depthTexture, pe = cam.projectionMatrix.elements, B = this.blendM.uniforms, seed = this.frame % 64; this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); let jx = 0, jy = 0; if (this.hist) { const k = this.tick++ % 8 + 1, hal = (i, b) => { let f = 1, q = 0; while (i > 0) { f /= b; q += f * (i % b); i = Math.floor(i / b); } return q; }; jx = hal(k, 2) - .5; jy = hal(k, 3) - .5; pe[8] -= 2 * jx / W; pe[9] -= 2 * jy / H; }
     U_.uDith.value.set(seed, this.hist ? 1 : 0); r.setRenderTarget(this.main); r.clear(true, true, false); r.render(this.scene, cam); U_.uDith.value.y = 0; this.pj.value.set(1 / pe[0], 1 / pe[5], pe[14], pe[10]);

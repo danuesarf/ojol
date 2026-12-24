@@ -51,7 +51,7 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 | `site/js/` | Kode game. Mulai dari `main.js`, lalu `game.js` |
 | `server/` | Server main bareng |
 | `site/assets/` | Tekstur, model, dan peta BSD |
-| `site/vendor/` | three.js 0.186.1 yang sudah dipaketkan. Bikin ulang: `npm i --no-save three@0.186.1`, lalu `npm run vendor` |
+| `site/vendor/` | three.js 0.186.1 yang sudah dipaketkan. Bikin ulang: `npm i --no-save three@0.186.1`, lalu `npm run vendor`. `langkah.js`: Stride, dipotong seperlunya buat orang yang jalan kaki |
 | `web/` | Ikon dan gambar pratinjau tautan |
 | `build.mjs`, `serve.mjs` | Penyusun `dist/` dan server kecil buat di laptop |
 
@@ -59,5 +59,6 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 
 - Data jalan, bangunan, dan lahan: © kontributor OpenStreetMap, lisensi ODbL
 - three.js, lisensi MIT
+- Gerak jalan dan lari orangnya pakai Stride (https://patch.gg/jakey/stride), lisensi MIT
 - Huruf Overpass, lisensi SIL OFL 1.1
 - Teriakan orang di jalan dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx

@@ -215,6 +215,17 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3.4;stroke
 #horn svg{width:34px;height:34px;fill:currentColor;stroke:none}#horn .w{fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round}
 #horn.on{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}
 .touch #horn{display:grid}
+/* on foot: down off the bike or back on it, and the phone out of his pocket */
+.bulat{position:absolute;bottom:calc(26px + var(--b));width:62px;height:62px;border-radius:50%;color:#fff;display:grid;align-content:center;justify-items:center;gap:0;background:radial-gradient(circle at 38% 28%,#5c6368,#23282b 46%,#0b0d0e);box-shadow:0 6px 14px rgba(0,0,0,.36),inset 0 0 0 2px rgba(255,255,255,.24)}
+.bulat[hidden]{display:none}.bulat svg{width:29px;height:29px;stroke-width:4.2;margin-top:1px}.bulat b{font-size:12.5px;font-weight:800;line-height:1;margin-top:1px}
+.bulat:active{transform:translateY(2px) scale(.95);color:var(--ink);background:var(--yellow)}
+#turun{right:calc(16px + var(--r))}#turun .n,#turun.naik .t{display:none}#turun.naik .n{display:inline}
+#turun.perlu{color:var(--ink);background:radial-gradient(circle at 38% 28%,#ffe08a,#f5bb14 52%,#c98a00);box-shadow:0 0 0 3px rgba(255,214,102,.5),0 0 22px 6px rgba(255,190,40,.6);animation:halo 1.3s ease-in-out infinite}
+#saku{left:calc(16px + var(--l))}#saku.call{animation:ring .5s linear infinite;color:var(--ink);background:radial-gradient(circle at 38% 28%,#ffe08a,#f5bb14 52%,#c98a00)}
+.safe #turun.perlu,.safe #saku.call{animation:none}
+.kaki #horn,.kaki #hp,.kaki #pedal,.kaki #gas,.kaki #gasG,.kaki #trk,.kaki #trkB,.kaki #ticks,.kaki .mun{display:none}.kaki .ch.r,.kaki .chb.r{opacity:1!important;stroke-dasharray:none}.kaki .ch.r{stroke:rgba(255,255,255,.92)}
+.hp #turun,.hp #saku,.auto #turun:not(.naik){display:none}
+.kunci{cursor:none}
 #sapa{position:absolute;left:calc(14px + var(--l));bottom:calc(100px + var(--b));display:grid;gap:5px;justify-items:start;z-index:3;animation:pop .14s ease-out}#sapa[hidden]{display:none}
 #sapa button{min-height:37px;padding:9px 15px 6px;border-radius:19px;background:rgba(14,17,19,.80);color:#fff;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap}#sapa button.on,#sapa button:hover{background:var(--yellow);color:var(--ink)}#sapa button i{font-style:normal;opacity:.7;margin-right:7px}.touch #sapa button i{display:none}
 .hp #sapa{display:none}
@@ -296,7 +307,7 @@ button.kartu:active{background:#efeee4}
 .pg.tawar{gap:.5em;padding:.55em .6em .6em}.pg.tawar .no{min-height:36px;border-radius:10px;font-size:.96em;margin-top:auto}
 .mitra{list-style:none;padding:0;display:grid;gap:.16em;font-size:.95em}.mitra li{display:flex;justify-content:space-between;gap:.6em;font-variant-numeric:tabular-nums}.mitra span{color:var(--dim)}
 
-@media (max-height:700px){:root{--deck:206px}#horn{width:56px;height:56px}}
+@media (max-height:700px){:root{--deck:206px}#horn,.bulat{width:56px;height:56px}.bulat svg{width:26px;height:26px}.bulat b{font-size:11.5px}}
 /* one hand on the phone: stick and pedal move over to the thumb that is left */
 @media (orientation:portrait) and (max-width:759px){.hp #deck{--deck:calc(100vw - min(57vw,250px) - 38px - var(--l) - var(--r));left:auto;right:calc(6px + var(--r));margin:0;bottom:calc(14px + var(--b))}.hp #horn,.hp #coach{display:none}}
 @media (min-width:760px) and (min-height:480px){
@@ -309,7 +320,7 @@ button.kartu:active{background:#efeee4}
   :root{--deck:186px}
   .post{left:auto;right:calc(10px + var(--r));bottom:0;transform:none;width:390px}.cap{min-height:56px;padding:4px 8px}.body{gap:8px;padding-top:10px;padding-bottom:calc(10px + var(--b))}.go{min-height:50px;font-size:23px}.hint{display:none}
   #gantry{left:calc(12px + var(--l));transform:none;width:300px}.ride #gantry{transform:translateY(-170%)}#load{top:42%}
-  #deck{left:auto;right:calc(26px + var(--r));margin:0}#coach{left:auto;right:calc(26px + var(--r));transform:none}
+  #deck{left:auto;right:calc(26px + var(--r));margin:0}#turun{right:calc(26px + var(--deck) + 14px + var(--r))}#coach{left:auto;right:calc(26px + var(--r));transform:none}
   #phone{--ph:calc(100vh - 62px);--pw:min(calc(var(--ph)*.62),226px)}#hpX{right:auto;bottom:calc(12px + var(--b));left:calc((100vh - 62px)*.62 + 66px + var(--l))}.hp #horn{display:none}#petaB{height:27%}.order #petaB{display:none}.hp #toast{left:calc((100vh - 62px)*.62 + 66px + var(--l))}#lcd header{height:38px}#onoff{height:38px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}#hp::before{box-shadow:0 0 18px 5px rgba(255,196,40,.95)}}

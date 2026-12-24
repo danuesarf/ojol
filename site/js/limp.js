@@ -38,6 +38,7 @@ const a_ = V3(), b_ = V3(), c_ = V3(), d_ = V3(), e_ = V3(), q_ = new T.Quaterni
 // knees fold forwards and elbows backwards, never the other way
 function joints(B) { const x = B.x, g = i => i * 3, ax = x[g(RS)] - x[g(LS)] + x[g(RH)] - x[g(LH)], ay = x[g(RS) + 1] - x[g(LS) + 1] + x[g(RH) + 1] - x[g(LH) + 1], az = x[g(RS) + 2] - x[g(LS) + 2] + x[g(RH) + 2] - x[g(LH) + 2], ux = x[g(LS)] + x[g(RS)] - x[g(LH)] - x[g(RH)], uy = x[g(LS) + 1] + x[g(RS) + 1] - x[g(LH) + 1] - x[g(RH) + 1], uz = x[g(LS) + 2] + x[g(RS) + 2] - x[g(LH) + 2] - x[g(RH) + 2]; let bx = ay * uz - az * uy, by = az * ux - ax * uz, bz = ax * uy - ay * ux; const l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l; // his back
   for (const [p, m, e, s] of [[LH, LK, LF, -1], [RH, RK, RF, -1], [LS, LE, LA, 1], [RS, RE, RA, 1]]) { const P = g(p), Q = g(m), E = g(e), k = ((x[Q] - (x[P] + x[E]) / 2) * bx + (x[Q + 1] - (x[P + 1] + x[E + 1]) / 2) * by + (x[Q + 2] - (x[P + 2] + x[E + 2]) / 2) * bz) * s; if (k < 0) { const t = -k * .45 * s; x[Q] += bx * t; x[Q + 1] += by * t; x[Q + 2] += bz * t; x[E] -= bx * t * .6; x[E + 1] -= by * t * .6; x[E + 2] -= bz * t * .6; } } }
+export const DUDUK = RIDE, TEGAK = REST.map((p, i) => [...p, RIDE[i][3], RIDE[i][4]]); // astride, or on his feet
 export const body = () => new Limp(RIDE, BODY, { mu: .62, e: .07, fix: joints });
 
 // bends the figure's skin to follow. src: rest positions and normals with the bone of each corner, out: arrays to fill

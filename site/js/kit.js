@@ -31,7 +31,7 @@ class Ring {
 }
 // The same for chips that give up (safe drawing). No buffer is ever written a second time: whatever moves travels as plain numbers along with the
 // draw that needs them, and only for the copies that are in sight. One old driver of this family is known to keep a copy of a buffer for every rewrite until memory runs out
-const KIN = new WeakMap(), roomOf = (gfx, mat) => { const gl = gfx.r.getContext(); gfx.vec4s ??= gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS); return Math.min(1024, gfx.vec4s) - 56 - (mat.uniforms.uBn ? 30 : 0) - (mat.uniforms.uRect?.value.length || 0); }, LOOKUP = 'vec4 r=uRect[int(id+.5)];';
+const KIN = new WeakMap(), roomOf = (gfx, mat) => { const gl = gfx.r.getContext(); gfx.vec4s ??= gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS); return Math.min(1024, gfx.vec4s) - 56 - (mat.uniforms.uBn ? 30 : 0) - (mat.uniforms.uRg ? 66 : 0) - (mat.uniforms.uRect?.value.length || 0); }, LOOKUP = 'vec4 r=uRect[int(id+.5)];';
 function kin(gfx, mat, attrs, rows) { // the same material, with each copy's numbers looked up by its number in the draw
   let by = KIN.get(mat); if (!by) KIN.set(mat, by = {}); const key = rows + attrs.join(); if (by[key]) return by[key];
   // little room for numbers: then the table of lettering stays behind, and every copy brings the four places it needs along

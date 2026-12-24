@@ -4,6 +4,7 @@ import { clamp, damp } from './gfx.js';
 const _o = {}, _p = {};
 const DASH = ['mpvKeluarga', 'mpvBesar', 'suvBesar', 'suvKota', 'hatch', 'sedan', 'doubleCabin', 'maticSport', 'sport', 'maxi', 'engkel', 'boxTruck'];
 
+const arah = me => me.jalan ?? me.hd; // which way he goes: on foot that is not where he looks
 export const Drivers = {
   // who is near him, and how long he has been standing, or walking back, where he could have ridden on
   watch(dt, me) {
@@ -17,11 +18,11 @@ export const Drivers = {
   },
 
   // is there something here that is not going to move, and that he would rather go round? The rider, or somebody who is stuck behind him
-  stuck(v, lead, gap, me) { if (!lead) return false; if (lead === me) return this.idle > .5 || this.crawl > 3 && gap < 16 || me.v > .5 && Math.cos(me.hd - v.th) < -.35; return lead.jam > 2 && gap < 10; },
+  stuck(v, lead, gap, me) { if (!lead) return false; if (lead === me) return this.idle > .5 || this.crawl > 3 && gap < 16 || me.jalan === undefined && me.v > .5 && Math.cos(me.hd - v.th) < -.35; return lead.jam > 2 && gap < 10; },
 
   // round it: on the right if there is room, that is the side one overtakes on here, else on the left. Too close to swing out? Then he backs up a little first
   round(v, o, me, dt) {
-    let q = v.by; if (!q) q = v.by = { o, t: 0, n: 0, sg: 0, d: v.d, cap: 0, y: 0 }; else if (o && o !== q.o && (!q.sg || q.y < .06)) { q.o = o; q.sg = q.n = q.t = q.said = 0; } o = q.o; const his = o === me, sn = Math.sin(v.th), cs = Math.cos(v.th), dx = o.x - v.x, dz = o.z - v.z, f = dx * sn - dz * cs, g = dx * cs + dz * sn, dh = (his ? me.hd : o.th + o.yaw) - v.th, c = Math.cos(dh), z = Math.abs(Math.sin(dh)), ol = his ? .95 : (Math.abs(c) * o.len + z * o.wid) / 2, ow = his ? .40 + .60 * z : (Math.abs(c) * o.wid + z * o.len) / 2, vo = o.v * c, hw = v.wid / 2, head = c < -.35 && o.v > .5;
+    let q = v.by; if (!q) q = v.by = { o, t: 0, n: 0, sg: 0, d: v.d, cap: 0, y: 0 }; else if (o && o !== q.o && (!q.sg || q.y < .06)) { q.o = o; q.sg = q.n = q.t = q.said = 0; } o = q.o; const his = o === me, sn = Math.sin(v.th), cs = Math.cos(v.th), dx = o.x - v.x, dz = o.z - v.z, f = dx * sn - dz * cs, g = dx * cs + dz * sn, dh = (his ? arah(me) : o.th + o.yaw) - v.th, c = Math.cos(dh), z = Math.abs(Math.sin(dh)), ol = his ? .95 : (Math.abs(c) * o.len + z * o.wid) / 2, ow = his ? .40 + .60 * z : (Math.abs(c) * o.wid + z * o.len) / 2, vo = o.v * c, hw = v.wid / 2, head = c < -.35 && o.v > .5;
     q.t += dt; if (f < -(v.len / 2 + ol + .5) || f > 45 || q.t > 30 || (his ? this.idle <= 0 && !(this.crawl > 1) && !head && me.v > 1.6 : !(o.jam > 0) && o.v > 1.6) || Math.abs(g) > 9) { v.by = null; return null; }
     const ln = v.line, L = (ln.arc ? ln.to : ln)._look, ex = ln.arc ? 2 : 0, two = L.dual < .5 && !L.uni, need = hw + ow + (v.c === 'moto' ? .16 : v.c === 'car' ? .32 : .40), dm = v.d + g, hi = L.hw - hw - .16 + ex, lo = -L.hw + hw + .16 - ex;
     if ((q.n -= dt) < 0) { q.n = .3; let bk = 1e9, sg = 0; for (const s of [1, -1]) { const d = dm + s * need; if (d > hi || d < lo || !this.open(v, o, me, d - v.d, f + 2, Math.min(1, q.t / (v.c === 'moto' ? 3 : 6)))) continue; const k = Math.abs(d - v.d) + (s > 0 || head ? 0 : 1.7) + (two && s > 0 ? .4 : 0) - (s === q.sg ? .9 : 0); if (k < bk) { bk = k; sg = s; } } q.sg = sg; }
@@ -32,7 +33,7 @@ export const Drivers = {
   open(v, o, me, gt, far, bold) {
     const sn = Math.sin(v.th), cs = Math.cos(v.th), hw = v.wid / 2, a = Math.min(0, gt) - hw - .2, b = Math.max(0, gt) + hw + .2;
     const free = (x, z, th, len, wid, sp) => { const dx = x - v.x, dz = z - v.z, f = dx * sn - dz * cs, g = dx * cs + dz * sn; if (f < -45 || f > 65) return true; const c = Math.cos(th - v.th), k = Math.abs(Math.sin(th - v.th)), w = (wid * Math.abs(c) + len * k) / 2, l = (len * Math.abs(c) + wid * k) / 2 + v.len / 2; if (g + w < a || g - w > b) return true; const u = sp * c; if (f >= 0) return u < -.3 ? f - l > far * (1 - .5 * bold) + 1.5 - u * (2.6 - 1.7 * bold) : f - l > (u > 1.5 ? .8 : far + 1); if (Math.abs(g) < hw + w - .25) return true; return -f - l > .7 + Math.max(0, u - v.v) * (1.7 - 1.2 * bold); };
-    for (const u of this.close) if (u !== v && u !== o && !free(u.x, u.z, u.th, u.len, u.wid, u.v)) { if (this.why) v.blk = u; return false; } return o === me || free(me.x, me.z, me.hd, 1.9, .8, me.v);
+    for (const u of this.close) if (u !== v && u !== o && !free(u.x, u.z, u.th, u.len, u.wid, u.v)) { if (this.why) v.blk = u; return false; } return o === me || me.tepi || free(me.x, me.z, arah(me), 1.9, .8, me.v);
   },
   // a step back to get room, as long as nobody is right behind
   reverse(v, b, dt, dt0) { v.rv -= dt; const u = v.ix ? b[v.ix - 1] : null, room = u && Math.abs(u.d - v.d) < (u.wid + v.wid) / 2 + .1 ? v.s - u.s - (u.len + v.len) / 2 : 9; v.bv = damp(v.bv || 0, room > .5 && v.rv > .2 && v.s > v.line.a + 8 ? -1.15 : 0, 5, dt); if (room < .5) v.rv = 0; v.s += v.bv * dt0; v.spin += v.bv * dt0; v.v = 0; v.dv = 0; v.acc = damp(v.acc, 0, 6, dt); v.brake = 0; v.hz = 0; v.sig = v.by?.sg || 0; v.yaw = damp(v.yaw, 0, 3, dt); if (v.rv <= 0) v.bv = 0; this.pose(v); },
@@ -40,7 +41,7 @@ export const Drivers = {
   // horn and voice. Somebody who is kept waiting leans on the horn; whoever squeezes past says what he thinks
   scold(v, q, me) {
     const his = q.o === me, T = this.t; if (!his && this.r() > .02) return; const soft = this.curb && me.v > -.05; if (!(v.hT > T) && !(this.hornT > T) && (!q.sg || !q.hk) && !soft) { q.hk = 1; this.hornT = T + this.F(.7, 2.4); v.hT = T + this.F(2.2, 5.5); this.events.push({ type: 'honk', v, k: q.sg && this.r() < .5 ? 1 : 2, me: 1 }); }
-    if (!his || soft || q.said || this.yT > T || v.far > 9 || v.c === 'bike') return; const head = Math.cos(me.hd - v.th) < -.35 && me.v > .5; if (!head && this.idle < 1.6 && !(this.crawl > 3)) return; q.said = 1; this.yT = T + this.F(3.5, 7); this.events.push({ type: 'yell', v, why: Math.cos(me.hd - v.th) < -.35 ? 'lawan' : me.v < -.05 ? 'mundur' : me.v > 1.2 ? 'pelan' : 'diam' });
+    if (!his || soft || q.said || this.yT > T || v.far > 9 || v.c === 'bike') return; const head = me.jalan === undefined && Math.cos(me.hd - v.th) < -.35 && me.v > .5; if (!head && this.idle < 1.6 && !(this.crawl > 3)) return; q.said = 1; this.yT = T + this.F(3.5, 7); this.events.push({ type: 'yell', v, why: me.jalan !== undefined ? 'diam' : Math.cos(me.hd - v.th) < -.35 ? 'lawan' : me.v < -.05 ? 'mundur' : me.v > 1.2 ? 'pelan' : 'diam' });
   },
 
   // ---- running the red. Whoever has the green does not lift for him, and one of them comes through flat out
