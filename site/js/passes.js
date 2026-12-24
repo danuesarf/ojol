@@ -8,12 +8,13 @@ const COMMON = /* glsl */`
 // how much of the open sky each spot sees within arm's reach (McGuire's scalable obscurance). Out: shade, distance in two bytes, 1
 export const AO = /* glsl */`
   uniform sampler2D tD; uniform vec4 uPj; uniform vec2 uRes; uniform float uSeed; varying vec2 vUv; ${COMMON}
-  void main(){
-    float d=texture2D(tD,vUv).r; float l=lin(d); vec2 o=1./uRes; float key=clamp(l/120.,0.,1.)*255.; vec2 pk=vec2(floor(key)/255.,fract(key)); if(d>.99999||l>110.){ gl_FragColor=vec4(1.,pk,1.); return; }
-    vec3 p=vpos(vUv,l); vec2 e=o*.5; float a=lin(texture2D(tD,vUv-vec2(o.x,0.)).r),b=lin(texture2D(tD,vUv+vec2(o.x,0.)).r),c=lin(texture2D(tD,vUv-vec2(0.,o.y)).r),f=lin(texture2D(tD,vUv+vec2(0.,o.y)).r);
-    vec3 dx=abs(a-l)<abs(b-l)?p-vpos(vUv-vec2(o.x,0.),a):vpos(vUv+vec2(o.x,0.),b)-p,dy=abs(c-l)<abs(f-l)?p-vpos(vUv-vec2(0.,o.y),c):vpos(vUv+vec2(0.,o.y),f)-p; vec3 n=normalize(cross(dx,dy));
+  vec2 S; vec2 sn(vec2 u){ return (floor(u*S)+.5)/S; } // always the middle of one point of the full picture: between two of them it is luck which one answers, and a flat road gets bands
+  void main(){ S=vec2(textureSize(tD,0)); vec2 U0=sn(vUv);
+    float d=texture2D(tD,U0).r; float l=lin(d); vec2 o=1./uRes; float key=clamp(l/120.,0.,1.)*255.; vec2 pk=vec2(floor(key)/255.,fract(key)); if(d>.99999||l>110.){ gl_FragColor=vec4(1.,pk,1.); return; }
+    vec3 p=vpos(U0,l); vec2 A=sn(U0-vec2(o.x,0.)),B=sn(U0+vec2(o.x,0.)),C=sn(U0-vec2(0.,o.y)),F=sn(U0+vec2(0.,o.y)); float a=lin(texture2D(tD,A).r),b=lin(texture2D(tD,B).r),c=lin(texture2D(tD,C).r),f=lin(texture2D(tD,F).r);
+    vec3 dx=abs(a-l)<abs(b-l)?p-vpos(A,a):vpos(B,b)-p,dy=abs(c-l)<abs(f-l)?p-vpos(C,c):vpos(F,f)-p; vec3 n=normalize(cross(dx,dy));
     float R=clamp(l*.16,.05,1.15),pr=min(R/(l*uPj.y)*.5*uRes.y,uRes.y*.16),rot=ign(gl_FragCoord.xy+uSeed*5.588)*6.2832,sum=0.; if(pr<1.2){ gl_FragColor=vec4(1.,pk,1.); return; }
-    for(int i=0;i<AON;i++){ float t=(float(i)+.5)/float(AON),g=t*pr+1.,w=float(i)*2.39996+rot; vec2 uv=vUv+vec2(cos(w),sin(w))*g*o; float z=lin(texture2D(tD,uv).r); vec3 v=vpos(uv,z)-p; float vv=dot(v,v),vn=dot(v,n)-l*.0022-.002; float q=max(R*R-vv,0.); sum+=q*q*q*max(vn/(vv+.0004*R),0.); }
+    for(int i=0;i<AON;i++){ float t=(float(i)+.5)/float(AON),g=t*pr+1.,w=float(i)*2.39996+rot; vec2 uv=sn(U0+vec2(cos(w),sin(w))*g*o); float z=lin(texture2D(tD,uv).r); vec3 v=vpos(uv,z)-p; float vv=dot(v,v),vn=dot(v,n)-l*.0022-.002; float q=max(R*R-vv,0.); sum+=q*q*q*max(vn/(vv+.0004*R),0.); }
     float s=max(0.,1.-sum*5.6/(pow(R,6.)*float(AON))*R*.62); s=mix(s,1.,smoothstep(60.,105.,l)); gl_FragColor=vec4(s,pk,1.);
   }`;
 // evens it out without letting it run across an edge

@@ -35,6 +35,8 @@ const GAYA = {
 export function gapura(city, H, dep) {
   const mat = uberMaterial({ name: 'gapura', side: T.DoubleSide }), o = {};
   for (const k in KLUSTER) { const K = KLUSTER[k], e = city.E[K.gate[0]], g = new Geo(450); e.fwd.at(K.gate[1], o); g.at(o.x, .1, o.z, [0, -o.th, 0], q => GAYA[k](q, e.hw, H)); city.still(new T.Mesh(g.build(), mat), dep, 90, 150, 520); }
+  // the station and its market: steel letters on a lawn, as high as two men
+  { const l = city.E.cisauk.fwd, g = new Geo(452), BAJA = M(0xdfe3e4, .34, .45, 'paint', LIT); l.at(728, o); g.at(o.x, .02, o.z, [0, -o.th, 0], q => q.at(-l.edge.hw - 9.5, 0, 0, [0, .42, 0], r => { box(r, DARK, 0, .28, 0, 13.6, .7, 1.5, { b: .03 }); kata(r, H, 'moda', 0, .66, -.18, 2.35, BAJA, .36); })); city.still(new T.Mesh(g.build(), mat), dep, 90, 150, 420); }
   // the big gate where Jalan Foresta Raya leaves the boulevard: golden trunks, the estate's name, nobody asks anything here
   { const e = city.E.alvG, g = new Geo(451); e.fwd.at(17, o); g.at(o.x, .1, o.z, [0, -o.th, 0], q => { const A = e.hw; box(q, OFF, A + 6.5, .55, 2.5, 7.4, 1.1, .8); kata(q, H, 'foresta', A + 6.5, 1.16, 2.8, 1.75, EMAS, .16); for (const [x, z, h, a] of [[A + 2.0, 1.4, 5.4, .5], [A + 11.2, 1.2, 6.2, -.6], [A + 12.6, 2.0, 4.8, .5], [-A - 2.2, 1.0, 5.8, -.5], [-A - 3.8, 1.8, 4.6, .4]]) batang(q, x, z, h, a); semak(q, A + 6.5, 3.9, 7, 1.1, .45); }); city.still(new T.Mesh(g.build(), mat), dep, 90, 150, 520); }
 }

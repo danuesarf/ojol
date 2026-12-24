@@ -2,7 +2,8 @@
 // Built facing +z (the road). Tint 1 = walls, tint 2 = roof or accent.
 import { Geo, M, tone } from './geo.js';
 import { RUMAH, RUMAH_LOW } from './rumah.js';
-import { KOMPLEK, KOMPLEK_LOW } from './komplekprops.js';
+import { KOMPLEK, KOMPLEK_LOW, BERPLANG } from './komplekprops.js';
+import { JALAN, JALAN_LOW, JALAN_PLANG } from './jalanprops.js';
 
 const WHT = M(0xe9e7e0, .6), OFF = M(0xd9d5ca, .8, 0, 'wall'), WALL = M(0xffffff, .82, 0, 'wall', { t: 1 }), ACC = M(0xffffff, .6, 0, 'paint', { t: 2 }), CON = M(0xa8a296, .9, 0, 'concrete'), DCON = M(0x6f6b64, .92, 0, 'concrete'), BLKM = M(0x1a1b1d, .5, .3), GRY = M(0x767a7d, .45, .5), GAL = M(0x9a9ea0, .5, .6, 'zinc'), WD = M(0x6a4128, .7, 0, 'wood'), BRW = M(0x7a3b2a, .6), GW = M(0x0f161b, .07, 0, 'paint', { k: 6 }), GLASS = M(0x16242b, .06), GLOW = M(0xfff0d0, .5, 0, 'paint', { k: 9 }), BURN = M(0xfff0d0, .5, 0, 'paint', { k: 1 }), GRN = M(0x18d060, .3, 0, 'paint', { k: 14 }), PIC = M(0xffffff, .6), TILE = M(0xffffff, .85, 0, 'tile', { t: 2 }), PAVE = M(0x8d867b, .92, 0, 'concrete'), SENG = M(0xffffff, .5, .15, 'zinc', { t: 1 }), ASP = M(0x4a4847, .95, 0, 'concrete');
 const FLAT = (c, r = .8) => M(c, r, 0, 'paint', { k: 11 }), OFFC = (c) => M(c, .6, 0, 'paint', { k: 12 }), RIB = (c, r = .5) => M(c, r, .1, 'paint', { k: 13 });
@@ -98,4 +99,4 @@ export const LOW = {
 // which of these carry lettering from the city's own sheet (the rest borrow shop boards)
 export const LETTERED = new Set(['aeonSign', 'gerbangCluster', 'papanBSD', 'portal', 'gapuraBSD', 'pasar', 'apill', 'rambuBSD', 'rambuKerja', 'halte', 'barikade', 'papanGalian', 'panji', 'pilar', 'papanLarang', 'spanduk']);
 export const TALL = new Set(['kantorB', 'kampus', 'pasar', 'menaraLes', 'sirkuit']);
-Object.assign(BSD, RUMAH, KOMPLEK); Object.assign(LOW, RUMAH_LOW, KOMPLEK_LOW);
+Object.assign(BSD, RUMAH, KOMPLEK, JALAN); Object.assign(LOW, RUMAH_LOW, KOMPLEK_LOW, JALAN_LOW); for (const k of JALAN_PLANG) BERPLANG.add(k);

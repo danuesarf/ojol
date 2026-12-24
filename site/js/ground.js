@@ -31,8 +31,8 @@ export function groundMaterial(t) {
         vec3 gr=texture2D(tGrass,uv).rgb; gr*=mix(vec3(.86,1.,.80),vec3(1.38,1.16,.86),smoothstep(.35,.75,mac.r)); float gl=dot(gr,vec3(.35)); gr=mix(gr,vec3(1.62,1.22,.56)*gl*1.5,vG.y*smoothstep(.25,.62,mac.r+.25*mb.r)*.92); if(dist>60.) gr=mix(gr,mix(vec3(.105,.120,.040),vec3(.24,.185,.085),vG.y*.8)*(.55+1.1*mb.r),smoothstep(60.,170.,dist)*.6);
         float g=smoothstep(3.0,4.9,o+n*1.9)*vB.x; c=mix(c,gr,g); nn*=1.-.6*g;
         c=mix(c,mix(vec3(.17,.105,.055),vec3(.10,.105,.035),mb.r)*(.55+1.1*dt.r),vD.z*smoothstep(2.8,6.,o+n));
-        if(vG.x>1.5){ // city verge: gutter stone, a bed for the hedge, a footpath, then lawn. Kind 0 grey slabs, 1 stamped terracotta, 2 lawn only, 3 bare earth, 4 red pavers set back, 5 paved throughout
-          float ty=floor(vG.x-1.5); bool bata=ty>.5&&ty<1.5,open=ty>1.5&&ty<3.5,back=ty>3.5&&ty<4.5,full=ty>4.5; float p0=open?99.:back?2.5:full?.3:1.35,p1=open?98.:bata?4.25:back?4.5:full?7.5:3.35,l0=open||back?.26:p1;
+        if(vG.x>1.5){ // city verge: gutter stone, a bed for the hedge, a footpath, then lawn. Kind 0 grey slabs, 1 stamped terracotta, 2 lawn only, 3 bare earth, 4 red pavers set back, 5 paved throughout, 6 slabs twice as wide
+          float ty=floor(vG.x-1.5); bool bata=ty>.5&&ty<1.5,open=ty>1.5&&ty<3.5,back=ty>3.5&&ty<4.5,full=ty>4.5&&ty<5.5; float p0=open?99.:back?2.5:full?.3:1.35,p1=open?98.:bata?4.25:back?4.5:full?7.5:ty>5.5?5.9:3.35,l0=open||back?.26:p1;
           vec3 lt=texture2D(tGrass,uv).rgb; lt=mix(vec3(.112,.118,.040),lt,.66); vec3 lw=lt*mix(vec3(1.22,1.38,1.12),vec3(1.96,1.62,1.42),smoothstep(.38,.92,mac.r+.2*mb.r)*.85); lw=mix(lw,dt*vec3(.72,.60,.46),smoothstep(.74,1.0,mb.r+mac.r*.25)*.42); if(dist>60.) lw=mix(lw,vec3(.10,.125,.038)*(.6+1.*mb.r),smoothstep(60.,170.,dist)*.6);
           if(ty>2.5&&ty<3.5) lw=mix(lw,mix(dt*vec3(.74,.62,.52),vec3(.24,.17,.10)*(.5+.9*mb.r),lf*.8),.62+.34*smoothstep(.30,.62,mac.b+mb.r*.35));
           float w=max(fwidth(s),.004),wo=max(fwidth(o),.002); float jt=max((1.-smoothstep(.010,.010+w,abs(fract(s/1.2+.5)-.5)*1.2))*clamp(1.-w*2.,0.,1.),0.); float sg=hash(vec2(floor(s/1.2),2.)); vec3 sl=mix(vec3(.205,.195,.174),vec3(.290,.278,.252),sg*.55+mac.r*.45)*(.76+.46*mb.r); sl*=1.-.55*jt; sl*=1.-.34*smoothstep(.52,.86,mb.r*.55+mac.b*.9+sg*.15); sl=mix(sl,vec3(.085,.095,.045)*(.6+mb.r),.5*smoothstep(.30,.0,min(o-p0,p1-o))*smoothstep(.35,.7,mb.r)); sl*=.93+.14*dt.r/.5;
@@ -65,7 +65,7 @@ export function groundMaterial(t) {
         if(abs(vG.w-4.4)>.03&&abs(vW.x+725.)<150.&&abs(vW.z-125.)<30.){ float u=(vW.x+725.)/160.; float z=vW.x<-725.?${path(TUN.zw)}:${path(TUN.ze)}; if(abs(vW.z-z)<${gl(CUT.w)}&&(vW.x>${gl(CUT.a[0])}&&vW.x<${gl(CUT.a[1])}||vW.x>${gl(CUT.b[0])}&&vW.x<${gl(CUT.b[1])})) discard; }
         vec3 Vd=cameraPosition-vW; float dist=length(Vd); Vd/=dist; vec3 N=normalize(vN),R=vec3(vD.x,0.,vD.y),F=vec3(vD.y,0.,-vD.x);
         float s=vS.x,d=vS.y,zone=vS.z; bool two=vE.x<.5,uni=two&&vE.x>.1; float hw=vG.w; bool pad=zone>.1&&zone<.5,city=vG.x>1.5; float so=pad?-9.:zone>1.5?d:((two&&d>0.)?d:-d)-hw;
-        vec3 mac=texture2D(tMacro,vec2(d,s)/32.).rgb,mb=texture2D(tMacro,vec2(d,s)/7.5+.37).rgb;
+        bool jln=zone<.5&&city; float sm_=jln?s*.375:s; vec3 mac=texture2D(tMacro,vec2(d,sm_)/32.).rgb,mb=texture2D(tMacro,vec2(d,jln?s*.21875:s)/7.5+.37).rgb; /* on a street everything is drawn out along the way people drive */
         float nl=hw>5.?two?4.:3.:2.,ax2=abs(mod(d+hw-.475,(hw*2.-.95)/nl)-(hw-.475)/nl); vec3 c=vec3(.2); float ro=.9,wat=0.,ao=1.; vec2 nn=vec2(0.);
         if(zone>1.5) land(s,d,mac,mb,dist,c,ro,nn,wat);
         else if(zone>.5){ // kerb and median
@@ -73,12 +73,12 @@ export function groundMaterial(t) {
           vec3 l; float r2; vec2 n2; float w2; land(s,d+6.,mac,mb,dist,l,r2,n2,w2); if(!city) l=mix(l,texture2D(tDirt,vec2(d,s)*.25).rgb*.62,smoothstep(.35,.7,mac.r));
           float in_=smoothstep(.36,.40,d); c=mix(kb,l,in_); ro=.86; nn=n2*in_; }
         else {
-          vec3 me=mac,mf=mb; if(two&&d>0.){ me=texture2D(tMacro,vec2(-d,s)/32.).rgb; mf=texture2D(tMacro,vec2(-d,s)/7.5+.37).rgb; } // mirrored, so the edge meets the far shoulder
+          vec3 me=mac,mf=mb; if(two&&d>0.){ me=texture2D(tMacro,vec2(-d,sm_)/32.).rgb; mf=texture2D(tMacro,vec2(-d,jln?s*.21875:s)/7.5+.37).rgb; } // mirrored, so the edge meets the far shoulder
           float hd=city?1.6:vG.x*.8; float n=((me.r-.5)*1.15+(mf.r-.5)*.75)*(1.-hd*.75); float edge=city?clamp(so/max(fwidth(so),.002)+.5,0.,1.):smoothstep(-.10,.42-.34*hd,so+n*.62);
-          if(edge<.999){ vec2 uv=vec2(d,s)/3.; float sm=city?vD.z:0.; vec3 as=mix(texture2D(tAsp,uv,7.).rgb,texture2D(tAsp,uv).rgb,city?mix(.50,.24,sm):1.); vec3 an=texture2D(tAspN,uv).xyz; float x=abs(d),fr=vE.z; float lw=(hw*2.-.95)/nl; float ax=abs(mod(d+hw-.475,lw)-lw*.5);
-            as*=mix(1.05,.86,fr)*(city?mix(vec3(1.06,1.02,.945),vec3(1.06,1.07,1.085),sm):vec3(1.03,.985,.985)); as*=mix(.80+.40*mac.r,.93+.14*mac.r,fr); float tr=pad?.25:exp(-sq((ax-.80)/.30)); as*=1.-.15*tr; as*=1.-(pad?.05:.18)*exp(-sq(ax/.30))*(.35+mb.r); as+=vec3(.022,.021,.020)*smoothstep(.58,.80,texture2D(tMacro,vec2(d*.42,s*.030)).r)*(.4+as.r*6.)*fr; // pale scuffs drawn out by traffic
+          if(edge<.999){ vec2 uv=vec2(d,s)/3.; float sm=city?vD.z:0.; vec3 as=mix(texture2D(tAsp,uv,7.).rgb,texture2D(tAsp,uv).rgb,city?mix(.36,.24,sm):1.); vec3 an=texture2D(tAspN,uv).xyz; float x=abs(d),fr=vE.z; float lw=(hw*2.-.95)/nl; float ax=abs(mod(d+hw-.475,lw)-lw*.5);
+            as*=mix(1.05,.86,fr)*(city?mix(vec3(1.37,1.28,1.10),vec3(1.12,1.12,1.11),sm):vec3(1.03,.985,.985)); as*=mix(city?.88+.24*mac.r:.80+.40*mac.r,.93+.14*mac.r,fr); float tr=pad?.25:exp(-sq((ax-.80)/.30)); as*=1.-.15*tr; as*=1.-(pad?.05:.18)*exp(-sq(ax/.30))*(.35+mb.r); as+=vec3(.022,.021,.020)*smoothstep(.58,.80,texture2D(tMacro,vec2(d*.42,s*.030)).r)*(.4+as.r*6.)*fr; // pale scuffs drawn out by traffic
             if(pad&&vB.w>.01) as=mix(as,(dot(as,vec3(.36))*.62+.105)*vec3(1.07,1.,.885)*(.86+.28*mac.r),vB.w); // the pale old surface of the roundabout
-            float pt=mac.b*step(x,hw)*(1.-.75*fr); as=mix(as,as*mix(.52,.90,fr)+.004,pt*.8); as*=1.-.62*mac.g*(1.-.7*pt)*(1.-.85*fr);
+            float pt=mac.b*step(x,hw)*(1.-.75*fr)*(city?.22:1.); as=mix(as,as*mix(.52,.90,fr)+.004,pt*.8); as*=1.-(city?.40:.62)*mac.g*(1.-.7*pt)*(1.-.85*fr); if(jln&&!pad){ vec2 pi=vec2(floor((d+hw-.475)/lw),floor(s/40.)); float ph=hash(pi+floor(hw*4.+.5)); if(ph<.24){ float L_=2.4+8.*fract(ph*57.),u=fract(s/40.)*40.-1.-fract(ph*311.)*(37.-L_),e=min(min(u,L_-u),lw*.5-.14-ax),wf=max(max(fwidth(s),fwidth(d)),.004),in_=clamp(e/wf+.5,0.,1.); as*=mix(1.,ph<.15?.76+.06*mb.r:1.10,in_)*(1.-.30*(1.-smoothstep(.012,.03+wf,abs(e)))); } } /* patched where the road was opened up */
             ro=mix(.90,an.z,mix(.7,.30,fr))-.06*tr-.02*fr; nn=(an.xy*2.-1.)*(1.-.35*tr)*.9*(1.-.5*sm);
             if(vE.y>.5){ // rigid pavement: bays of five metres, tar in the joints
               vec2 id=vec2(floor(s/5.),floor(d/4.25)); float h=hash(id+1.),ws=max(fwidth(s),.004),wd=max(fwidth(d),.003); vec3 k=mix(vec3(.300,.268,.225),vec3(.400,.362,.308),h*.55+mac.r*.55)*(.84+.32*mb.r); if(city) k*=vec3(.70,.755,.83); k*=.90+.22*texture2D(tDirt,vec2(d,s)*.25).r; k*=1.-.26*tr*(.6+mb.r*.8); k*=1.-.22*exp(-sq(ax/.35));
