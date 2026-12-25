@@ -6,6 +6,7 @@ import { wrap } from './net.js';
 import { JN as J } from './sosok.js';
 import { JARI, keluar } from './bandul.js';
 import { nyala } from './nyala.js';
+import { uWar } from './cahaya.js';
 
 const NN = V3(), P1 = V3(), P2 = V3(), D = V3(), acak = (a, b) => a + Math.random() * (b - a);
 // what each of them does: from his body, from his balance, how heavy, how far it sends him. naik: up into the air with him, bumi: and down on the ground
@@ -15,6 +16,7 @@ export const DAYA_H = {
 // by when he has to stand where he means to stand: until then he is on his way there, both feet off the ground
 const SAMPAI = { gebuk: .14, sapu: .20, angkat: .12, gasing: .80, banting: .44, lontar: .20, jemput: .82 }, URUT = [['gebuk', 'sapu'], ['sapu', 'gebuk'], ['angkat'], ['gasing'], ['banting']];
 
+const K_ = (G, w) => G.bintang.mulai(1, w.x - G.O.x, w.y - G.O.y, w.z - G.O.z, w.hd, .7);
 export const HELM = {
   // ---- which one is next: a row that builds up, blow by blow, and ends with the sky or the ground
   rantai(a) {
@@ -80,13 +82,13 @@ export const HELM = {
 
   // ---- thrown, and after it
   lepasH() {
-    const A = this.aku, K = this.K, q = A.sj, T_ = this.target, O = this.O; if (!q?.B) return; const B = q.B; A.sj = null; A.tuju = null; q.st = 'luncur'; const w = this.wp = { f: 1, t: 0, q, T_: T_?.hidup ? T_ : null, x: 0, y: 0, z: 0, x0: B.c.x, y0: B.c.y, z0: B.c.z, hd: A.hd, gaib: 0, put: 0 }; if (w.T_) this.incarH(w); else { let l = 7; while (l > 1.2 && K.T.d(A.x + Math.sin(A.hd) * l, A.z - Math.cos(A.hd) * l) < .5) l -= .4; w.x = A.x + Math.sin(A.hd) * l; w.z = A.z - Math.cos(A.hd) * l; w.y = K.T.h(w.x, w.z) + 1.7; }
+    const A = this.aku, K = this.K, q = A.sj, T_ = this.target, O = this.O; if (!q?.B) return; const B = q.B; uWar.value.w = 0; A.sj = null; A.tuju = null; q.st = 'luncur'; const w = this.wp = { f: 1, t: 0, q, T_: T_?.hidup ? T_ : null, x: 0, y: 0, z: 0, x0: B.c.x, y0: B.c.y, z0: B.c.z, hd: A.hd, gaib: 0, put: 0 }; if (w.T_) this.incarH(w); else { let l = 7; while (l > 1.2 && K.T.d(A.x + Math.sin(A.hd) * l, A.z - Math.cos(A.hd) * l) < .5) l -= .4; w.x = A.x + Math.sin(A.hd) * l; w.z = A.z - Math.cos(A.hd) * l; w.y = K.T.h(w.x, w.z) + 1.7; }
     this.snd.ayun?.(1.5, 0); this.snd.lempar?.(); this.sabitku = this.sabit.mulai(this); K.kam.hentak(-.02, 3, 0); this.bintang.mulai(3, B.c.x - O.x, B.c.y - O.y, B.c.z - O.z, A.hd, .42);
   },
   incarH(w) { const p = w.T_.p, j = p.P.P[J.sp2]; w.x = p.x + j.x * p.sc; w.y = p.y + j.y * p.sc; w.z = p.z + j.z * p.sc; },
   // it flies, hits, and jumps up over him
   langkahWarp(dt) {
-    const w = this.wp; if (!w || dt <= 0) return; const q = w.q, B = q.B, c = B.c, A = this.aku; w.t += dt; w.put += dt; const kejar = (v, tiba) => { D.set(w.x - c.x, w.y - c.y, w.z - c.z); const l = D.length(), s = v * dt; B.v.copy(D).multiplyScalar(v / Math.max(l, 1e-3)); if (s >= l - tiba) { c.set(w.x, w.y, w.z).addScaledVector(D, -tiba / Math.max(l, 1e-3)); return true; } c.addScaledVector(D, s / l); return false; };
+    const w = this.wp; if (!w || dt <= 0) return; if (w.tri) { this.langkahTri(dt, w); return; } const q = w.q, B = q.B, c = B.c, A = this.aku; w.t += dt; w.put += dt; const kejar = (v, tiba) => { D.set(w.x - c.x, w.y - c.y, w.z - c.z); const l = D.length(), s = v * dt; B.v.copy(D).multiplyScalar(v / Math.max(l, 1e-3)); if (s >= l - tiba) { c.set(w.x, w.y, w.z).addScaledVector(D, -tiba / Math.max(l, 1e-3)); return true; } c.addScaledVector(D, s / l); return false; };
     if (w.f === 1) { if (w.T_?.hidup) this.incarH(w); const n = Math.max(1, Math.ceil(dt / .008)); let kena = false; for (let i = 0; i < n && !kena; i++) { const s = dt; dt = s / n; kena = kejar(31, w.T_ ? .24 : .02); dt = s; const k = B.J.pop(), up = .20; k.h.copy(c); k.h.y -= up; k.c.copy(c); k.c.y += up; B.J.unshift(k); B.nj++; } const a = w.put * 34; B.u.set(Math.sin(w.hd) * Math.cos(a), Math.sin(a), -Math.cos(w.hd) * Math.cos(a));
       if (kena) { w.f = 2; w.t = 0; this.sabit.lepas(this.sabitku); this.sabitku = null; if (w.T_?.hidup && !(w.T_.kebal > 0) && w.T_.st !== 'elak') { w.T_.tH = 9; this.nKena = 0; this.hantam(w.T_, { d: 'lontar' }, c, D.copy(B.v)); if (w.T_.st !== 'melayang' && w.T_.hidup && w.T_.st !== 'tangkis' && !w.T_.bos) w.T_.layang?.({ k: 1, naik: 4.4, dor: .2 }, Math.sin(w.hd), -Math.cos(w.hd)); } w.x0 = c.x; w.y0 = c.y; w.z0 = c.z; const g = this.K.T.h(c.x, c.z); w.x = c.x - Math.sin(w.hd) * (w.T_ ? .30 : 0); w.z = c.z + Math.cos(w.hd) * (w.T_ ? .30 : 0); w.y = Math.max(g + 2.05, Math.min(g + 2.75, c.y + 1.0)); } }
     else if (w.f === 2) { const u = clamp(w.t / .13, 0, 1), e = 1 - (1 - u) ** 2.4; c.set(lerp(w.x0, w.x, e), lerp(w.y0, w.y, e), lerp(w.z0, w.z, e)); const a = w.put * 20; B.u.set(Math.cos(w.hd) * Math.sin(a), Math.cos(a), Math.sin(w.hd) * Math.sin(a)); B.v.set(0, 1, 0); }
@@ -109,7 +111,21 @@ export const HELM = {
   },
   // called once a picture, after every body stands as it will be seen
   cahayaH(dt) { const O = this.O, B = this.aku.sj?.B || this.wp?.q.B; if (this.sabitku && B) this.sabit.ikut(this.sabitku, B, O, this.wp ? 0 : this.aku.nd?.b ? .34 : .24); if (this.baruM && !--this.baruM) { const A = this.aku; this.bayang(.13, .12, .5); this.serpih.mulai(A.P.P, A.x - O.x, A.y - O.y, A.z - O.z, A.x - O.x - Math.sin(A.hd) * 1.6, A.y + 1.9 - O.y, A.z - O.z + Math.cos(A.hd) * 1.6, .20, 1); } { const d1 = Math.min(.05, dt / Math.max(.35, this.K.lk || 1)); this.sabit.step(dt); this.bintang.step(d1); this.hantu.step(dt); this.serpih.step(dt); } },
+  // ---- the long one, thrown: it flies like what it is, stays in whatever it hits, and there he is with both hands on it and tears it up out of him
+  lemparP(th) { const A = this.aku; this.calon = null; A.main('lemparT', { masuk: [.07, .10, 1.8], laju: 1.5, belok: 18, cermin: false }); A.mau = th; this.st = 'lempar'; this.stT = 0; },
+  lepasP() {
+    const A = this.aku, K = this.K, q = A.sj, T_ = this.target, S = this.skA; if (!q || !S) return; A.sj = null; q.st = 'gaib'; q.gaib = 1; const w = this.wp = { tri: 1, f: 1, t: 0, put: 0, q, T_: T_?.hidup ? T_ : null, c: A.gC.clone(), D: A.gD.clone(), hd: T_?.hidup ? Math.atan2(T_.p.x - A.x, -(T_.p.z - A.z)) : A.hd, x: 0, y: 0, z: 0, gaib: 0 }; if (w.T_) this.incarH(w); else { let l = 7; while (l > 1.2 && K.T.d(A.x + Math.sin(A.hd) * l, A.z - Math.cos(A.hd) * l) < .5) l -= .4; w.x = A.x + Math.sin(A.hd) * l; w.z = A.z - Math.cos(A.hd) * l; w.y = K.T.h(w.x, w.z) + .7; }
+    uWar.value.w = 1; S.lemparan = w; S.bunyi('lempar'); S.tetes(w.c.x, w.c.y, w.c.z, .4, { v: [2, 6] }); K.kam.hentak(-.03, 4, 0); this.snd.ayun?.(1.5, 0);
+  },
+  langkahTri(dt, w) {
+    w.t += dt; w.put += dt; const c = w.c; if (w.f === 1) {
+      if (w.T_?.hidup) this.incarH(w); D.set(w.x - c.x, w.y - c.y, w.z - c.z); const l = D.length(), s = 38 * dt; w.D.copy(D).divideScalar(Math.max(l, 1e-3)); if (s < l - .55) c.addScaledVector(w.D, s); else { c.set(w.x, w.y, w.z).addScaledVector(w.D, -.55); w.f = 2; w.t = 0; const m = w.T_, S = this.skA, ux = Math.sin(w.hd), uz = -Math.cos(w.hd); S.cipratan('sayap', w.x, w.y - 1.1, w.z, w.hd, .75, { laju: 1.7, vx: ux * 3, vz: uz * 3 }); S.tetes(w.x, w.y, w.z, .8, { arah: w.hd, busur: 2.2, v: [2, 9], up: [0, 4] }); S.bunyi('cipak'); this.guncang(.45); K_(this, w); if (m?.hidup && !(m.kebal > 0) && m.st !== 'elak') { this.nKena = 0; this.sjK = w.q; this.kenaDia(m, null, { l: 24 * (w.q.kuat || 1), s: 38, k: 1.35, sisi: 0, atas: .5, dor: .5 }, 1, ux, uz, w.x, w.y, w.z, 1); this.sjK = null; } } }
+    if (!w.gaib && w.put > .05) this.sirna(w); if (w.f === 2 && w.gaib && w.t > .06 && w.put > .16) this.munculTri(w);
+  },
+  munculTri(w) {
+    const A = this.aku, K = this.K, O = this.O, q = w.q, S = this.skA, m = w.T_?.hidup ? w.T_ : null, hd = w.hd, r = m ? 1.35 : .5; let x = w.x - Math.sin(hd) * r, z = w.z + Math.cos(hd) * r; if (m) { x = m.p.x - Math.sin(hd) * r; z = m.p.z + Math.cos(hd) * r; } this.wp = null; S.lemparan = null; const y = K.T.soft(x, z); A.x = x; A.z = z; A.hd = A.mau = hd; A.px = A.pz = A.vx = A.vz = 0; A.pasang = 1; A.L.n = 0; A.L.t = 1e9; A.lom = null; A.ap = 0; A.y = y; K.taruh(x, z); K.y = y; K.hd = hd; K.gaib = 0; A.sj = q; q.st = 'tangan'; q.gaib = 0; q.simp = 0; for (const p of this.L_) p.tH = 9; this.st = 'bebas'; this.stT = 0; if (m) this.target = m; const n = this.jurus.n[m ? 'tri4.0' : 'tri3.0']; this.calon = { apa: 'pukul', e: { n, t: Math.max(n.mulai, n.hit - .19), m: 0 } }; this.pukul('pukul'); A.baru = [.01, .01]; nyala(A, 'warpA'); this.baruM = 2; this.bintang.mulai(3, w.x - O.x, w.y - O.y, w.z - O.z, hd, .6); S.tetes(w.c.x, w.c.y, w.c.z, .6, { v: [.5, 4] }); this.snd.muncul?.(); this.pelan(.32, .12); K.kam.hentak(-.03, -6, .02); K.buzz?.(18);
+  },
   // wherever he was with it: it is in his hand again
-  pulangH() { const w = this.wp; if (!w) return; this.wp = null; this.K.gaib = 0; this.aku.sj = w.q; w.q.st = 'tangan'; w.q.B.ada = 0; if (this.sabitku) { this.sabit.lepas(this.sabitku); this.sabitku = null; } },
+  pulangH() { const w = this.wp; if (!w) return; this.wp = null; this.K.gaib = 0; this.aku.sj = w.q; w.q.st = 'tangan'; w.q.gaib = 0; if (this.skA) this.skA.lemparan = null; if (w.q.B) w.q.B.ada = 0; if (this.sabitku) { this.sabit.lepas(this.sabitku); this.sabitku = null; } },
 };
 void wrap; void acak; void P2;

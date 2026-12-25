@@ -14,7 +14,7 @@ export const SENJATA = {
   balok: { n: 'balok kayu', s: 2, depan: .80, belakang: .32, r: .035, l: 1.05, awet: 12, bunyi: 'kayu', kg: 2.4 }, kursi: { n: 'kursi plastik', s: 2, depan: .80, belakang: .04, r: .19, l: .9, awet: 4, bunyi: 'plastik', kg: 2.0 },
   sapu: { n: 'sapu', s: 3, depan: .98, belakang: .46, r: .02, l: .74, awet: 9, bunyi: 'kayu', kg: .7 }, bambu: { n: 'bambu', s: 3, depan: 1.12, belakang: .58, r: .022, l: .9, awet: 14, bunyi: 'kayu', kg: 1.2 },
   // what the champions carry, and whoever has won it from them: never breaks, is never lost
-  trisula: { n: 'trisula', s: 3, pusaka: 'air', kuda: 'kudaT', jaga: 'jagaT', depan: 1.51, belakang: 1.06, r: .022, l: 1, awet: 1e9, bunyi: 'besi', kg: 2.6 },
+  trisula: { n: 'trisula', s: 3, pusaka: 'air', jurus: 'tri', kuda: 'kudaT', jaga: 'jagaT', depan: 1.51, belakang: 1.06, r: .022, l: 1, awet: 1e9, bunyi: 'besi', kg: 2.6 },
   potongan: { n: '', s: 0, depan: .22, belakang: .22, r: .02, l: 0, awet: 0, bunyi: 'kayu', kg: .4 }, pecahan: { n: '', s: 0, depan: .12, belakang: .12, r: .02, l: 0, awet: 0, bunyi: 'plastik', kg: .2 },
 };
 const WARNA = { helmku: [0x1fae4b], helm: [0x16181b, 0xd8d6cf, 0x9c1f1c, 0x1f3f7a], kursi: [0xb8231f, 0x1f4fa3, 0x1f7d43, 0xc9551b], sapu: [0x1d7f8c, 0xb52a4a, 0x2f7d3a], pecahan: [0xb8231f, 0x1f4fa3, 0x1f7d43, 0xc9551b], potongan: [0xb08a55, 0xa9a65a] }, linear = h => [16, 8, 0].map(s => { const x = (h >> s & 255) / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });

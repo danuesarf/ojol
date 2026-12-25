@@ -74,12 +74,14 @@ export class Bintang {
 }
 
 // ---- what is left of him: his own shape, glowing at the edges, falling apart into dots
+// what he turns into when he comes apart: green by himself, with something else in his hand the colour of that (w: how much of it)
+export const uWar = { value: new T.Vector4(.16, .62, 1, 0) };
 export class Hantu {
   constructor(gfx, bentuk, most = 4) {
     const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'aX', 'aJ']) g.setAttribute(k, bentuk.attributes[k]); g.setIndex(bentuk.index); g.boundingSphere = BESAR; this.L = []; this.i = 0;
     for (let i = 0; i < most; i++) {
-      const u = { uRg: { value: new Float32Array(NJ * 12) }, uA: { value: new T.Vector4(0, 0, 0, 0) } }, m = jala(g, 'hantu', u, `attribute vec4 aX; ${RIG} ${VAR} varying vec3 vN,vQ; void main(){ vec4 q=vec4(position,1.); vec3 n=normal; rig_(q,n); vQ=position; vec3 p=(modelMatrix*vec4(q.xyz,1.)).xyz; vN=n; ${SAMA} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-        `uniform vec4 uA; varying vec3 vN,vQ; void main(){ float k=uA.x; vec3 v=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.6),n=hash(floor(vQ.xy*vec2(34.,26.))+floor(vQ.z*30.)*7.); if(n>k*1.35) discard; ${KUAT} vec3 c=mix(mix(vec3(.10,.95,.42),vec3(.62,1.,.18),uA.y),vec3(1.),f*.8+smoothstep(.16,.0,k*1.35-n)*.6); float a=(uA.z+(1.-uA.z)*f)*min(1.,k*1.6)*uA.w; if(a<.004) discard;
+      const u = { uRg: { value: new Float32Array(NJ * 12) }, uA: { value: new T.Vector4(0, 0, 0, 0) }, uWar }, m = jala(g, 'hantu', u, `attribute vec4 aX; ${RIG} ${VAR} varying vec3 vN,vQ; void main(){ vec4 q=vec4(position,1.); vec3 n=normal; rig_(q,n); vQ=position; vec3 p=(modelMatrix*vec4(q.xyz,1.)).xyz; vN=n; ${SAMA} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+        `uniform vec4 uA,uWar; varying vec3 vN,vQ; void main(){ float k=uA.x; vec3 v=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.6),n=hash(floor(vQ.xy*vec2(34.,26.))+floor(vQ.z*30.)*7.); if(n>k*1.35) discard; ${KUAT} vec3 c=mix(mix(mix(vec3(.10,.95,.42),vec3(.62,1.,.18),uA.y),uWar.xyz,uWar.w),vec3(1.),f*.8+smoothstep(.16,.0,k*1.35-n)*.6); float a=(uA.z+(1.-uA.z)*f)*min(1.,k*1.6)*uA.w; if(a<.004) discard;
           #ifdef SAFE
             gl_FragColor=vec4(c*a*kuat*.62,a*.72);
           #else
@@ -102,11 +104,11 @@ export class Serpih {
   constructor(gfx, most = 2) {
     const r = dadu(23), tul = [...Array(NJ).keys()].filter(j => j && ![9, 17, 13, 21].includes(j)), g = kartu(SM, () => { const j = tul[Math.floor(r() * tul.length)]; return [j + .1, UP[j] + .1, r(), r(), r()]; }); this.L = []; this.i = 0;
     for (let i = 0; i < most; i++) {
-      const J = Array.from({ length: NJ }, () => new T.Vector4()), u = { uJ: { value: J }, uE: { value: new T.Vector4() }, uT: { value: new T.Vector4(9, .2, 0, 0) } }, m = jala(g, 'serpih', u, `attribute vec4 aS; uniform vec4 uJ[${NJ}],uE,uT; ${VAR} varying vec4 vE;
+      const J = Array.from({ length: NJ }, () => new T.Vector4()), u = { uJ: { value: J }, uE: { value: new T.Vector4() }, uT: { value: new T.Vector4(9, .2, 0, 0) }, uWar }, m = jala(g, 'serpih', u, `attribute vec4 aS; uniform vec4 uJ[${NJ}],uE,uT; ${VAR} varying vec4 vE;
         void main(){ int i=int(aS.x),k=int(aS.y); float r1=aS.z,r2=aS.w,r3=position.z,an=6.2831*fract(r1*7.3+r2),t=uT.x/uT.y; vec3 s=mix(uJ[i].xyz,uJ[k].xyz,r1)+vec3(cos(an),r3*1.6-.8,sin(an))*.075,e=uE.xyz+vec3(cos(an*3.),r2*2.-1.,sin(an*3.))*.16*r3; float u=clamp((t-.42*r2)/.58,0.,1.); if(uT.z>.5) u=1.-clamp((t-.30*r2)/.62,0.,1.);
           float q=u*u*(1.6-.6*u); vec3 d=e-s; float l=max(length(d),.001); d/=l; vec3 w=normalize(cross(d,vec3(.13,1.,.21))),v=cross(w,d); float swl=sin(3.1416*u)*(.10+.34*r3)*min(1.,l*.6); vec3 p=s+d*l*q+(w*cos(an+u*5.)+v*sin(an+u*5.))*swl,z=normalize(p-cameraPosition),n=normalize(cross(d,z));
           float g=(.010+.020*r3)*(1.-.4*u),ln=g*(1.2+22.*u*(1.-u)*min(1.6,l*.5)); p+=n*position.x*g+d*position.y*ln; float a=uT.z>.5?smoothstep(0.,.10,1.-u)*step(.001,u+.02):step(.0,t-.42*r2)*(1.-smoothstep(.86,1.,u)); vE=vec4(position.xy,r2,a*step(uT.x,uT.y*1.02)); ${SAMA} gl_Position=vE.w>.003?projectionMatrix*viewMatrix*vec4(p,1.):vec4(0.,0.,-9.,1.); }`,
-        `varying vec4 vE; void main(){ float a=vE.w*step(abs(vE.x)+abs(vE.y)*.92,1.); if(a<.01) discard; ${KUAT} vec3 c=mix(vec3(1.),mix(vec3(.45,1.,.30),vec3(1.,.72,.18),step(.80,vE.z)),smoothstep(.0,.8,abs(vE.x)+abs(vE.y)*.6)); gl_FragColor=vec4(c*a*kuat,a*.9); }`, 66); gfx.scene.add(m); this.L.push({ m, u, J, t: 9 });
+        `uniform vec4 uWar; varying vec4 vE; void main(){ float a=vE.w*step(abs(vE.x)+abs(vE.y)*.92,1.); if(a<.01) discard; ${KUAT} vec3 c=mix(vec3(1.),mix(mix(vec3(.45,1.,.30),vec3(1.,.72,.18),step(.80,vE.z)),uWar.xyz,uWar.w),smoothstep(.0,.8,abs(vE.x)+abs(vE.y)*.6)); gl_FragColor=vec4(c*a*kuat,a*.9); }`, 66); gfx.scene.add(m); this.L.push({ m, u, J, t: 9 });
     }
   }
   get meshes() { return this.L.map(q => q.m); }

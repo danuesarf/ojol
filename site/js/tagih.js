@@ -41,7 +41,7 @@ export class Tagih {
   get pegang() { return this.st === 'cegat' || this.st === 'gelap'; }
   get laga() { return this.kaki.laga; }
   // everything the scene needs, long before it is needed
-  siapkan() { if (this.sp) return; this.sp = 1; const K = this.kaki; K.load().then(async () => { for (let i = 0; i < 400 && !K.laga; i++) await new Promise(f => setTimeout(f, 250)); K.laga?.load(); }); this.shouts.load2(); }
+  siapkan() { if (this.sp) return; this.sp = 1; const K = this.kaki; K.load().then(async () => { for (let i = 0; i < 400 && !K.laga; i++) await new Promise(f => setTimeout(f, 250)); await K.laga?.load(); await K.laga?.bekal(); }).catch(() => { }); this.shouts.load2(); }
 
   // ---- the way he came, so that they can follow it
   catat() { const R = this.game.rider, J = this.J, l = J[J.length - 1]; if (this.kaki.on) return; const d = l ? Math.hypot(R.x - l.x, R.z - l.z) : 0; if (l && d > 25) J.length = 0; if (l && J.length && d < .9) return; J.push({ x: R.x, z: R.z, y: R.y || 0, th: l && J.length ? Math.atan2(R.x - l.x, l.z - R.z) : R.hd, s: l && J.length ? l.s + d : 0 }); if (J.length > 190) J.splice(0, 40); }

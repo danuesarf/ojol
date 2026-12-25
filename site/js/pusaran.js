@@ -13,7 +13,7 @@ export class Pusaran {
   get jalan() { return this.t >= 0; }
   mulai(x, y, z, yaw = 0) { this.O = { x, y, z, yaw }; this.t = 0; this.lalu = -1; }
   tick(dt) {
-    if (this.t < 0) return; const { x, y, z, yaw } = this.O, { tabur: T, cincin: C, layar: L } = this.K, a = this.lalu, t = this.t; this.lalu = t; this.t += dt; const kini = q => a < q && t >= q;
+    if (this.t < 0) return; dt *= this.laju || 1; const { x, y, z, yaw } = this.O, { tabur: T, cincin: C, layar: L } = this.K, a = this.lalu, t = this.t; this.lalu = t; this.t += dt; const kini = q => a < q && t >= q;
     this.air.taruh(t, x, y, z, yaw, 1, t > PECAH + .12 ? Math.max(0, 1 - (t - PECAH - .12) / .62) : 1, Math.max(L.kini, .72));
     if (kini(0)) { L.kilas(x, y + 1.1, z, 4.2, BIRU, 2.6, .34); T.mulai('sinar', x, y + 1.1, z, { n: .3, v: [9, 26], up: [-4, 9], g: 0, seret: 5, sz: [.008, .022], ulur: .045, umur: .26, warna: [[.9, .97, 1], [.3, .75, 1]] }); T.mulai('tetes', x, y, z, { r: [.1, .7], h: [.5, 1.5], v: [3, 13], up: [1, 8], sz: [.014, .05], ulur: .014, umur: 1.0, seret: .9, lantai: y }); C.mulai(0, x, y, z, { r: [.3, 6.2], lebar: 1.7, tinggi: .34, umur: .55, warna: AIR_, a: .9 }); C.mulai(2, x, y, z, { r: [0, 7.5], umur: 11, terang: 1.1, a: .8, warna: [[0, 0, 0], [.035, .045, .05]] }); this.K.guncang?.(.75); }
     if (kini(.5)) { T.mulai('tetes', x, y, z, { r: [2.1, 2.8], h: [0, .3], v: [.8, 4.4], up: [2.2, 7.5], pusar: 3.2, sz: [.014, .05], ulur: .014, umur: 1.0, jeda: .55, terus: PECAH - .5, lantai: y }); T.mulai('kabut', x, y, z, { n: .32, r: [1.9, 3.3], h: [.1, .8], v: [.4, 2.0], up: [.2, 1.0], g: 0, seret: 1.2, pusar: 2.4, sz: [.8, 1.8], umur: 1.0, jeda: .9, terus: PECAH - .5, a: .30 }); this.K.guncang?.(.5); }
