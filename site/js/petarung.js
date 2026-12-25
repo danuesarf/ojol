@@ -96,7 +96,7 @@ export class Petarung {
 
   // ---- what he has in his hands goes where they go: with the right one alone, or, for something big, through both of them. gC, gD: the middle of the grip and which way it points, in metres
   pegang(dt, fr = dt) {
-    const S = this.sj; if (!S) { this.du = 0; return; } const P = this.P, sc = this.sc; E4.copy(this.gC);
+    const S = this.sj; if (!S) { this.du = 0; return; } if (S.P) { /* nobody holds that one */ this.du = 0; if (!S.gaib) S.P.step(this, dt, fr, S); return; } const P = this.P, sc = this.sc; E4.copy(this.gC);
     // his wrist gives a little towards where it pulls, and no further than a wrist does
     if (S.B?.ada && !this.rebah && dt > 0) { const q = P.G[J.handR]; E1.subVectors(S.B.c, this.gC).normalize(); E2.set(0, -1, 0).applyQuaternion(q); const u = Math.acos(clamp(E1.dot(E2), -1, 1)); E3.crossVectors(E2, E1); const l = E3.length(); E3.multiplyScalar(l > 1e-3 ? Math.min(u * .8, .58) * smooth(3.0, 2.4, u) / l : 0); this.gW.lerp(E3, 1 - Math.exp(-20 * dt)); const w = this.gW.length(); if (w > .004) { Q1.setFromAxisAngle(E1.copy(this.gW).divideScalar(w), w); q.premultiply(Q1); P.q[J.handR].copy(P.G[J.foreR]).conjugate().multiply(q); } }
     const ambil = (j, s, C, D) => { const q = P.G[j]; C.set(.014 * s, -.086, -.024).applyQuaternion(q).add(P.P[j]); D.set(-.28 * s, .08, -.955).applyQuaternion(q); }; ambil(J.handR, 1, C1, D1); const dua = S.s.s > 1 && (this.nd ? this.nd.s > 1 : !this.c) && !this.rebah && !this.loko ? 1 : 0; this.du = damp(this.du, dua, 13, dt);

@@ -1,5 +1,6 @@
 // What he has won off the champions, and what he got for it. A piece of one of them is traded with the smith for the weapon it belongs to; every further piece makes that weapon keener
-export const PUSAKA = { air: { id: 'trisula', jawara: 'jawara_air', nama: 'Trisula', mustika: 'Mustika Air', siapa: 'Pawang Hujan', warna: '#7fd4ff', sakti: 'Pusaran' } };
+export const PUSAKA = { air: { id: 'trisula', jawara: 'jawara_air', nama: 'Trisula', mustika: 'Mustika Air', siapa: 'Pawang Hujan', warna: '#7fd4ff', sakti: 'Pusaran' },
+  surya: { id: 'cakra', jawara: 'jawara_surya', nama: 'Cakra', mustika: 'Mustika Surya', siapa: 'Dalang Gerhana', warna: '#ffb648', sakti: 'Gerhana' } };
 export const TAJAM = 5; // as keen as it gets
 export class Tas {
   constructor(store) { this.store = store; const d = store.get('tas', null) || {}; this.m = d.m || {}; this.s = d.s || {}; this.p = d.p && this.s[d.p] ? d.p : ''; }

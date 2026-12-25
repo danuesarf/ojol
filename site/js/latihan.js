@@ -6,7 +6,8 @@ import { PUSAKA, TAJAM } from './tas.js';
 
 const SIAPA = [['matel1'], ['matel1', 'matel2'], ['matel1', 'matel2', 'matel3']], TINGKAT = ['santai', 'biasa', 'galak', 'brutal'], pilih = L => L[Math.floor(Math.random() * L.length)];
 // the champions one can call out, and what one ought to know about them
-const BOS = [['jawara_air', 'Pawang Hujan', 'air', ['Lingkaran merah artinya minggir dulu.', 'Pukulin dia pas lagi manggil air, jurusnya gagal.', 'Kalau keangkat air, ketuk tombol terus biar lepas.', 'Pas airnya pecah, ngelak. Ombaknya nggak bisa ditangkis.']]];
+const BOS = [['jawara_air', 'Pawang Hujan', 'air', ['Lingkaran merah artinya minggir dulu.', 'Pukulin dia pas lagi manggil air, jurusnya gagal.', 'Kalau keangkat air, ketuk tombol terus biar lepas.', 'Pas airnya pecah, ngelak. Ombaknya nggak bisa ditangkis.']],
+  ['jawara_surya', 'Dalang Gerhana', 'surya', ['Pas mataharinya ketutup, lari dari lingkaran merahnya.', 'Sinarnya ngejar kamu, tapi pelan. Lari terus jangan berhenti.', 'Pukulin dia pas cakranya lagi naik, jurusnya gagal.', 'Sinar ungu itu yang terakhir. Habis itu meledak, menjauh atau ngelak.', 'Cakranya bisa ditangkis, nanti dia kepental.']]];
 const BAB = [
   ['Ketuk Pukul dan Tendang berkali-kali buat kombo', 'Klik kiri mukul, klik kanan nendang', (l, G) => G.kombo >= 4],
   ['Begitu tangannya berkilat putih, ketuk Tangkis', 'Begitu tangannya berkilat putih, tekan E buat nangkis', l => l.n.tangkis >= 2],

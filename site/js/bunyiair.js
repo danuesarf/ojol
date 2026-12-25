@@ -9,6 +9,7 @@ function gelembung(x, sr, t0, f, g, panjat = .8) { const d = .043 * f + .0014 * 
 const buih = (x, sr, n, W, f0, f1, g) => { const T = x.length / sr; for (let i = 0; i < n; i++) { const u = Math.random(), f = f0 * (f1 / f0) ** (u * u); gelembung(x, sr, W(Math.random()) * T, f, g * (.25 + .75 * Math.random()) * (f0 / f) ** .35, acak(.3, 1.6)); } return x; };
 // a blow in the pit of the stomach
 const dentum = (x, sr, t0, f0, f1, T, g) => { let p = 0; for (let i = Math.round(t0 * sr); i < x.length; i++) { const t = i / sr - t0; p += TAU * (f1 + (f0 - f1) * Math.exp(-t / .045)) / sr; x[i] += Math.sin(p) * Math.exp(-t / T) * Math.min(1, t * 700) * g; } return x; };
+export { kosong, rapi, angin, dentum, lunak, naik, acak };
 const lunak = (x, k) => { for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * k); return x; };
 export function* semua(sr) {
   { /* it comes up out of the ground and runs together */ const T = 1.75, x = kosong(sr, T); angin(x, sr, t => 260 + 900 * naik(0, 1.5, t) + 120 * Math.sin(t * 19), .55, t => .9 * naik(0, .9, t) * naik(1.75, 1.35, t)); angin(x, sr, t => 1500 + 2600 * naik(.2, 1.5, t) + 500 * Math.sin(t * 27 + 1), .7, t => .42 * naik(.2, 1.3, t) * naik(1.75, 1.45, t)); angin(x, sr, () => 95, .8, t => 1.6 * naik(0, .5, t) * naik(1.7, 1.2, t), 1); buih(x, sr, 150, u => .06 + .80 * u ** .7, 260, 2600, .55); yield ['airnaik', rapi(lunak(x, 1.1))]; }
