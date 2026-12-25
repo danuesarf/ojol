@@ -6,6 +6,7 @@ import { Batch, VA } from './kit.js';
 import { Sikap, lewat } from './sikap.js';
 import { JN as J, NJ, UP, bytes, pic, bentuk } from './sosok.js';
 import { Alat } from './alat.js';
+import { tenang } from './rantai.js';
 
 const DIR = new URL('../assets/', import.meta.url).href, TAU = Math.PI * 2;
 // which body goes with which of the townspeople
@@ -40,6 +41,7 @@ export class Gerak {
   constructor(d, rest) {
     this.n = d.n; this.len = d.len; this.t = d.t; this.rt = null; const R = this.R = new Float32Array(d.n * NJ * 12), A = new Int16Array(bytes(d.d).buffer), G = Array.from({ length: NJ }, () => new T.Quaternion()), P = Array.from({ length: NJ }, () => V3()), q = new T.Quaternion(), m = new T.Matrix4(); let o = 0, w = 0;
     for (let f = 0; f < d.n; f++) { const p = [A[o++] / 16000, A[o++] / 16000, A[o++] / 16000]; for (let j = 0; j < NJ; j++) { q.set(A[o++], A[o++], A[o++], A[o++]).normalize(); if (UP[j] < 0) { G[j].copy(q); P[j].set(...p); } else { G[j].copy(G[UP[j]]).multiply(q); P[j].set(rest[j][0] - rest[UP[j]][0], rest[j][1] - rest[UP[j]][1], rest[j][2] - rest[UP[j]][2]).applyQuaternion(G[UP[j]]).add(P[UP[j]]); } const e = m.makeRotationFromQuaternion(G[j]).elements, r = rest[j], c = [P[j].x, P[j].y, P[j].z]; for (let l = 0; l < 3; l++) { R[w++] = e[l]; R[w++] = e[4 + l]; R[w++] = e[8 + l]; R[w++] = c[l] - e[l] * r[0] - e[4 + l] * r[1] - e[8 + l] * r[2]; } } }
+    { /* as they were recorded they sway like ducks */ const S = new Sikap(rest.map(r => V3(...r))), N = NJ * 12; for (let f = 0; f < d.n; f++) { const Z = R.subarray(f * N, f * N + N); S.read(Z); tenang(S, 0, 0, 0, d.len ? 0 : 1).write(Z); } }
   }
   // the same smaller: every joint only part of the way from the middle of what it does
   kecil(out, k, amp) { const N = NJ * 12; if (!this.rt) { this.rt = new Float32Array(N); for (let i = 0; i < this.R.length; i++) this.rt[i % N] += this.R[i] / this.n; } for (let j = 0; j < N; j++) out[j] += this.rt[j] * k * (1 - amp); }

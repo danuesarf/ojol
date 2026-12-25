@@ -23,6 +23,10 @@ export class Jurus {
   }
   // how far he has come by then: x to the right, z backwards
   jalan(c, t, o) { const u = Math.max(0, Math.min(c.n - 1.001, t / c.T * (c.n - 1))), i = Math.floor(u), w = u - i, A = c.A, p = i * W, q = p + W; o.x = (A[p + 3] * (1 - w) + A[q + 3] * w) / 6000; o.z = (A[p + 4] * (1 - w) + A[q + 4] * w) / 6000; return o; }
+  // only joint j of it, as it is turned then
+  sendi(c, t, j, q, m) { const u = Math.max(0, Math.min(c.n - 1.001, t / c.T * (c.n - 1))), i = Math.floor(u), w = u - i, A = c.A, k = m ? CERMIN[j] : j, p = i * W + 5 + k * 4, r = p + W; a.set(A[p], A[p + 1], A[p + 2], A[p + 3]); b.set(A[r], A[r + 1], A[r + 2], A[r + 3]); if (a.dot(b) < 0) b.set(-b.x, -b.y, -b.z, -b.w); q.set(a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w, a.w + (b.w - a.w) * w).normalize(); if (m) q.set(q.x, -q.y, -q.z, q.w); return q; }
+  // which way what he holds in both hands points t seconds in, if that came along with it. hd: which way he faces
+  batang(c, t, o, hd, m) { const L = c.ev?.br; if (!L) return null; const n = L.length / 2, u = Math.max(0, Math.min(n - 1.001, t / c.T * (n - 1))), i = Math.floor(u), w = u - i, k = Math.PI / 180, y = (L[i * 2] * (1 - w) + L[i * 2 + 2] * w) * k * (m ? -1 : 1) + hd, p = (L[i * 2 + 1] * (1 - w) + L[i * 2 + 3] * w) * k; return o.set(Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)); }
   // how it stands t seconds in: into the stance S. o gets how far it has come by then. m: the same in a mirror, left for right
   ke(c, t, S, o, m) {
     const u = Math.max(0, Math.min(c.n - 1.001, t / c.T * (c.n - 1))), i = Math.floor(u), w = u - i, A = c.A, p = i * W, q = p + W; S.p.set((A[p] * (1 - w) + A[q] * w) / 12000, (A[p + 1] * (1 - w) + A[q + 1] * w) / 12000, (A[p + 2] * (1 - w) + A[q + 2] * w) / 12000); if (o) { o.x = (A[p + 3] * (1 - w) + A[q + 3] * w) / 6000; o.z = (A[p + 4] * (1 - w) + A[q + 4] * w) / 6000; }

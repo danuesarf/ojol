@@ -10,8 +10,9 @@ import { uWar } from './cahaya.js';
 
 const NN = V3(), P1 = V3(), P2 = V3(), D = V3(), acak = (a, b) => a + Math.random() * (b - a);
 // what each of them does: from his body, from his balance, how heavy, how far it sends him. naik: up into the air with him, bumi: and down on the ground
+// (one swing is one hit; as long as everything used to stand still for a tenth of a second at every blow the helmet often counted twice, and these numbers were smaller)
 export const DAYA_H = {
-  gebuk: { l: 22, s: 30, k: 1.38, dor: 1.6 }, sapu: { l: 18, s: 26, k: 1.24, dor: 1.9 }, angkat: { l: 24, s: 40, k: 1.5, dor: 2.7, naik: 5.6 }, gasing: { l: 13, s: 17, k: 1.08, dor: 1.4 }, gasingU: { l: 12, s: 15, k: 1.02, dor: .2, naik: 3.0, tahan: .86 }, banting: { l: 44, s: 74, k: 1.9, dor: 2.2, bumi: 1 }, lontar: { l: 16, s: 30, k: 1.28, dor: .7 },
+  gebuk: { l: 28, s: 38, k: 1.38, dor: 1.6 }, sapu: { l: 18, s: 26, k: 1.24, dor: 1.9 }, angkat: { l: 27, s: 44, k: 1.5, dor: 2.7, naik: 5.6 }, gasing: { l: 13, s: 17, k: 1.08, dor: 1.4 }, gasingU: { l: 12, s: 15, k: 1.02, dor: .2, naik: 3.0, tahan: .86 }, banting: { l: 74, s: 112, k: 1.9, dor: 2.2, bumi: 1 }, lontar: { l: 16, s: 30, k: 1.28, dor: .7 },
 };
 // by when he has to stand where he means to stand: until then he is on his way there, both feet off the ground
 const SAMPAI = { gebuk: .14, sapu: .20, angkat: .12, gasing: .80, banting: .44, lontar: .20, jemput: .82 }, URUT = [['gebuk', 'sapu'], ['sapu', 'gebuk'], ['angkat'], ['gasing'], ['banting']];

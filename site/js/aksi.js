@@ -11,6 +11,7 @@ import { T, V3, clamp, damp, lerp, smooth } from './gfx.js';
 import { wrap } from './net.js';
 import { Luruh } from './luruh.js';
 import { UP } from './sosok.js';
+import { tenang } from './rantai.js';
 
 const E1 = V3(), E2 = V3(), E3 = V3(), Q1 = new T.Quaternion(), JEJAK = [[2, 10, 11, 12], [3, 18, 19, 20]].map(([w, i, j, l]) => ({ w, i, j, l, p: V3(), q: new T.Quaternion() })); // both legs: limb, hip, knee, ankle, and where the walker has them
 
@@ -89,7 +90,7 @@ export class Aksi {
 
   // ---- once a picture, after he has been moved: what he looks like. S: the stance to fill, from the clip or from his walk
   sikap(P, dt) {
-    const K = this.K, x = K.x - K.x0, z = K.z - K.z0, L = this.L; this.akhir += dt; if (this.c) { K.J.ke(this.c, this.t, P, this.o, this.m); P.carry(this.th, x, K.y, z); } else { K.s.walk(); P.read(K.s.v.value); } this.condong = damp(this.condong, 0, 5.5, dt); const hidup = this.c || L.on || this.baru || this.condong > .01, kunci = hidup && !this.c; if (kunci) this.tapak(P); if (this.condong > .01 && !this.c) for (const [j, k] of [[0, .30], [1, .35], [2, .35], [4, -.25], [5, -.25]]) { Q1.setFromAxisAngle(E1.set(1, 0, 0), -this.condong * k); if (j) P.q[j].multiply(Q1); else P.q[0].multiply(Q1); } if (this.baru) { L.mulai(P, x, K.y, z, this.baru[0], this.baru[1], 9); this.baru = null; } const siul = K.panggil?.siul > 0; if (hidup || siul) { L.pakai(P, dt); P.run(); if (kunci) this.pijak(P); } L.ingat(P, x, K.y, z, dt); if (siul && !this.c) this.bersiul(P, K.panggil.siul); if (hidup || siul) P.write(K.s.v.value);
+    const K = this.K, x = K.x - K.x0, z = K.z - K.z0, L = this.L; this.akhir += dt; if (this.c) { K.J.ke(this.c, this.t, P, this.o, this.m); P.carry(this.th, x, K.y, z); } else { K.s.walk(); P.read(K.s.v.value); tenang(P, x, z, K.hd, 1 - smooth(.1, 1.0, K.v), K.udara ? 1 : .5); } this.condong = damp(this.condong, 0, 5.5, dt); const hidup = this.c || L.on || this.baru || this.condong > .01, kunci = hidup && !this.c; if (kunci) this.tapak(P); if (this.condong > .01 && !this.c) for (const [j, k] of [[0, .30], [1, .35], [2, .35], [4, -.25], [5, -.25]]) { Q1.setFromAxisAngle(E1.set(1, 0, 0), -this.condong * k); if (j) P.q[j].multiply(Q1); else P.q[0].multiply(Q1); } if (this.baru) { L.mulai(P, x, K.y, z, this.baru[0], this.baru[1], 9); this.baru = null; } const siul = K.panggil?.siul > 0; if (hidup || siul) { L.pakai(P, dt); P.run(); if (kunci) this.pijak(P); } L.ingat(P, x, K.y, z, dt); if (siul && !this.c) this.bersiul(P, K.panggil.siul); if (hidup || siul || !this.c) P.write(K.s.v.value);
   }
   // the same for a stance somebody else worked out (the leap onto the bike)
   susul(P, dt) { const K = this.K, x = K.x - K.x0, z = K.z - K.z0, L = this.L; if (this.baru) { L.mulai(P, x, K.y, z, this.baru[0], this.baru[1], 9); this.baru = null; } L.pakai(P, dt); P.run().write(K.s.v.value); L.ingat(P, x, K.y, z, dt); }
