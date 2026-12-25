@@ -94,7 +94,7 @@ export const HELM = {
     if (!w.gaib && w.put > .055) this.sirna(w); if (w.f === 2 && w.gaib && w.t > .085 && w.put > .17) this.muncul(w);
   },
   // his own shape stays behind for a moment. lama: how long, padat: how solid
-  bayang(lama, padat = .2, warna = 0) { const K = this.K, O = this.O; this.hantu?.cap(K.s.v.value, K.x0 - O.x, -O.y, K.z0 - O.z, lama, padat, warna); },
+  bayang(lama, padat = .2, warna = 0) { const K = this.K, O = this.O; this.hantu?.cap(K.s.v.value, K.x0 - O.x, -O.y, K.z0 - O.z, lama, padat, warna, K.gaib ? null : this.aku); },
   sirna(w) { const A = this.aku, K = this.K, O = this.O, P = A.P.P; w.gaib = 1; K.gaib = 1; this.bayang(.17, .10, .4); this.serpih.mulai(P, A.x - O.x, A.y - O.y, A.z - O.z, w.x - O.x, w.y - O.y + (w.f === 1 ? .9 : 0), w.z - O.z, .20); this.bintang.mulai(3, A.x - O.x, A.y + 1.1 - O.y, A.z - O.z, A.hd, .60); this.snd.sirna?.(); K.kam.hentak(0, 9, 0); K.buzz?.(10); this.st = 'warp'; },
   // there he is, one hand on the strap
   muncul(w) {

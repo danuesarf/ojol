@@ -79,7 +79,7 @@ export class Hantu {
     const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'aX', 'aJ']) g.setAttribute(k, bentuk.attributes[k]); g.setIndex(bentuk.index); g.boundingSphere = BESAR; this.L = []; this.i = 0;
     for (let i = 0; i < most; i++) {
       const u = { uRg: { value: new Float32Array(NJ * 12) }, uA: { value: new T.Vector4(0, 0, 0, 0) } }, m = jala(g, 'hantu', u, `attribute vec4 aX; ${RIG} ${VAR} varying vec3 vN,vQ; void main(){ vec4 q=vec4(position,1.); vec3 n=normal; rig_(q,n); vQ=position; vec3 p=(modelMatrix*vec4(q.xyz,1.)).xyz; vN=n; ${SAMA} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-        `uniform vec4 uA; varying vec3 vN,vQ; void main(){ float k=uA.x; vec3 v=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.6),n=hash(floor(vQ.xy*vec2(34.,26.))+floor(vQ.z*30.)*7.); if(n>k*1.35) discard; ${KUAT} vec3 c=mix(mix(vec3(.10,.95,.42),vec3(.62,1.,.18),uA.y),vec3(1.),f*.8+smoothstep(.16,.0,k*1.35-n)*.6); float a=(uA.z+(1.-uA.z)*f)*min(1.,k*1.6);
+        `uniform vec4 uA; varying vec3 vN,vQ; void main(){ float k=uA.x; vec3 v=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),v)),1.6),n=hash(floor(vQ.xy*vec2(34.,26.))+floor(vQ.z*30.)*7.); if(n>k*1.35) discard; ${KUAT} vec3 c=mix(mix(vec3(.10,.95,.42),vec3(.62,1.,.18),uA.y),vec3(1.),f*.8+smoothstep(.16,.0,k*1.35-n)*.6); float a=(uA.z+(1.-uA.z)*f)*min(1.,k*1.6)*uA.w; if(a<.004) discard;
           #ifdef SAFE
             gl_FragColor=vec4(c*a*kuat*.62,a*.72);
           #else
@@ -90,8 +90,9 @@ export class Hantu {
   }
   get meshes() { return this.L.map(q => q.m); }
   // R: his joints as they are now, x y z: where those are measured from. lama: how long he lingers, padat: how solid
-  cap(R, x, y, z, lama = .28, padat = .25, warna = 0) { const q = this.L[this.i = (this.i + 1) % this.L.length]; q.u.uRg.value.set(R); q.m.position.set(x, y, z); q.t = 0; q.T = lama; q.u.uA.value.set(1, warna, padat, 0); q.m.visible = true; return q; }
-  step(dt) { for (const q of this.L) if (q.m.visible) { q.t += dt; const k = 1 - q.t / q.T; q.u.uA.value.x = k; if (k <= 0) q.m.visible = false; } }
+  // aku: who left it (x, z), it only shows once he has moved out of it, so that it never lies over his own arms and legs
+  cap(R, x, y, z, lama = .28, padat = .25, warna = 0, aku = null) { const q = this.L[this.i = (this.i + 1) % this.L.length]; q.u.uRg.value.set(R); q.m.position.set(x, y, z); q.t = 0; q.T = lama; q.aku = aku; if (aku) { q.x0 = aku.x; q.z0 = aku.z; } q.u.uA.value.set(1, warna, padat, aku ? 0 : 1); q.m.visible = true; return q; }
+  step(dt) { for (const q of this.L) if (q.m.visible) { q.t += dt; const k = 1 - q.t / q.T, A = q.u.uA.value; A.x = k; if (q.aku) { const d = Math.max(0, Math.min(1, (Math.hypot(q.aku.x - q.x0, q.aku.z - q.z0) - .45) / .65)); A.w = d * d * (3 - 2 * d); } if (k <= 0) q.m.visible = false; } }
   hide() { for (const q of this.L) q.m.visible = false; }
 }
 

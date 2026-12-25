@@ -1,4 +1,5 @@
 // Renderer, shared lighting model, two shadow cascades, and the camera look (motion blur, bloom, film curve).
+import { NAUNGV, NAUNGF } from './naung.js';
 import * as T from '../vendor/three.min.js';
 import { DEV, glAttrs, safeMips } from './device.js';
 import { AO, AOBLUR, MIRROR, SOFT, RAYS, MIX, BLEND } from './passes.js';
@@ -34,7 +35,7 @@ export const U = {
   uDith: v(new T.Vector2(0, 0)), // where leaves cover a dot in part: this picture's own pattern, and whether pictures are blended over time at all
   uSink: v(new T.Vector2(690, 800)), // from here to there scenery comes up out of the ground
   uDir: v(new T.Vector4(0, 1, 0, 0)), // the plain picture for frail graphics chips: on, exposure
-  uScr: v(new T.Vector4(1, 1, 0, 1)), uScq: v(new T.Vector4()), // safe drawing, straight to the screen: one over its size, fade, exposure / where the head was hit, how badly, the pulse
+  uTk: v(new T.Vector4(1, 1, 1, 1)), uScr: v(new T.Vector4(1, 1, 0, 1)), uScq: v(new T.Vector4()), // safe drawing, straight to the screen: one over its size, fade, exposure / where the head was hit, how badly, the pulse
 };
 
 export const VERT_LIB = /* glsl */`
@@ -250,15 +251,22 @@ float skin_(inout vec3 alb,inout float ro,inout float me,inout vec3 em,out float
 
 // ------------------------------------------------------------------ a figure with a real skeleton: twenty-two joints, up to three of them on a corner (aX.w; aJ: two more joints, their weights)
 export const RIG = /* glsl */`
+      #ifdef LIPAT
+        attribute vec4 aD; uniform vec4 uLk[6]; uniform float uDm; float lk_(float j){ int i=int(j+.5); return uLk[i/4][i-(i/4)*4]; }
+      #endif
       attribute vec4 aJ; uniform vec4 uRg[66];
       vec3 rg_(int i,vec4 v){ return vec3(dot(uRg[i],v),dot(uRg[i+1],v),dot(uRg[i+2],v)); }
-      void rig_(inout vec4 p,inout vec3 n){ int a=int(aX.w+.5)*3,b=int(aJ.x+.5)*3,c=int(aJ.y+.5)*3; float u=aJ.z/255.,w=aJ.w/255.,k=1.-u-w; vec4 p0=p,n0=vec4(n,0.); p.xyz=rg_(a,p0)*k; n=rg_(a,n0)*k; if(u>.002){ p.xyz+=rg_(b,p0)*u; n+=rg_(b,n0)*u; } if(w>.002){ p.xyz+=rg_(c,p0)*w; n+=rg_(c,n0)*w; } }`;
+      void rig_(inout vec4 p,inout vec3 n){ int a=int(aX.w+.5)*3,b=int(aJ.x+.5)*3,c=int(aJ.y+.5)*3; float u=aJ.z/255.,w=aJ.w/255.,k=1.-u-w; vec4 p0=p,n0=vec4(n,0.); p.xyz=rg_(a,p0)*k; n=rg_(a,n0)*k; if(u>.002){ p.xyz+=rg_(b,p0)*u; n+=rg_(b,n0)*u; } if(w>.002){ p.xyz+=rg_(c,p0)*w; n+=rg_(c,n0)*w; } }
+      #ifdef LIPAT
+        float lipat_(inout vec4 p){ float u=aJ.z/255.,w=aJ.w/255.,k=clamp(lk_(aX.w)*(1.-u-w)+lk_(aJ.x)*u+lk_(aJ.y)*w,0.,1.); p.xyz+=aD.xyz*(uDm*k); return k; }
+      #endif
+`;
 
 // ------------------------------------------------------------------ "uber" material: everything built from vertex data
 export function uberMaterial(o = {}) {
   return new T.ShaderMaterial({
-    name: o.name || 'uber', side: o.side ?? T.FrontSide, defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.orang?.pudar ? { PUDAR: 1 } : {}), ...(o.orang?.kilau ? { KILAU: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
-    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r), ...(o.orang.topeng ? { uLuka: v(0) } : {}), ...(o.orang.pudar ? { uPudar: v(0) } : {}), ...(o.orang.kilau ? { uKilau: o.orang.kilau } : {}) } : {}) },
+    name: o.name || 'uber', side: o.side ?? (o.orang?.lipat ? T.DoubleSide : T.FrontSide), defines: { ...(o.vehicle ? { VEH: 1 } : {}), ...((o.vehicle && !o.prop && !o.body && !o.orang) || o.cockpit ? { STREET: 1 } : {}), ...(o.orang ? { ORANG: 1 } : {}), ...(o.orang?.topeng ? { TOPENG: 1 } : {}), ...(o.orang?.pudar ? { PUDAR: 1 } : {}), ...(o.orang?.kilau ? { KILAU: 1 } : {}), ...(o.orang?.kp ? { NAUNG: 1 } : {}), ...(o.orang?.lipat ? { LIPAT: 1 } : {}), ...(o.prop ? { PROP: 1 } : {}), ...(o.tall ? { TALL: 1 } : {}), ...(o.cockpit ? { COCK: 1 } : {}), ...(o.dust ? { DUST: 1 } : {}), ...(o.body ? { BODY: 1 } : {}), ...(o.wreck ? { WRECK: 1 } : {}), ...(o.legs ? { LEGS: 1 } : {}), ...(o.skin ? { SKIN: 1 } : {}), ...(o.rig ? { RIG: 1 } : {}), ...(o.hull ? { HULL: 1 } : {}), ...(o.solid ? { SOLID: 1 } : {}) },
+    uniforms: { ...U, ...(o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)), tCar: v(o.hull.sheet) } : {}), tAtlas: o.atlas || v(null), ...(o.hull ? {} : { uRect: o.rects || v([new T.Vector4()]) }), uNrm: v(o.normal ?? 1), uLit: v(1), ...(o.wreck ? { uHitA: v(new T.Vector4(0, 0, 0, 1)), uHitB: v(new T.Vector4(0, 0, 0, 1)), uHitD: v(new T.Vector4(0, 0, 1, 0)), uGore: v(new T.Vector4()), uShat: v(0) } : {}), ...(o.legs ? { uLeg: v(new Float32Array(72)) } : {}), ...(o.skin ? { uBn: v(new Float32Array(120)) } : {}), ...(o.rig ? { uRg: o.rig } : {}), ...(o.orang ? { tOA: v(o.orang.a), tOR: v(o.orang.r), ...(o.orang.topeng ? { uLuka: v(0) } : {}), ...(o.orang.pudar ? { uPudar: v(0) } : {}), ...(o.orang.kilau ? { uKilau: o.orang.kilau } : {}), ...(o.orang.kp ? { uKp: o.orang.kp } : {}), ...(o.orang.lipat ? { tOB: v(o.orang.lipat.b), tKn: o.orang.lipat.kain, uKs: v(o.orang.lipat.ks), uLk: o.orang.lipat.lk, uDm: v(o.orang.lipat.dm) } : {}) } : {}) },
     vertexShader: VERT_LIB + /* glsl */`
       ${o.hull && !o.solid ? '' : 'attribute vec4 aC; attribute vec4 aM; attribute vec4 aX;'}
       ${o.hull ? HULLV : ''}
@@ -285,6 +293,7 @@ export function uberMaterial(o = {}) {
         vec3 bn_(int i,vec4 v){ return vec3(dot(uBn[i],v),dot(uBn[i+1],v),dot(uBn[i+2],v)); }
       #endif
       ${o.rig ? RIG : ''}
+      ${o.orang?.kp ? NAUNGV : ''}
       ${o.body ? BONES : ''}
       void main(){
         #if defined(HULL) && !defined(SOLID)
@@ -301,7 +310,14 @@ export function uberMaterial(o = {}) {
           #ifdef TOPENG
             if(uFlap>.01&&aM.w>.5) p.xyz+=n*(aM.w/255.*uFlap*(.0040+.0085*(sin(position.y*37.+position.x*19.-uTime*31.)*.6+sin(position.y*59.-position.x*31.+position.z*23.-uTime*47.)*.4)));
           #endif
+          float lp_=0.;
+          #ifdef LIPAT
+            lp_=lipat_(p);
+          #endif
           rig_(p,n);
+        #endif
+        #ifdef NAUNG
+          vB=vec4(naung_(p.xyz,normalize(n),uSunDir),step(3.5,aX.x)*step(aX.x,4.5),lp_);
         #endif
         #ifdef BODY
           { vec3 q_=p.xyz,n_=n; pose(q_,n_,aX.w,iC); p.xyz=q_; n=n_; }
@@ -408,6 +424,9 @@ export function uberMaterial(o = {}) {
       #ifdef ORANG
         uniform sampler2D tOA,tOR;
       #endif
+      #ifdef LIPAT
+        uniform sampler2D tOB; uniform sampler2DArray tKn; uniform float uKs;
+      #endif
       #ifdef PUDAR
         uniform float uPudar;
         #endif
@@ -415,6 +434,7 @@ export function uberMaterial(o = {}) {
         uniform vec4 uKilau;
       #endif
       varying vec3 vN; varying vec4 vC; varying vec4 vM; varying vec4 vE; varying vec3 vUv; varying vec2 vK;
+      ${o.orang?.kp ? NAUNGF : ''}
       #ifdef COCK
         varying vec3 vO,vOn; uniform mat4 modelMatrix;
       #endif
@@ -444,7 +464,21 @@ export function uberMaterial(o = {}) {
           #else
             alb*=texture(tOA,vUv.xy).rgb;
           #endif
-          vec3 tr=texture(tOR,vUv.xy).xyz; ao_*=.62+.38*sqrt(tr.z); if(dist<26.){ vec2 nx=(tr.xy*2.-1.)*smoothstep(26.,12.,dist); vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1),tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-20)); N=normalize(N*sqrt(max(.04,1.-dot(nx,nx)))+(tt*nx.x+bb*nx.y)*im); } }
+          vec3 tr=texture(tOR,vUv.xy).xyz;
+          #ifdef LIPAT
+            float lp_=0.;
+            #ifdef NAUNG
+              lp_=vB.w;
+            #endif
+            vec4 tb=texture(tOB,vUv.xy); tr=clamp(tr+(tb.xyz*2.-1.)*vec3(lp_,lp_,lp_),0.,1.); ro=max(.04,tb.a); ao_*=(.12+.88*tr.z)*(gl_FrontFacing?1.:.30); vec2 kn_=vec2(0.); if(vUv.z>.5&&dist<6.){ vec4 kn=texture(tKn,vec3(vUv.xy*uKs,vUv.z-1.)); float kk=smoothstep(6.,2.5,dist); kn_=(kn.xy*2.-1.)*kk; ro=clamp(ro+(kn.z-.5)*.5*kk,.05,1.); alb*=1.+(kn.a-.5)*1.1*kk; }
+          #else
+            ao_*=.62+.38*sqrt(tr.z);
+          #endif
+          if(dist<26.){ vec2 nx=(tr.xy*2.-1.)*smoothstep(26.,12.,dist);
+          #ifdef LIPAT
+            nx+=kn_*.8;
+          #endif
+          vec3 p1=dFdx(vW),p2=dFdy(vW); vec2 d1=dFdx(vUv.xy),d2=dFdy(vUv.xy); vec3 c2=cross(p2,N),c1=cross(N,p1),tt=c2*d1.x+c1*d2.x,bb=c2*d1.y+c1*d2.y; float im=inversesqrt(max(max(dot(tt,tt),dot(bb,bb)),1e-20)); N=normalize(N*sqrt(max(.04,1.-dot(nx,nx)))+(tt*nx.x+bb*nx.y)*im); } }
         #else
         #ifdef HULL
         else if(vM.z>21.5&&vM.z<22.5){ bare_=skin_(alb,ro,me,gEmit,kaca_); }
@@ -517,7 +551,16 @@ export function uberMaterial(o = {}) {
         #if defined(VEH) && defined(STREET) && !defined(HULL)
           if(vK.x<-.5&&me<.3) c=coat(alb,N,Vd,vC.a,sunShadow()*1.,step(.45,fract(vE.w*7.3))*.7*smoothstep(.95,.5,min(alb.r,min(alb.g,alb.b)))*(1.-smoothstep(.2,.5,ro))); else
         #endif
-        c=lit(alb,N,Vd,ro,me,ao_,sunShadow()); c+=ev_+gEmit;
+        #ifdef NAUNG
+          { float s_=sunShadow()*vB.x;
+          #ifdef LIPAT
+            s_*=clamp(abs(dot(N,uSunDir))+2.*ao_*ao_-.55,0.,1.)*(gl_FrontFacing?1.:.25); /* a fold too narrow for the sun to get into */
+          #endif
+          ao_*=vB.y; c=lit(alb,N,Vd,ro,me,ao_,s_)+tokoh_(alb,N,Vd,ro,ao_,s_); }
+        #else
+        c=lit(alb,N,Vd,ro,me,ao_,sunShadow());
+        #endif
+        c+=ev_+gEmit;
         #ifdef KILAU
           c+=uKilau.rgb*mix(pow(1.-min(1.,abs(dot(N,Vd))),3.),1.,uKilau.a); /* a light round the edge of him, or all over him */
         #endif
@@ -535,8 +578,8 @@ export function uberMaterial(o = {}) {
 export function depthMaterial(o = {}) {
   return new T.ShaderMaterial({
     name: 'depth', colorWrite: false, side: o.side ?? T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 4,
-    uniforms: o.map ? { map: o.map, uTime: U.uTime } : o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)) } : o.rig ? { uRg: o.rig } : {},
-    vertexShader: /* glsl */`varying vec2 vU; ${o.rig ? 'attribute vec4 aX;' + RIG : ''} ${o.head || ''} ${o.hull ? 'attribute vec4 iD;' + HULLV : ''} void main(){ ${o.hull ? 'hull_(iD.w); vI=vH=vec4(0.); vL=vLd=vec3(0.);' : ''} vec4 p=vec4(position,1.); vU=uv; ${o.rig ? 'vec3 n_=normal; rig_(p,n_);' : ''} ${o.body || ''}
+    uniforms: o.map ? { map: o.map, uTime: U.uTime } : o.hull ? { tCarV: v(o.hull.tex), uCarT: v(new T.Vector2(o.hull.rows, o.hull.table)) } : o.rig ? { uRg: o.rig, ...(o.lipat ? { uLk: o.lipat.lk, uDm: v(o.lipat.dm) } : {}) } : {}, defines: o.lipat ? { LIPAT: 1 } : {},
+    vertexShader: /* glsl */`varying vec2 vU; ${o.rig ? 'attribute vec4 aX;' + RIG : ''} ${o.head || ''} ${o.hull ? 'attribute vec4 iD;' + HULLV : ''} void main(){ ${o.hull ? 'hull_(iD.w); vI=vH=vec4(0.); vL=vLd=vec3(0.);' : ''} vec4 p=vec4(position,1.); vU=uv; ${o.rig ? 'vec3 n_=normal; ' + (o.lipat ? 'lipat_(p); ' : '') + 'rig_(p,n_);' : ''} ${o.body || ''}
       #ifdef USE_INSTANCING
         p=instanceMatrix*p;
       #endif
