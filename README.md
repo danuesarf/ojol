@@ -63,5 +63,6 @@ Mau lihat hasil build di laptop dulu: `npm install`, lalu `npm run preview`.
 - Gerak guling dan berantem: rekaman dari CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu), dibuat dengan dana NSF EIA-0196217, bebas dipakai, dikerjakan ulang buat game ini
 - Gerak menghindar dan sebagian pukulan: pustaka animasi Mesh2Motion (https://github.com/scottpetrovic/mesh2motion-app), asetnya CC0
 - Badan orang di jalan: mesin tubuh Humanoit (https://github.com/azakhary/humanoit), lisensi MIT, dan Momentum Human Rig (MHR) dari Meta, lisensi Apache 2.0, sudah diubah buat game ini. Lihat `lisensi/`
+- Cara menjahit baju dan memanggang lipatannya dipelajari dari panduan Blueprint Bin (https://blueprintbin.com), lisensi CC BY 4.0. Kodenya ditulis sendiri
 - Huruf Overpass, lisensi SIL OFL 1.1
 - Teriakan orang di jalan dan omongan matel dibuat komputer: suara Supertonic 3 dari Supertone, lisensi OpenRAIL-M, dijalankan lewat sherpa-onnx

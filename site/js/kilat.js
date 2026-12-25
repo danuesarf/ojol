@@ -46,7 +46,7 @@ export class Pita {
     for (let i = 0; i < most; i++) { const P = Array.from({ length: N }, () => new T.Vector4()), u = { ...U, uP: { value: P }, uW: { value: new T.Vector4(.05, 0, 0, 0) } }, m = new T.Mesh(g, new T.ShaderMaterial({ name: 'pita', ...over, uniforms: u, vertexShader: `uniform vec4 uP[${N}],uW; ${VAR} varying vec3 vE;
       vec4 di(float s){ float u=clamp(s,0.,.9999)*${(N - 1).toFixed(1)}; int i=int(u); float f=u-float(i); vec4 b=uP[i],c=uP[i+1],a=i>0?uP[i-1]:b*2.-c,d=i<${N - 2}?uP[i+2]:c*2.-b; return .5*((2.*b)+(c-a)*f+(2.*a-5.*b+4.*c-d)*f*f+(3.*b-a-3.*c+d)*f*f*f); }
       void main(){ float s=position.x; vec4 q=di(s),r=di(min(1.,s+.02)); vec3 p=q.xyz,n=r.xyz-p; float l=length(n); n=l>1e-5?n/l:vec3(0.,1.,0.); vec3 w=normalize(cross(n,p-cameraPosition)); float far=length(p-cameraPosition),wd=max(uW.x*(1.-s*.75)*smoothstep(0.,.06,s),far*.0012); p+=w*position.y*wd; vE=vec3(position.y,(1.-s)*(1.-s)*smoothstep(0.,.10,s)*uW.y*smoothstep(.3,1.1,far)*step(1e-5,l),s); ${SAMA} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-      fragmentShader: FRAG_LIB + `uniform vec4 uW; varying vec3 vE; void main(){ float e=1.-vE.x*vE.x,a=e*vE.y; if(a<.004) discard; vec3 c=(uAmbU*1.7+uAmbH*.5+uSunCol*.3+lampLight(vec3(0.,1.,0.))*1.1); c=mix(c,vec3(1.,.16,.07)*(1.+uAmbU.g*3.),uW.z); 
+      fragmentShader: FRAG_LIB + `uniform vec4 uW; varying vec3 vE; void main(){ float e=1.-vE.x*vE.x,a=e*vE.y; if(a<.004) discard; vec3 c=(uAmbU*1.7+uAmbH*.5+uSunCol*.3+lampLight(vec3(0.,1.,0.))*1.1); c=uW.z<0.?vec3(.22,.74,1.)*(1.5+uAmbU.g*3.6):mix(c,vec3(1.,.16,.07)*(1.+uAmbU.g*3.),uW.z); 
       #ifdef SAFE
         gl_FragColor=vec4(c*a*.52,a*.40);
       #else

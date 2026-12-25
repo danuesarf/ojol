@@ -28,6 +28,7 @@ export const U = {
   uStr: v(new T.Vector4(0, -1, 12, 1)), uStO: v(new T.Vector4(0, 0, 0, 0)), // the street round the rider: its direction, how far off the trees stand, how leafy / a point in its middle, height of the road, built up
   uHead: v(new T.Vector4(0, 1, 0, 0)), uHeadD: v(new T.Vector4(0, 0, -1, 0)),
   uLampP: v(Array.from({ length: NLAMP }, () => new T.Vector4(0, -999, 0, 0))), uLampC: v(V3()),
+  uSi: v(new T.Vector4(0, -99, 0, 0)), uSiC: v(new T.Vector4()), // the light that a fight brings along: x, foot, z, how tall / its colour, and how much more of it the street gets than people do (0: none)
   uNight: v(0), uLarut: v(.5), uWet: v(0), uShA: v(new T.Vector4(0, 0, 1, 0)), uShB: v(new T.Vector4(0, 0, 0, 0)), // shade under a bridge: x, z, cos, sin / half length, half width, top, strength
   tDet: v(null), tDetN: v(null), tMacro: v(null), uFlap: v(0), // how hard the wind pulls at sleeves and trousers
   uMor: v(new T.Vector4(16, 49, 55, 76)), // between these distances plants thin out, and grass sinks away
@@ -54,7 +55,7 @@ uniform vec3 uSunDir,uSunCol,uZen,uMid,uGnd,uAmbU,uAmbH,uAmbD,uAmbS,uFogC,uFogS;
 #ifndef SAFE
 uniform highp sampler2DShadow uSh0; uniform highp sampler2DShadow uSh1; uniform vec4 uShP; varying vec3 vS0; varying vec3 vS1;
 #endif
-uniform vec4 uHead,uHeadD; uniform vec4 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uLarut,uWet,uTime; uniform vec4 uShA,uShB,uDir;
+uniform vec4 uSi,uSiC; uniform vec4 uHead,uHeadD; uniform vec4 uLampP[${NLAMP}]; uniform vec3 uLampC; uniform float uNight,uLarut,uWet,uTime; uniform vec4 uShA,uShB,uDir;
 varying vec3 vW;
 float sq(float x){return x*x;}
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -104,6 +105,12 @@ vec3 lampLight(vec3 N){
     float cone=smoothstep(.90,.992,c)+.16*smoothstep(.55,.95,c); cone*=smoothstep(.10+uHeadD.w*.25,-.02+uHeadD.w*.05,d.y);
     o+=vec3(1.,.84,.58)*uHead.w*cone*(max(dot(N,-d),0.)*.45+.25)*mix(.45,1.,smoothstep(9.,320.,r2))/(1.+r2*.012); }
   return o; }
+// from the nearest place on an upright line, and from the middle of it
+vec3 siLight(vec3 N){ vec2 q=uSi.xz-vW.xz; vec3 a=vec3(q.x,clamp(vW.y,uSi.y,uSi.y+uSi.w)-vW.y,q.y),b=vec3(q.x,uSi.y+uSi.w*.5-vW.y,q.y); float r=dot(a,a)+.12,s=dot(b,b)+.12,f=(max(dot(N,a)*inversesqrt(r),0.)*.85+.15)/(1.+r*.085)+(max(dot(N,b)*inversesqrt(s),0.)*.85+.15)/(1.+s*.085);
+#ifndef NAUNG
+  f*=uSiC.w;
+#endif
+  return uSiC.rgb*f*.5*smoothstep(520.,60.,r); }
 // albedo, normal, view, roughness, metalness, occlusion, shadow
 vec3 env_(vec3 R,float ro){
 #ifdef STREET
@@ -120,12 +127,13 @@ vec3 lit(vec3 alb,vec3 N,vec3 Vd,float ro,float me,float ao,float sh){
   float so=clamp(ao*(.55+.45*nv)+ao*ao-.35,0.,1.); vec3 R=reflect(-Vd,N);
   o+=dif*ambient(N)*ao+env_(R,ro)*(F0*ab.x+ab.y)*so*mix(.62,1.,sh*.5+.5);
   if(uNight>.001) o+=(dif+F0*.35*(1.-ro))*lampLight(N)*(ao*.5+.5);
+  if(uSiC.w>.001) o+=(dif+F0*.8*(1.-ro))*siLight(N)*(ao*.6+.4);
   return o; }
 #ifdef STREET
 // car paint: colour, a little metal flake, and a clear coat on top that mirrors the street
 vec3 coat(vec3 alb,vec3 N,vec3 Vd,float ao,float sh,float fl){
   float nv=max(dot(N,Vd),0.),F=.055+.945*pow(1.-nv,5.),g=gloom(vW); vec3 L=uSunDir,H=normalize(L+Vd),R=reflect(-Vd,N); float nl=max(dot(N,L),0.),nh=max(dot(N,H),0.);
-  vec3 o=alb*(uSunCol*nl*sh*(1.-.3*fl)+ambient(N)*ao*g)+alb*fl*(uSunCol*sh*nl*pow(nh,12.)*1.5+envRefl(R,.55)*.5*ao*g); if(uNight>.001) o+=alb*lampLight(N)*(ao*.5+.5);
+  vec3 o=alb*(uSunCol*nl*sh*(1.-.3*fl)+ambient(N)*ao*g)+alb*fl*(uSunCol*sh*nl*pow(nh,12.)*1.5+envRefl(R,.55)*.5*ao*g); if(uNight>.001) o+=alb*lampLight(N)*(ao*.5+.5); if(uSiC.w>.001) o+=alb*siLight(N);
   return o*(1.-F)+street(R,.02)*F*clamp(ao*1.3-.12,0.,1.)*g+uSunCol*sh*min(pow(nh,2400.)*90.+pow(nh,220.)*1.1,40.)*step(.001,nl)*(.4+F); }
 #endif
 vec3 fog(vec3 c,vec3 rd,float dist){ float f=1.-exp(-pow(dist*uFogP.x,1.25)); return mix(c,horizon(rd),f*uFogP.w); }
@@ -565,7 +573,7 @@ export function uberMaterial(o = {}) {
           c+=uKilau.rgb*mix(pow(1.-min(1.,abs(dot(N,Vd))),3.),1.,uKilau.a); /* a light round the edge of him, or all over him */
         #endif
         c=fog(c,-Vd,dist);
-        #ifdef COCK
+        #if defined(COCK) || defined(MILIK)
           gl_FragColor=vec4(c,${ALPHA_BIKE});
         #else
           gl_FragColor=vec4(c,1.+vM.w*.1);

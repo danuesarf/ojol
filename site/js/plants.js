@@ -162,9 +162,9 @@ export function plantMaterial({ map, mapN }, msaa) {
           float open=clamp(m.b*1.35,0.,1.);
           float nd=dot(Nl,L),side=clamp(dot(N,L)*.55+.55,0.,1.); if(leaf<.5) c=alb*uSunCol*sh*max(nd,0.)*mix(.55,1.,open);
           else c=uSunCol*sh*mix(.30,1.,side)*mix(.42,1.,ao)*mix(.55,1.,open)*(alb*max(nd,0.)*1.0+alb*vec3(1.20,1.15,.50)*max(-nd,0.)*.80*max(vV.z,0.)+alb*.08);
-          vec3 A=mix(ambient(normalize(N+Nl*.8)),uAmbU*vec3(1.,1.10,.80),.30*leaf); c+=alb*A*mix(1.1,1.42,leaf)*mix(ao,1.,.25)*open; c+=.05*uSunCol*sh*pow(max(dot(Nl,normalize(L+Vd)),0.),22.)*open*leaf; if(uNight>.001) c+=alb*lampLight(Nl)*ao*open;
+          vec3 A=mix(ambient(normalize(N+Nl*.8)),uAmbU*vec3(1.,1.10,.80),.30*leaf); c+=alb*A*mix(1.1,1.42,leaf)*mix(ao,1.,.25)*open; c+=.05*uSunCol*sh*pow(max(dot(Nl,normalize(L+Vd)),0.),22.)*open*leaf; if(uNight>.001) c+=alb*lampLight(Nl)*ao*open; if(uSiC.w>.001) c+=alb*siLight(Nl)*ao*open;
         #else
-          float tv=max(vV.z,0.),nl=max(dot(N,L)*.80+.20,0.),tr=tv*(.30+.70*pow(max(dot(-Vd,L),0.),3.))*max(.35-dot(N,L)*.35,0.); c=alb*uSunCol*sh*(nl*mix(.6,1.,ao)+tr*vec3(1.25,1.15,.45)*1.3); c+=alb*mix(ambient(N),uAmbU*vec3(1.,1.12,.72),.42*tv)*mix(ao,1.,.34)*1.9; if(uNight>.001) c+=alb*lampLight(N)*ao;
+          float tv=max(vV.z,0.),nl=max(dot(N,L)*.80+.20,0.),tr=tv*(.30+.70*pow(max(dot(-Vd,L),0.),3.))*max(.35-dot(N,L)*.35,0.); c=alb*uSunCol*sh*(nl*mix(.6,1.,ao)+tr*vec3(1.25,1.15,.45)*1.3); c+=alb*mix(ambient(N),uAmbU*vec3(1.,1.12,.72),.42*tv)*mix(ao,1.,.34)*1.9; if(uNight>.001) c+=alb*lampLight(N)*ao; if(uSiC.w>.001) c+=alb*siLight(N)*ao;
         #endif
         c*=mix(1.,.76,uWet*.6); 
         #ifdef A2C
